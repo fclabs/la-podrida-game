@@ -1,6 +1,6 @@
 # Spec 12 — Self-play data generation (recorder, shards, resume)
 
-Status: Draft
+Status: Shipped (PR #18, frozen as `specs/12-data-generation-frozen.md`)
 Source proposal: `docs/__future__/data-generation.md` (phases 1–2 of its §8)
 Parent context: `specs/04-players-frozen.md` (players, `runAiLoop`, `pnpm simulate`), `specs/02-engine-frozen.md`, `specs/03-score-engine-frozen.md`, `specs/00-project-scaffold-frozen.md` (lint layers). Requirement numbers use the 12xx range.
 
