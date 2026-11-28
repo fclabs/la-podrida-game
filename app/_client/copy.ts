@@ -31,6 +31,22 @@ export const COPY = {
   lastTrickLabel: 'Última baza',
   lastTrickWinner: (name: string): string => `Ganó ${name}`,
   yourHandLabel: 'Tu mano',
+  seatIndicator: (tricksWon: number, bid: number | null): string =>
+    `${tricksWon} / ${bid === null ? '—' : bid}`,
+  seatAria: (
+    name: string,
+    bid: number | null,
+    tricksWon: number,
+    cards: number,
+    flags: string[],
+  ): string =>
+    [
+      name,
+      `Pedido: ${bid === null ? '—' : bid}`,
+      `Bazas: ${tricksWon}`,
+      `Cartas: ${cards}`,
+      ...flags,
+    ].join(', '),
   seatFallback: (seat: number): string => `Asiento ${seat + 1}`,
 
   // Moves (FR-917, FR-918)

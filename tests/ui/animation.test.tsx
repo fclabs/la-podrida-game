@@ -28,8 +28,11 @@ const controls = () =>
     .filter((b) => b.textContent !== COPY.scoreSheet && b.textContent !== COPY.skip)
     // The disabled `<n>, prohibido` numbers of the bid bar (FR-1320) are not legal controls.
     .filter((b) => !(b.getAttribute('aria-label') ?? '').endsWith(', prohibido'));
-const seatText = (seat: number) =>
-  document.querySelector(`[data-seat="${seat}"]`)?.textContent ?? '';
+// A seat's counts live in its accessible name (`<name>, Pedido: n, Bazas: m, Cartas: k`) plus its text.
+const seatText = (seat: number) => {
+  const el = document.querySelector(`[data-seat="${seat}"]`);
+  return `${el?.getAttribute('aria-label') ?? ''} ${el?.textContent ?? ''}`;
+};
 const tableHtml = () => screen.getByText(COPY.yourHandLabel).closest('section')?.innerHTML;
 const section = (label: string) => screen.getByText(label).parentElement as HTMLElement;
 const skipButton = () => screen.queryByRole('button', { name: COPY.skip });

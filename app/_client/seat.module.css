@@ -1,0 +1,141 @@
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  text-align: center;
+  order: 0;
+}
+
+.seat[data-slot='bottom'] {
+  order: 99;
+  grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+}
+
+.highlight {
+  background: var(--highlight);
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #5b4a8a;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.avatar[data-avatar='0'] {
+  background: #8e3b46;
+}
+
+.avatar[data-avatar='1'] {
+  background: #2f5d8a;
+}
+
+.avatar[data-avatar='2'] {
+  background: #7a5a12;
+}
+
+.avatar[data-avatar='3'] {
+  background: #5b4a8a;
+}
+
+.avatar[data-avatar='4'] {
+  background: #2f6f6a;
+}
+
+.avatar[data-avatar='5'] {
+  background: #8a4b1f;
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  --card-w: 24px;
+  --card-h: 34px;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.indicator {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .seat {
+    order: 0;
+    min-width: 120px;
+    padding: 8px 12px;
+  }
+
+  .seat[data-slot='bottom'] {
+    grid-area: bottom;
+    justify-self: center;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    order: 0;
+  }
+
+  .seat[data-slot='top'] {
+    grid-area: top;
+    justify-self: center;
+  }
+
+  .seat[data-slot='top-left'] {
+    grid-area: top-left;
+    justify-self: center;
+  }
+
+  .seat[data-slot='top-right'] {
+    grid-area: top-right;
+    justify-self: center;
+  }
+
+  .seat[data-slot='left'] {
+    grid-area: left;
+    align-self: center;
+    justify-self: start;
+  }
+
+  .seat[data-slot='right'] {
+    grid-area: right;
+    align-self: center;
+    justify-self: end;
+  }
+}

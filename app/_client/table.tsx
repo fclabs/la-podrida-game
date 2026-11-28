@@ -4,6 +4,8 @@ import { Banner } from './banner';
 import { CardView } from './card-view';
 import { COPY } from './copy';
 import type { DisplayModel } from './display';
+import { Seat } from './seat';
+import { seatSlots } from './seat-layout';
 import styles from './table.module.css';
 
 type Play = PlayerView['currentTrick'][number];
@@ -17,10 +19,12 @@ interface TableProps {
   hand?: ReactNode;
 }
 
-/** The table (FR-925): seats, trump, tricks, hand line and the human's hand. */
+/** The table (FR-925): a felt with seats, trump and the current trick, then the hand outside it. */
 export function Table({ model, toAct, deck, hand }: TableProps) {
   const nameOf = (seat: number): string =>
     model.seats.find((s) => s.seat === seat)?.name ?? COPY.seatFallback(seat);
+
+  const slots = seatSlots(model.seats.length, model.you ?? 0);
 
   const plays = (list: Play[]) => (
     <ul className={styles.plays}>
@@ -47,46 +51,39 @@ export function Table({ model, toAct, deck, hand }: TableProps) {
 
       {model.banner !== null && <Banner banner={model.banner} seats={model.seats} />}
 
-      <ul className={styles.seats}>
-        {model.seats.map((s) => (
-          <li
-            key={s.seat}
-            data-seat={s.seat}
-            data-highlight={model.highlightSeat === s.seat ? 'true' : undefined}
-            className={`${styles.seat} ${model.highlightSeat === s.seat ? styles.highlight : ''}`}
-          >
-            <span className={styles.name}>
-              {s.name}
-              {model.you === s.seat ? ` ${COPY.you}` : ''}
-            </span>
-            <span>
-              {COPY.seatCards}: {s.cardCount}
-            </span>
-            <span>
-              {COPY.seatBid}: {s.bid === null ? COPY.noBid : s.bid}
-            </span>
-            <span>
-              {COPY.seatTricks}: {s.tricksWon}
-            </span>
-            {model.dealt && model.dealer === s.seat && (
-              <span className={styles.marker}>{COPY.dealerMarker}</span>
-            )}
-            {toAct === s.seat && <span className={styles.marker}>{COPY.turnMarker}</span>}
-          </li>
-        ))}
-      </ul>
+      <div className={styles.felt} data-part="felt">
+        <ul className={styles.seats} role="list">
+          {model.seats.map((s) => (
+            <Seat
+              key={s.seat}
+              seat={s.seat}
+              name={s.name}
+              isYou={model.you === s.seat}
+              slot={slots[s.seat] ?? 'top'}
+              cardCount={s.cardCount}
+              bid={s.bid}
+              tricksWon={s.tricksWon}
+              isDealer={model.dealt && model.dealer === s.seat}
+              isTurn={toAct === s.seat}
+              highlighted={model.highlightSeat === s.seat}
+            />
+          ))}
+        </ul>
 
-      {model.trumpCard !== null && (
-        <div className={styles.trump}>
-          <span>{COPY.trumpLabel}</span>
-          <CardView card={model.trumpCard} deck={deck} />
-          {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
+        <div className={styles.center} data-part="center">
+          {model.trumpCard !== null && (
+            <div className={styles.trump} data-part="trump">
+              <span>{COPY.trumpLabel}</span>
+              <CardView card={model.trumpCard} deck={deck} />
+              {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
+            </div>
+          )}
+
+          <div className={styles.pile} data-part="trick-pile">
+            <h3>{COPY.currentTrickLabel}</h3>
+            {plays(model.currentTrick)}
+          </div>
         </div>
-      )}
-
-      <div className={styles.trick}>
-        <h3>{COPY.currentTrickLabel}</h3>
-        {plays(model.currentTrick)}
       </div>
 
       {model.lastTrick !== null && (

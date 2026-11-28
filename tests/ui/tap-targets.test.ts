@@ -47,11 +47,16 @@ describe('phone layout CSS (NFR-901)', () => {
     expect(block(css, '.scroll')).toMatch(/max-width:\s*100%/);
   });
 
-  it('hand, bid buttons and seats wrap', () => {
+  it('the felt is a three-column grid on phones, so at most 3 rivals share a row', () => {
+    const css = fs.readFileSync(path.join(CLIENT, 'table.module.css'), 'utf8');
+    expect(block(css, '.felt')).toMatch(/display:\s*grid/);
+    expect(block(css, '.felt')).toMatch(/grid-template-columns:\s*repeat\(3,/);
+  });
+
+  it('hand and bid buttons wrap', () => {
     for (const [file, sel] of [
       ['hand.module.css', '.cards'],
       ['bid-bar.module.css', '.bar'],
-      ['table.module.css', '.seats'],
     ] as const) {
       const css = fs.readFileSync(path.join(CLIENT, file), 'utf8');
       expect(block(css, sel), `${file} ${sel}`).toMatch(/flex-wrap:\s*wrap/);

@@ -1,7 +1,7 @@
-# CONTEXT (after Iteration 4)
+# CONTEXT (after Iteration 5)
 
 ## Current state
-- Branch `phase-13-ui-redesign`, BASE = `73397be` (verified with `git log`). Iteration 1: tokens, fonts, containers, bundle script, two static tests. Iteration 2: theme toggle (`theme.ts`, `ThemeToggle`, layout inline script). Iteration 3: redrawn `CardView`, new `CardBack`, overlapping `Hand`, card size tokens. Iteration 4: all-numbers `BidBar`, `bidOptions`, global button level classes.
+- Branch `phase-13-ui-redesign`, BASE = `73397be` (verified with `git log`). Iteration 1: tokens, fonts, containers, bundle script, two static tests. Iteration 2: theme toggle (`theme.ts`, `ThemeToggle`, layout inline script). Iteration 3: redrawn `CardView`, new `CardBack`, overlapping `Hand`, card size tokens. Iteration 4: all-numbers `BidBar`, `bidOptions`, global button level classes. Iteration 5: felt table, `Seat`, `seat-layout.ts`, game page uses `.container`.
 - Markup changed by the toggle (iteration 2) and by the card faces (iteration 3: each card holds two `data-part="corner"` spans and a `data-part="mark"`/`monogram` centre; hand `ul/li` unchanged). Toggle: `/` has a `<header>` with `ThemeToggle`; the game ready view's `.bar` starts with `ThemeToggle`. `src/**` and `app/api/**` untouched.
 - **Baseline (BASE, clean tree, `pnpm build` then `pnpm measure:bundle`)**: JS gzip total of `.next/static/chunks/**/*.js` = **193381 bytes (188.85 KB), 8 files**; woff2 total = **0 bytes**.
 - After iteration 1: JS gzip 193381 bytes (unchanged); woff2 **71748 bytes (70.07 KB), 2 files** (limit 200 KB, NFR-1304). NFR-1305 allows JS gzip <= 193381 + 20 KB (20480) = 213861 bytes.
@@ -44,6 +44,13 @@
 - `game-page.module.css` no longer has `.button`; `score-sheet.module.css` no longer has `.close`; `bid-bar.module.css` has `.wrap .prompt .bar .forbidden .note`.
 - Tests: `bid-options.test.ts`, `bid-bar.test.tsx`; `tap-targets.test.ts` checks the three global classes (the base rule has its comment inside it). `controls()` in `moves`/`animation` tests ignores buttons named `<n>, prohibido`.
 
+## Felt table and seats (iteration 5)
+- `seat-layout.ts` (pure): `SeatSlot` = `bottom|left|top|right|top-left|top-right`; `seatSlots(seatCount, you)` -> `Record<seat, SeatSlot>` (you = bottom, rivals clockwise from you, wrapping; lists per FR-1302; beyond 5 rivals the extras share `top`); `playRotationDeg(seat)` = `((seat*37+11) mod 17) - 8`, integer in [-8, 8] (iteration 6 uses it).
+- `Seat` (`seat.tsx`, `seat.module.css`): `<li data-seat data-slot data-highlight="true"|absent aria-label>`. Props `{seat, name, isYou, slot, cardCount, bid, tricksWon, isDealer, isTurn, highlighted}`. Children: avatar (`data-avatar` = seat % 6, colours in CSS), name (`Name (vos)`), stack (`data-part="stack"`, `CardBack` at 24x34 via local `--card-w/--card-h`, plus the count; no back at 0 cards), `data-part="indicator"` (`won / bid`, `won / —`), badge spans `Repartidor` / `Turno`. The accessible name is `aria-label` on the li: `COPY.seatAria(...)` = `<name[ (vos)]>, Pedido: n|—, Bazas: m, Cartas: k[, Repartidor][, Turno]`. Seat counts are no longer visible text with labels: tests read the aria-label.
+- `Table` DOM: `section.table > h2.handLine, Banner?, div.felt[data-part=felt] > (ul.seats[role=list] with Seat li's, div.center[data-part=center] > (div.trump[data-part=trump] label + CardView + optional `En mano del repartidor`) + (div.pile[data-part=trick-pile] > h3 `Baza actual` + plays list)), then the last-trick block (if any), then `div.hand` (outside the felt, `hand` prop).` The trick pile of iteration 6 mounts in `.pile` (`data-part="trick-pile"`).
+- Layout CSS: see D-004. Phone: `.felt` 3-column grid, `.seats` is `display: contents`, rivals auto-place in seat order (max 3 per row), `.center` spans the row at `order: 50`, the `bottom` seat is a compact row bar at `order: 99`. >= 768px: areas `top-left top top-right / left center right / . bottom .`, `border-radius: 160px`, each seat `grid-area` from its `data-slot`.
+- Measured at 1280x800 with 6 seats: container x=73, w=1120 (24px padding); felt 1072 wide, human centre x = felt centre x.
+
 ## Conventions & invariants (ground rules)
 - Nothing under `src/**` or `app/api/**` changes; never edit `*-frozen.md`. `git diff --name-only 73397be..HEAD -- src app/api` must print nothing.
 - `app/**` (not api) must not import `app/api/**` or values from `src/**` (`tests/ui/boundaries.test.ts`).
@@ -59,11 +66,11 @@
 `pnpm install --frozen-lockfile`; `pnpm dev`; `pnpm typecheck`; `pnpm lint`; `pnpm format`; `pnpm test`; `pnpm vitest run --project ui [file]`; `pnpm build`; `pnpm measure:bundle`. Node v26 vs engine 24 warning is harmless.
 
 ## Known gaps
-- No page adopts `.container`/`.container-narrow` yet.
+- `.container` is used by the game ready view only (`main` carries `container ready`); loading/error/no-access states keep `.page` (720px) until iteration 8; `/` and the score sheet adopt containers in iterations 7/8.
 - Page headings do not use `--font-display` yet.
-- Literal-text test covers `theme.ts` and `theme-toggle.tsx`; later iterations append their new/rewritten files to `LITERAL_TEXT_FILES` (now also `bid-bar.tsx`, `bid-options.ts`). `app/layout.tsx` is not listed (its pre-existing `metadata.title` equals `COPY.title`).
-- Spec 09 tests that count page buttons (`moves`, `animation`, `full-game`, `game-over`) now exclude buttons inside `[aria-label="Tema"]`.
+- Literal-text test covers `theme.ts` and `theme-toggle.tsx`; later iterations append their new/rewritten files to `LITERAL_TEXT_FILES` (now also `bid-bar.tsx`, `bid-options.ts`, `seat.tsx`, `table.tsx`, `seat-layout.ts`). `app/layout.tsx` is not listed (its pre-existing `metadata.title` equals `COPY.title`).
+- `tap-targets.test.ts` checks the felt (grid with `repeat(3,`) instead of `.seats` wrapping. Spec 09 tests that count page buttons (`moves`, `animation`, `full-game`, `game-over`) now exclude buttons inside `[aria-label="Tema"]`.
 - Toggle markup is minimal (iteration 7/8 restyle headers); toggle options still use their own CSS (not `.btn-tertiary`; mixing module and global single-class rules has no guaranteed order).
-- `table.tsx` still lays plays/trump out with the old CSS; iterations 5-6 replace it. Seat card stacks should use `CardBack`.
+- The current trick is still the old list of full-size `CardView`s (`.pile`, inside the felt centre); iteration 6 replaces it with the trick pile. The last-trick block, banner and `Mano N de M` line are still in the page flow (iteration 6/8).
 - Court-card centres are partly covered by neighbours in an overlapped hand (only the left strip shows); acceptable, corners carry rank and suit.
 - Contrast tested on hex tokens only; `--shadow` is not a colour pair. Highlight is tested for `--text` on it.

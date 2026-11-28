@@ -45,10 +45,10 @@ describe('Table (VC-940, FR-925)', () => {
     const seat = (n: number) => container.querySelector<HTMLElement>(`[data-seat="${n}"]`)!;
     expect(within(seat(0)).getByText(`Ana ${COPY.you}`)).toBeTruthy();
     expect(within(seat(1)).queryByText(COPY.you, { exact: false })).toBeNull();
-    expect(within(seat(0)).getByText(`${COPY.seatCards}: 2`)).toBeTruthy();
-    expect(within(seat(0)).getByText(`${COPY.seatBid}: 1`)).toBeTruthy();
-    expect(within(seat(0)).getByText(`${COPY.seatTricks}: 1`)).toBeTruthy();
-    expect(within(seat(1)).getByText(`${COPY.seatBid}: ${COPY.noBid}`)).toBeTruthy();
+    expect(seat(0).getAttribute('aria-label')).toBe(
+      `Ana ${COPY.you}, ${COPY.seatBid}: 1, ${COPY.seatTricks}: 1, ${COPY.seatCards}: 2`,
+    );
+    expect(seat(1).getAttribute('aria-label')).toContain(`${COPY.seatBid}: ${COPY.noBid}`);
 
     // Dealer marker on seat 3 only; turn marker on seat 1 only.
     expect(within(seat(3)).getByText(COPY.dealerMarker)).toBeTruthy();
@@ -84,6 +84,61 @@ describe('Table (VC-940, FR-925)', () => {
     expect(screen.queryByText(COPY.trumpInDealerHand)).toBeNull();
     expect(screen.queryByText(COPY.lastTrickLabel)).toBeNull();
     expect(screen.queryByText(COPY.turnMarker)).toBeNull();
+  });
+});
+
+describe('Table felt (VC-1300, VC-1346)', () => {
+  it('puts seats, trump and the current trick inside the felt and the hand outside it', () => {
+    const { container } = render(
+      <Table model={viewToDisplay(fixture())} toAct={1} deck="french-52" />,
+    );
+    const felt = container.querySelector<HTMLElement>('[data-part="felt"]')!;
+    expect(felt).toBeTruthy();
+    expect(felt.querySelectorAll('[data-seat]')).toHaveLength(4);
+    expect(within(felt).getByText(COPY.trumpLabel)).toBeTruthy();
+    expect(within(felt).getByText(COPY.currentTrickLabel)).toBeTruthy();
+    expect(felt.querySelector('[data-part="center"] [data-part="trump"]')).toBeTruthy();
+    expect(felt.querySelector('[data-part="center"] [data-part="trick-pile"]')).toBeTruthy();
+    const hand = screen.getByText(COPY.yourHandLabel).parentElement!;
+    expect(felt.contains(hand)).toBe(false);
+    expect(felt.compareDocumentPosition(hand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('gives each seat its slot: human bottom, rivals clockwise', () => {
+    const { container } = render(
+      <Table model={viewToDisplay(fixture())} toAct={1} deck="french-52" />,
+    );
+    const slots = [...container.querySelectorAll('[data-seat]')].map((e) =>
+      e.getAttribute('data-slot'),
+    );
+    expect(slots).toEqual(['bottom', 'left', 'top', 'right']);
+  });
+
+  it('VC-1346: trump card with its label; the dealer-hand flag only when true', () => {
+    const on = render(<Table model={viewToDisplay(fixture())} toAct={null} deck="french-52" />);
+    expect(screen.getByText(COPY.trumpLabel)).toBeTruthy();
+    expect(screen.getAllByRole('img', { name: '9 de corazones' })).toHaveLength(1);
+    expect(screen.getByText(COPY.trumpInDealerHand)).toBeTruthy();
+    on.unmount();
+    const view = { ...fixture(), trumpCardInDealerHand: false };
+    render(<Table model={viewToDisplay(view)} toAct={null} deck="french-52" />);
+    expect(screen.getByText(COPY.trumpLabel)).toBeTruthy();
+    expect(screen.queryByText(COPY.trumpInDealerHand)).toBeNull();
+  });
+
+  it('VC-1347: the highlighted seat has the ring and no seat shows Turno until it ends', () => {
+    const model = { ...viewToDisplay(fixture()), highlightSeat: 2 };
+    const { container, rerender } = render(<Table model={model} toAct={null} deck="french-52" />);
+    const marked = () =>
+      [...container.querySelectorAll('[data-highlight="true"]')].map((e) =>
+        e.getAttribute('data-seat'),
+      );
+    expect(marked()).toEqual(['2']);
+    expect(screen.queryByText(COPY.turnMarker)).toBeNull();
+    rerender(<Table model={{ ...model, highlightSeat: null }} toAct={2} deck="french-52" />);
+    expect(marked()).toEqual([]);
+    const turn = screen.getByText(COPY.turnMarker).closest('[data-seat]')!;
+    expect(turn.getAttribute('data-seat')).toBe('2');
   });
 });
 

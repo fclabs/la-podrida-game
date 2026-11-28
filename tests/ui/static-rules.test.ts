@@ -68,6 +68,9 @@ const LITERAL_TEXT_FILES = [
   'app/_client/hand.tsx',
   'app/_client/bid-bar.tsx',
   'app/_client/bid-options.ts',
+  'app/_client/seat.tsx',
+  'app/_client/table.tsx',
+  'app/_client/seat-layout.ts',
 ];
 
 function copyTexts(value: unknown, out: string[] = []): string[] {

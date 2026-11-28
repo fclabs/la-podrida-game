@@ -4,6 +4,10 @@
   padding: 16px;
 }
 
+.ready {
+  padding-block: 16px;
+}
+
 .link {
   display: inline-flex;
   align-items: center;

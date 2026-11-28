@@ -412,7 +412,7 @@ function Game({ id }: { id: string }) {
   const legalMoves = state.adopted.legalMoves;
   const requestBusy = state.request !== 'idle';
   return (
-    <main className={styles.page}>
+    <main className={`container ${styles.ready}`}>
       <div className={styles.bar}>
         <ThemeToggle />
         <button type="button" className="btn-secondary" onClick={() => setSheetOpen(true)}>

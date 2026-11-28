@@ -17,3 +17,9 @@ Context: FR-1311 allows inline SVG or CSS shapes for the four french suits; no i
 Decision: One 24x24 SVG `<path fill="currentColor">` per suit in `card-view.tsx` (`SUIT_PATHS`), `aria-hidden`, coloured by the card colour class. Spanish-40 keeps text words.
 Rejected: CSS shapes (clip-path/pseudo-elements: heart, club and spade are fiddly and scale poorly inside calc-sized faces); suit glyph text (font-dependent, forbidden by FR-1311).
 Consequences: Suits scale with `font-size` (1em box), inherit theme colours; `cardLabel().suit` glyph is no longer rendered for french cards.
+
+## D-004: Oval seat layout as a CSS grid driven by `data-slot`  (Iteration 5)
+Context: FR-1302 needs an oval on >= 768px and a 3-per-row grid plus a bottom bar below, with identical DOM at every width (BR-1308), and seat positions chosen by a pure slot map.
+Decision: `Seat` renders `data-slot`; the felt is a CSS grid. Phone: 3 equal columns, rivals auto-placed, `.center` full row (order 50), `bottom` seat full row (order 99). Desktop: `grid-template-areas: 'top-left top top-right' / 'left center right' / '. bottom .'`; `seat.module.css` assigns `grid-area` from `[data-slot]`, `table.module.css` owns the areas. `ul.seats` is `display: contents` with `role="list"` so seats are felt grid items. The oval look is a large `border-radius` on the felt.
+Rejected: absolute positioning with trigonometry (fragile, needs measured sizes); separate DOM per width (BR-1308).
+Consequences: Never write `grid-column: auto` after `grid-area` (it resets the area's column). Slot names must match area names. The current trick (old plays list) sits in the felt centre until iteration 6; the last-trick block stays outside the felt.
