@@ -28,6 +28,10 @@ interface TableProps {
  */
 export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) {
   const slots = seatSlots(model.seats.length, model.you ?? 0);
+  // The display model has no event kind, only `highlightSeat` while an event plays. A `bid-made`
+  // is the one event that highlights a seat with an empty trick and no finished trick in the hand.
+  const bidEventPlaying =
+    model.highlightSeat !== null && model.currentTrick.length === 0 && model.lastTrick === null;
 
   return (
     <section className={styles.table}>
@@ -55,6 +59,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
               isDealer={model.dealt && model.dealer === s.seat}
               isTurn={toAct === s.seat}
               highlighted={model.highlightSeat === s.seat}
+              popping={bidEventPlaying && model.highlightSeat === s.seat}
             />
           ))}
         </ul>
@@ -69,7 +74,13 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
           )}
 
           <div className={styles.pile} data-part="trick-pile">
-            <TrickPile plays={model.currentTrick} seats={model.seats} you={model.you} deck={deck} />
+            <TrickPile
+              plays={model.currentTrick}
+              seats={model.seats}
+              you={model.you}
+              deck={deck}
+              enteringSeat={model.highlightSeat}
+            />
           </div>
         </div>
 

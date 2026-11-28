@@ -183,3 +183,11 @@ body {
   color: var(--disabled-text);
   cursor: not-allowed;
 }
+
+/* Motion (spec 13 FR-1363): the keyframes live in trick-pile.module.css and seat.module.css. */
+@media (prefers-reduced-motion: reduce) {
+  [data-motion],
+  [data-motion] * {
+    animation: none !important;
+  }
+}

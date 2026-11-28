@@ -26,12 +26,25 @@ interface SeatProps {
   isDealer: boolean;
   isTurn: boolean;
   highlighted: boolean;
+  /** A `bid-made` event for this seat is playing: its indicator pops (FR-1362). */
+  popping?: boolean;
 }
 
 /** One seat of the table (FR-1303): avatar, name, face-down stack, `won / bid` and badges. */
 export function Seat(props: SeatProps) {
-  const { seat, name, isYou, slot, cardCount, bid, tricksWon, isDealer, isTurn, highlighted } =
-    props;
+  const {
+    seat,
+    name,
+    isYou,
+    slot,
+    cardCount,
+    bid,
+    tricksWon,
+    isDealer,
+    isTurn,
+    highlighted,
+    popping,
+  } = props;
   const flags = [...(isDealer ? [COPY.dealerMarker] : []), ...(isTurn ? [COPY.turnMarker] : [])];
   return (
     <li
@@ -56,7 +69,11 @@ export function Seat(props: SeatProps) {
         {cardCount > 0 && <CardBack />}
         <span className={styles.count}>{cardCount}</span>
       </span>
-      <span className={styles.indicator} data-part="indicator">
+      <span
+        className={`${styles.indicator} ${popping ? styles.pop : ''}`}
+        data-part="indicator"
+        data-motion={popping ? 'pop' : undefined}
+      >
         {COPY.seatIndicator(tricksWon, bid)}
       </span>
       {isDealer && <span className={styles.badge}>{COPY.dealerMarker}</span>}

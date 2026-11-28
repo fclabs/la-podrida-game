@@ -49,6 +49,43 @@ describe('static rules', () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual([...BASELINE_DEPENDENCIES].sort());
   });
 
+  // NFR-1306: the animation keyframes change only transform and opacity; the reduced-motion
+  // query removes the animations (FR-1363).
+  it('keyframes list only transform and opacity', () => {
+    let count = 0;
+    for (const f of files(APP, /\.css$/)) {
+      const css = fs.readFileSync(f, 'utf8');
+      for (const m of css.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)) {
+        count += 1;
+        let depth = 1;
+        let i = (m.index ?? 0) + m[0].length;
+        const start = i;
+        while (depth > 0 && i < css.length) {
+          if (css[i] === '{') depth += 1;
+          else if (css[i] === '}') depth -= 1;
+          i += 1;
+        }
+        const body = css.slice(start, i - 1);
+        const props = [...body.matchAll(/([\w-]+)\s*:/g)].map((p) => p[1]);
+        expect(props.length, `${f} ${m[1]}`).toBeGreaterThan(0);
+        for (const prop of props)
+          expect(['transform', 'opacity'], `${f} ${m[1]} uses ${prop}`).toContain(prop);
+      }
+    }
+    expect(count).toBeGreaterThanOrEqual(2);
+  });
+
+  it('animation durations are within the spec limits and reduced motion disables them', () => {
+    const pile = fs.readFileSync(path.join(APP, '_client/trick-pile.module.css'), 'utf8');
+    const seat = fs.readFileSync(path.join(APP, '_client/seat.module.css'), 'utf8');
+    const ms = (css: string, name: string): number =>
+      Number(new RegExp(`animation:[^;]*${name}\\)?\\s+(\\d+)ms`).exec(css)?.[1]);
+    expect(ms(pile, 'pileEnter')).toBeLessThanOrEqual(400);
+    expect(ms(seat, 'bidPop')).toBeLessThanOrEqual(300);
+    const globals = fs.readFileSync(path.join(APP, 'globals.css'), 'utf8');
+    expect(globals).toMatch(/@media \(prefers-reduced-motion: reduce\)[^]*animation: none/);
+  });
+
   it('uses no matchMedia, innerWidth or resize listener under app/_client', () => {
     for (const f of files(path.join(APP, '_client'), /\.(ts|tsx)$/)) {
       const src = fs.readFileSync(f, 'utf8');
