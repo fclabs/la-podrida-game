@@ -71,6 +71,9 @@ const LITERAL_TEXT_FILES = [
   'app/_client/seat.tsx',
   'app/_client/table.tsx',
   'app/_client/seat-layout.ts',
+  'app/_client/trick-pile.tsx',
+  'app/_client/dialog.tsx',
+  'app/_client/last-trick-dialog.tsx',
 ];
 
 function copyTexts(value: unknown, out: string[] = []): string[] {

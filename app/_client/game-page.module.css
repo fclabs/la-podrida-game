@@ -5,7 +5,14 @@
 }
 
 .ready {
-  padding-block: 16px;
+  /* No bottom padding on phones: the sticky hand region then ends flush with the viewport bottom. */
+  padding-block: 8px 0;
+}
+
+@media (min-width: 768px) {
+  .ready {
+    padding-block: 8px 16px;
+  }
 }
 
 .link {
@@ -28,5 +35,5 @@
 .bar {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }

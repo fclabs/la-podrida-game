@@ -23,3 +23,9 @@ Context: FR-1302 needs an oval on >= 768px and a 3-per-row grid plus a bottom ba
 Decision: `Seat` renders `data-slot`; the felt is a CSS grid. Phone: 3 equal columns, rivals auto-placed, `.center` full row (order 50), `bottom` seat full row (order 99). Desktop: `grid-template-areas: 'top-left top top-right' / 'left center right' / '. bottom .'`; `seat.module.css` assigns `grid-area` from `[data-slot]`, `table.module.css` owns the areas. `ul.seats` is `display: contents` with `role="list"` so seats are felt grid items. The oval look is a large `border-radius` on the felt.
 Rejected: absolute positioning with trigonometry (fragile, needs measured sizes); separate DOM per width (BR-1308).
 Consequences: Never write `grid-column: auto` after `grid-area` (it resets the area's column). Slot names must match area names. The current trick (old plays list) sits in the felt centre until iteration 6; the last-trick block stays outside the felt.
+
+## D-005: Pile cards carry the player name on a wrapper, the CardView inside is aria-hidden  (Iteration 6)
+Context: FR-1304 wants each pile card's accessible name to include the player's name, while FR-1312/BR-1303 keep `CardView` names unchanged (hand, trump, dialog).
+Decision: `TrickPile` wraps each `CardView` in `span[role=img][aria-label="<name>: <card>"]` (`COPY.playAria`) and marks the inner face `aria-hidden`. `CardView` is untouched.
+Rejected: a `name` prop on `CardView` (changes a shared component and its contract); prefixing via visually hidden text (not part of the accessible name of a role=img).
+Consequences: Tests that looked up a trick card by its bare name use `COPY.playAria(...)`; the empty pile is also a `role=img` named `Baza actual`, so image counts in the pile must exclude it.

@@ -11,6 +11,7 @@ import { applyEvent, emptyTable, eventDelayMs, viewToDisplay, type DisplayModel 
 import { type UpdateSource, captureAction, isAnimated, shouldAdopt } from './game-state';
 import { GameOver } from './game-over';
 import { Hand } from './hand';
+import { LastTrickDialog } from './last-trick-dialog';
 import styles from './game-page.module.css';
 import { takeKeptUpdate } from './kept-update';
 import { getMemorySlot, setMemorySlot } from './memory-slot';
@@ -418,6 +419,9 @@ function Game({ id }: { id: string }) {
         <button type="button" className="btn-secondary" onClick={() => setSheetOpen(true)}>
           {COPY.scoreSheet}
         </button>
+        {model.lastTrick !== null && (
+          <LastTrickDialog lastTrick={model.lastTrick} seats={model.seats} deck={deck} />
+        )}
         {!queueEmpty && (
           <button type="button" className="btn-tertiary" onClick={() => dispatch({ type: 'skip' })}>
             {COPY.skip}
@@ -437,6 +441,17 @@ function Game({ id }: { id: string }) {
         model={model}
         toAct={queueEmpty ? view.toAct : null}
         deck={deck}
+        bidBar={
+          queueEmpty && legalMoves.length > 0 ? (
+            <BidBar
+              legalMoves={legalMoves}
+              handSize={model.yourHand.length}
+              isDealer={model.dealer === model.you}
+              disabled={requestBusy}
+              onBid={act}
+            />
+          ) : undefined
+        }
         hand={
           <Hand
             cards={model.yourHand}
@@ -450,15 +465,6 @@ function Game({ id }: { id: string }) {
       />
       {shown?.phase === 'game-over' && shown.finalRanking !== undefined && (
         <GameOver ranking={shown.finalRanking} seats={model.seats} />
-      )}
-      {queueEmpty && legalMoves.length > 0 && (
-        <BidBar
-          legalMoves={legalMoves}
-          handSize={model.yourHand.length}
-          isDealer={model.dealer === model.you}
-          disabled={requestBusy}
-          onBid={act}
-        />
       )}
       {state.request === 'failed' && (
         <div>

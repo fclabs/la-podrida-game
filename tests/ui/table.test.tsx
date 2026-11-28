@@ -60,14 +60,13 @@ describe('Table (VC-940, FR-925)', () => {
     expect(screen.getByText(COPY.trumpInDealerHand)).toBeTruthy();
     expect(screen.getAllByRole('img', { name: '9 de corazones' })).toHaveLength(1);
 
-    // Current trick with the seat of each card; last trick with its winner.
+    // Current trick: each card is named after the player; the last trick is a dialog, not here.
     const current = screen.getByText(COPY.currentTrickLabel).parentElement!;
-    expect(within(current).getByText('Ana')).toBeTruthy();
-    expect(within(current).getByRole('img', { name: '10 de picas' })).toBeTruthy();
-    const last = screen.getByText(COPY.lastTrickLabel).parentElement!;
-    expect(within(last).getByText(COPY.lastTrickWinner('Bot 2'))).toBeTruthy();
-    expect(within(last).getByRole('img', { name: 'As de corazones' })).toBeTruthy();
-    expect(within(last).getByRole('img', { name: '3 de tréboles' })).toBeTruthy();
+    expect(
+      within(current).getByRole('img', { name: COPY.playAria('Ana', '10 de picas') }),
+    ).toBeTruthy();
+    expect(screen.queryByText(COPY.lastTrickWinner('Bot 2'))).toBeNull();
+    expect(screen.queryByText(COPY.lastTrickLabel)).toBeNull();
 
     // The human's hand.
     const hand = screen.getByText(COPY.yourHandLabel).parentElement!;
@@ -100,8 +99,10 @@ describe('Table felt (VC-1300, VC-1346)', () => {
     expect(felt.querySelector('[data-part="center"] [data-part="trump"]')).toBeTruthy();
     expect(felt.querySelector('[data-part="center"] [data-part="trick-pile"]')).toBeTruthy();
     const hand = screen.getByText(COPY.yourHandLabel).parentElement!;
-    expect(felt.contains(hand)).toBe(false);
-    expect(felt.compareDocumentPosition(hand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const region = container.querySelector<HTMLElement>('[data-part="hand-region"]')!;
+    expect(region.contains(hand)).toBe(true);
+    expect(felt.contains(region)).toBe(false);
+    expect(felt.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('gives each seat its slot: human bottom, rivals clockwise', () => {

@@ -1,4 +1,3 @@
-import type { PlayerView } from '@/src/domain/types';
 import type { ReactNode } from 'react';
 import { Banner } from './banner';
 import { CardView } from './card-view';
@@ -7,8 +6,7 @@ import type { DisplayModel } from './display';
 import { Seat } from './seat';
 import { seatSlots } from './seat-layout';
 import styles from './table.module.css';
-
-type Play = PlayerView['currentTrick'][number];
+import { TrickPile } from './trick-pile';
 
 interface TableProps {
   model: DisplayModel;
@@ -17,25 +15,16 @@ interface TableProps {
   deck: string | undefined;
   /** Replaces the plain hand list (the page passes the interactive `Hand`, FR-913/FR-915). */
   hand?: ReactNode;
+  /** The bid bar, rendered in the hand region above the hand (FR-1307); absent when not bidding. */
+  bidBar?: ReactNode;
 }
 
-/** The table (FR-925): a felt with seats, trump and the current trick, then the hand outside it. */
-export function Table({ model, toAct, deck, hand }: TableProps) {
-  const nameOf = (seat: number): string =>
-    model.seats.find((s) => s.seat === seat)?.name ?? COPY.seatFallback(seat);
-
+/**
+ * The table (FR-925): a felt with seats, trump and the trick pile, then the hand region (bid bar and
+ * hand) as its sibling after the felt (FR-1307). The last trick is a dialog, not part of the table.
+ */
+export function Table({ model, toAct, deck, hand, bidBar }: TableProps) {
   const slots = seatSlots(model.seats.length, model.you ?? 0);
-
-  const plays = (list: Play[]) => (
-    <ul className={styles.plays}>
-      {list.map((p, i) => (
-        <li key={`${p.seat}-${i}`} className={styles.play}>
-          <span className={styles.playSeat}>{nameOf(p.seat)}</span>
-          <CardView card={p.card} deck={deck} />
-        </li>
-      ))}
-    </ul>
-  );
 
   return (
     <section className={styles.table}>
@@ -80,31 +69,25 @@ export function Table({ model, toAct, deck, hand }: TableProps) {
           )}
 
           <div className={styles.pile} data-part="trick-pile">
-            <h3>{COPY.currentTrickLabel}</h3>
-            {plays(model.currentTrick)}
+            <TrickPile plays={model.currentTrick} seats={model.seats} you={model.you} deck={deck} />
           </div>
         </div>
       </div>
 
-      {model.lastTrick !== null && (
-        <div className={styles.trick}>
-          <h3>{COPY.lastTrickLabel}</h3>
-          <p>{COPY.lastTrickWinner(nameOf(model.lastTrick.winner))}</p>
-          {plays(model.lastTrick.plays)}
+      <div className={styles.handRegion} data-part="hand-region">
+        {bidBar}
+        <div className={styles.hand}>
+          <h3 className={styles.handTitle}>{COPY.yourHandLabel}</h3>
+          {hand ?? (
+            <ul className={styles.cards}>
+              {model.yourHand.map((c, i) => (
+                <li key={`${c.rank}${c.suit}-${i}`}>
+                  <CardView card={c} deck={deck} />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      )}
-
-      <div className={styles.hand}>
-        <h3>{COPY.yourHandLabel}</h3>
-        {hand ?? (
-          <ul className={styles.cards}>
-            {model.yourHand.map((c, i) => (
-              <li key={`${c.rank}${c.suit}-${i}`}>
-                <CardView card={c} deck={deck} />
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );

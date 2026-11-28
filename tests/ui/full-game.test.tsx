@@ -20,7 +20,7 @@ interface Seen {
   update: PlayerUpdate | null;
 }
 
-const CHROME = new Set<string>([COPY.scoreSheet, COPY.skip, COPY.retry]);
+const CHROME = new Set<string>([COPY.scoreSheet, COPY.lastTrickLabel, COPY.skip, COPY.retry]);
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 /** Every `{ rank, suit }` object anywhere in `value`, as `"<rank>|<suit>"`. */

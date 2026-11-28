@@ -1,0 +1,75 @@
+.pile {
+  /* The pile card size is local: smaller than the hand so seats, pile and hand fit on one screen. */
+  --card-w: 48px;
+  --card-h: 69px;
+
+  position: relative;
+  width: calc(var(--card-w) * 2.6);
+  height: calc(var(--card-h) * 1.5);
+  min-width: 0;
+}
+
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.empty {
+  position: absolute;
+  inset: 12% 22%;
+  border: 2px dashed rgb(255 255 255 / 45%);
+  border-radius: 10px;
+}
+
+.play {
+  /* Offset toward the seat that played (bottom for the human) and a deterministic tilt. */
+  --dx: 0px;
+  --dy: 0px;
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot, 0deg));
+}
+
+.face {
+  display: block;
+}
+
+.play[data-slot='bottom'] {
+  --dy: calc(var(--card-h) * 0.32);
+}
+
+.play[data-slot='top'] {
+  --dy: calc(var(--card-h) * -0.32);
+}
+
+.play[data-slot='left'] {
+  --dx: calc(var(--card-w) * -0.62);
+}
+
+.play[data-slot='right'] {
+  --dx: calc(var(--card-w) * 0.62);
+}
+
+.play[data-slot='top-left'] {
+  --dx: calc(var(--card-w) * -0.5);
+  --dy: calc(var(--card-h) * -0.26);
+}
+
+.play[data-slot='top-right'] {
+  --dx: calc(var(--card-w) * 0.5);
+  --dy: calc(var(--card-h) * -0.26);
+}
+
+@media (min-width: 768px) {
+  .pile {
+    --card-w: 58px;
+    --card-h: 84px;
+  }
+}
