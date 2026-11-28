@@ -29,3 +29,9 @@ Context: FR-1304 wants each pile card's accessible name to include the player's 
 Decision: `TrickPile` wraps each `CardView` in `span[role=img][aria-label="<name>: <card>"]` (`COPY.playAria`) and marks the inner face `aria-hidden`. `CardView` is untouched.
 Rejected: a `name` prop on `CardView` (changes a shared component and its contract); prefixing via visually hidden text (not part of the accessible name of a role=img).
 Consequences: Tests that looked up a trick card by its bare name use `COPY.playAria(...)`; the empty pile is also a `role=img` named `Baza actual`, so image counts in the pile must exclude it.
+
+## D-006: Overlays live inside the felt; the score sheet is a region, not a dialog  (Iteration 8)
+Context: FR-1334/VC-1353 want the banner, notices and the `Mano N de M` line out of the flow before the hand region. VC-1355/BR-1309 say only the two native `<dialog>`s exist and no other element has `role="dialog"`; BR-1303 keeps roles unless the spec says otherwise, and VC-1355 does.
+Decision: `Banner`, the hand line and (through a new `Table` prop `notice`) `Notice` render as absolute children of `.felt` (`position: relative`), pointer-events none. The score sheet loses `role="dialog"` (a fixed full-screen `section` with `aria-label`, implicit region) and keeps its behavior; its content sits in the shared `.container`. `Avatar` is exported from `seat.tsx` for the game-over rows.
+Rejected: `position: fixed` overlays (cover the header and the sticky hand region on phones); keeping `role="dialog"` on the sheet (contradicts VC-1355); making the sheet a native `<dialog>` (spec lists exactly two dialogs).
+Consequences: overlay nodes sit in the felt, so tests count `section.table` children before the hand region. Spec 09 sheet tests look it up by region name / `data-part=score-sheet`, not role dialog.

@@ -131,10 +131,12 @@ describe('VC-932: the 7-event queue on a 200', () => {
     const response = adopted(events7);
     await playOne(before(), response);
     click(screen.getByRole('button', { name: COPY.scoreSheet }));
-    const sheet = within(screen.getByRole('dialog'));
+    const sheet = within(screen.getByRole('region', { name: COPY.scoreSheet }));
     const noTurnNoInput = () => {
       expect(screen.queryByText(COPY.turnMarker)).toBeNull();
-      expect(controls().filter((b) => b.closest('[role="dialog"]') === null)).toHaveLength(0);
+      expect(
+        controls().filter((b) => b.closest('[data-part="score-sheet"]') === null),
+      ).toHaveLength(0);
       // Pre-move scoreboard: no completed row yet.
       expect(sheet.getAllByRole('row').length).toBeGreaterThan(0);
       expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(0);
@@ -190,7 +192,9 @@ describe('VC-932: the 7-event queue on a 200', () => {
 
     await flush(600); // t = 5400: queue empty
     expect(skipButton()).toBeNull();
-    expect(controls().filter((b) => b.closest('[role="dialog"]') === null)).toHaveLength(3);
+    expect(controls().filter((b) => b.closest('[data-part="score-sheet"]') === null)).toHaveLength(
+      3,
+    );
     expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(1);
     expect(screen.getByText(COPY.turnMarker)).toBeTruthy();
     const animated = tableHtml();

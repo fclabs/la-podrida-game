@@ -6,6 +6,15 @@ import type { SeatSlot } from './seat-layout';
 /** The avatar palette size (FR-1303): colours live in `seat.module.css` as `[data-avatar]`. */
 const AVATAR_COLOURS = 6;
 
+/** The round avatar (FR-1303): the name's first letter on a colour picked by seat index. */
+export function Avatar({ seat, name }: { seat: number; name: string }) {
+  return (
+    <span className={styles.avatar} data-avatar={seat % AVATAR_COLOURS} aria-hidden="true">
+      {Array.from(name)[0]?.toUpperCase() ?? ''}
+    </span>
+  );
+}
+
 interface SeatProps {
   seat: number;
   name: string;
@@ -38,9 +47,7 @@ export function Seat(props: SeatProps) {
       )}
       className={`${styles.seat} ${highlighted ? styles.highlight : ''}`}
     >
-      <span className={styles.avatar} data-avatar={seat % AVATAR_COLOURS} aria-hidden="true">
-        {Array.from(name)[0]?.toUpperCase() ?? ''}
-      </span>
+      <Avatar seat={seat} name={name} />
       <span className={styles.name}>
         {name}
         {isYou ? ` ${COPY.you}` : ''}

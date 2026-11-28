@@ -17,30 +17,30 @@ interface TableProps {
   hand?: ReactNode;
   /** The bid bar, rendered in the hand region above the hand (FR-1307); absent when not bidding. */
   bidBar?: ReactNode;
+  /** A transient notice, drawn as an overlay on the felt (FR-1334). */
+  notice?: ReactNode;
 }
 
 /**
- * The table (FR-925): a felt with seats, trump and the trick pile, then the hand region (bid bar and
+ * The table (FR-925): a felt with seats, trump, the trick pile and the overlays (hand line, banner,
+ * notice; all out of flow, FR-1334), then the hand region (bid bar and
  * hand) as its sibling after the felt (FR-1307). The last trick is a dialog, not part of the table.
  */
-export function Table({ model, toAct, deck, hand, bidBar }: TableProps) {
+export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) {
   const slots = seatSlots(model.seats.length, model.you ?? 0);
 
   return (
     <section className={styles.table}>
-      {model.dealt && (
-        <h2 className={styles.handLine}>
-          {COPY.handLine(
-            model.handIndex,
-            model.handPlan.length,
-            model.handPlan[model.handIndex] ?? 0,
-          )}
-        </h2>
-      )}
-
-      {model.banner !== null && <Banner banner={model.banner} seats={model.seats} />}
-
       <div className={styles.felt} data-part="felt">
+        {model.dealt && (
+          <h2 className={styles.handLine} data-part="hand-line">
+            {COPY.handLine(
+              model.handIndex,
+              model.handPlan.length,
+              model.handPlan[model.handIndex] ?? 0,
+            )}
+          </h2>
+        )}
         <ul className={styles.seats} role="list">
           {model.seats.map((s) => (
             <Seat
@@ -72,6 +72,9 @@ export function Table({ model, toAct, deck, hand, bidBar }: TableProps) {
             <TrickPile plays={model.currentTrick} seats={model.seats} you={model.you} deck={deck} />
           </div>
         </div>
+
+        {model.banner !== null && <Banner banner={model.banner} seats={model.seats} />}
+        {notice}
       </div>
 
       <div className={styles.handRegion} data-part="hand-region">

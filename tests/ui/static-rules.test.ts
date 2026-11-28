@@ -77,6 +77,11 @@ const LITERAL_TEXT_FILES = [
   'app/_client/logo.tsx',
   'app/_client/rules-dialog.tsx',
   'app/_client/new-game-page.tsx',
+  'app/_client/game-over.tsx',
+  'app/_client/score-sheet.tsx',
+  'app/_client/banner.tsx',
+  'app/_client/notice.tsx',
+  'app/_client/game-page.tsx',
 ];
 
 function copyTexts(value: unknown, out: string[] = []): string[] {

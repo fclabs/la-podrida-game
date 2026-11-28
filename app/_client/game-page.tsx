@@ -2,7 +2,7 @@
 
 import type { PlayerUpdate } from '@/src/domain/types';
 import Link from 'next/link';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { getUpdate, submitMove } from './api';
 import { BidBar } from './bid-bar';
 import { COPY } from './copy';
@@ -181,9 +181,20 @@ const MESSAGES: Record<'no-access' | 'invalid' | 'gone' | 'unsupported', string>
 
 function NewGameLink() {
   return (
-    <Link className={styles.link} href="/">
+    <Link className="btn-primary" href="/">
       {COPY.newGame}
     </Link>
+  );
+}
+
+/** FR-1332: a centred panel for the loading, error and no-access states (`--danger` accent on alerts). */
+function StatePanel({ children }: { children: ReactNode }) {
+  return (
+    <main className={`container-narrow ${styles.stateWrap}`}>
+      <div className={styles.statePanel} data-part="state-panel">
+        {children}
+      </div>
+    </main>
   );
 }
 
@@ -364,15 +375,19 @@ function Game({ id }: { id: string }) {
   const { load } = state;
   if (load === 'init' || load === 'loading') {
     return (
-      <main className={styles.page}>
-        <p role="status">{COPY.loading}</p>
-      </main>
+      <StatePanel>
+        <p role="status" className={styles.stateText}>
+          {COPY.loading}
+        </p>
+      </StatePanel>
     );
   }
   if (load === 'failed') {
     return (
-      <main className={styles.page}>
-        <p role="alert">{COPY.loadFailed}</p>
+      <StatePanel>
+        <p role="alert" className={styles.stateMessage}>
+          {COPY.loadFailed}
+        </p>
         <button
           type="button"
           className="btn-primary"
@@ -391,15 +406,17 @@ function Game({ id }: { id: string }) {
         >
           {COPY.retry}
         </button>
-      </main>
+      </StatePanel>
     );
   }
   if (load !== 'ready' || state.adopted === null) {
     return (
-      <main className={styles.page}>
-        <p role="alert">{MESSAGES[load === 'ready' ? 'no-access' : load]}</p>
+      <StatePanel>
+        <p role="alert" className={styles.stateMessage}>
+          {MESSAGES[load === 'ready' ? 'no-access' : load]}
+        </p>
         <NewGameLink />
-      </main>
+      </StatePanel>
     );
   }
 
@@ -452,6 +469,7 @@ function Game({ id }: { id: string }) {
             />
           ) : undefined
         }
+        notice={<Notice message={state.notice} />}
         hand={
           <Hand
             cards={model.yourHand}
@@ -467,14 +485,15 @@ function Game({ id }: { id: string }) {
         <GameOver ranking={shown.finalRanking} seats={model.seats} />
       )}
       {state.request === 'failed' && (
-        <div>
-          <p role="alert">{COPY.moveFailed}</p>
+        <div className={styles.moveFailed}>
+          <p role="alert" className={styles.stateMessage}>
+            {COPY.moveFailed}
+          </p>
           <button type="button" className="btn-primary" onClick={retryMove}>
             {COPY.retry}
           </button>
         </div>
       )}
-      <Notice message={state.notice} />
     </main>
   );
 }

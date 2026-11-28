@@ -23,10 +23,13 @@ function px(decls: string, prop: string): number {
 
 const TARGETS: [label: string, file: string, selector: string][] = [
   ['clickable card', 'card-view.module.css', '.card'],
-  ['primary: bid buttons, Reintentar, Empezar partida', '../globals.css', '.btn-primary'],
+  [
+    'primary: bid buttons, Reintentar, Empezar partida, Nueva partida',
+    '../globals.css',
+    '.btn-primary',
+  ],
   ['secondary: Planilla, Cómo se juega, Continuar partida', '../globals.css', '.btn-secondary'],
   ['tertiary: Saltar, Cerrar', '../globals.css', '.btn-tertiary'],
-  ['Nueva partida link (game over)', 'game-over.module.css', '.link'],
 ];
 
 describe('tap targets (NFR-902)', () => {
