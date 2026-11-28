@@ -1,8 +1,8 @@
-# CONTEXT (after Iteration 2)
+# CONTEXT (after Iteration 3)
 
 ## Current state
-- Branch `phase-13-ui-redesign`, BASE = `73397be` (verified with `git log`). Iteration 1: tokens, fonts, containers, bundle script, two static tests. Iteration 2: theme toggle (`theme.ts`, `ThemeToggle`, layout inline script).
-- Markup changed only by the toggle: `/` has a `<header>` with `ThemeToggle`; the game ready view's `.bar` starts with `ThemeToggle`. `src/**` and `app/api/**` untouched.
+- Branch `phase-13-ui-redesign`, BASE = `73397be` (verified with `git log`). Iteration 1: tokens, fonts, containers, bundle script, two static tests. Iteration 2: theme toggle (`theme.ts`, `ThemeToggle`, layout inline script). Iteration 3: redrawn `CardView`, new `CardBack`, overlapping `Hand`, card size tokens.
+- Markup changed by the toggle (iteration 2) and by the card faces (iteration 3: each card holds two `data-part="corner"` spans and a `data-part="mark"`/`monogram` centre; hand `ul/li` unchanged). Toggle: `/` has a `<header>` with `ThemeToggle`; the game ready view's `.bar` starts with `ThemeToggle`. `src/**` and `app/api/**` untouched.
 - **Baseline (BASE, clean tree, `pnpm build` then `pnpm measure:bundle`)**: JS gzip total of `.next/static/chunks/**/*.js` = **193381 bytes (188.85 KB), 8 files**; woff2 total = **0 bytes**.
 - After iteration 1: JS gzip 193381 bytes (unchanged); woff2 **71748 bytes (70.07 KB), 2 files** (limit 200 KB, NFR-1304). NFR-1305 allows JS gzip <= 193381 + 20 KB (20480) = 213861 bytes.
 - Fonts are self-hosted via `next/font/local` (D-001), not next/font/google.
@@ -11,6 +11,7 @@
 - `app/globals.css` - tokens (light `:root`, dark via `@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) }` and `:root[data-theme='dark']`), box-sizing, base font, `.container`, `.container-narrow`.
 - `app/layout.tsx` - `localFont` x2, variable classes on `<html lang="es">`, `suppressHydrationWarning`, `<head>` with an inline `<script>` (`THEME_SCRIPT`) that sets `data-theme` from `la-podrida:theme` when `light`/`dark`, inside try/catch.
 - `app/_client/theme.ts` (pure), `theme-toggle.tsx` + `theme-toggle.module.css` (`.group`, `.option`, 44 px min size). `copy.ts` gained `themeLabel/themeLight/themeDark/themeSystem`.
+- `app/_client/card-view.tsx` + `.module.css` (face), `card-back.tsx` + `.module.css` (back), `hand.module.css` (overlap), `tests/ui/card-faces.test.tsx` (VC-1311..VC-1314).
 - `app/fonts/playfair-display-700-latin.woff2` (23316 B), `app/fonts/inter-variable-latin.woff2` (48432 B).
 - `scripts/measure-bundle.mjs` - run via `pnpm measure:bundle` after `pnpm build`.
 - `tests/ui/design-tokens.test.ts` (VC-1349, VC-1350), `tests/ui/static-rules.test.ts` (VC-1343, VC-1348 both halves; `LITERAL_TEXT_FILES` list at the bottom).
@@ -28,6 +29,13 @@
 - Containers (global classes): `.container` (full width, 16 px side padding; at min-width 1024px max-width 1120px and 24 px padding, centered), `.container-narrow` (max-width 480px, centered).
 - `pnpm measure:bundle`: prints `js gzip total: N bytes (K KB) over F files` and `woff2 total: ...`.
 
+## Cards (iteration 3)
+- Size tokens in `globals.css` `:root`: `--card-w`/`--card-h` = 56px/80px, 72px/104px at `@media (min-width: 768px)`. Everything inside a card scales as `calc(var(--card-w) * k)`; no per-card media query.
+- `CardView({card, deck, onClick?, disabled?, dimmed?})` unchanged props/names: `<button aria-label>` when `onClick`, else `<span role="img">`. Class `.card` (carries `min-width/min-height: 44px` for `tap-targets.test.ts`; 8px radius, 1px `--border`, `--shadow`, `--card-face`, display font). Dimmed = opacity .45 + grayscale(.85) (`.dimmed`). Hooks for tests: `data-part="corner"` (x2: `.topLeft`, `.bottomRight` rotated 180deg, both `aria-hidden`), `data-face="court|ace|pip"` on the centre, `data-part="mark"`, `data-part="monogram"` (framed rank, court only). french-52 suits are inline SVG (`SUIT_PATHS` in card-view.tsx); spanish-40 keeps text words in the same chassis (`.spanish`, column centre). `cardLabel` in `cards.ts` is unchanged (still returns the glyph `suit`, used for names and as fallback text for unknown suits only).
+- `CardBack({className?})`: `<span aria-hidden>` sized by the tokens, weave pattern from `--card-back` via CSS gradients, no text.
+- `Hand` (`hand.tsx` unchanged; CSS only). Phone: `.cards` is `flex-wrap: wrap` with `padding: 34px 0 0 10px`; each `li` has `margin: -34px 0 0 -10px`, so each card overlaps its neighbour by 10px and each row the previous by 34px; visible area per card 46 x 46 minimum (measured 47 x 50). Desktop: `nowrap`, centered, `li { flex: 0 1 auto; min-width: 0 }` (last `li` does not shrink) so cards overlap only when the row does not fit.
+- `block()` in `tap-targets.test.ts` takes the first rule whose selector text equals the selector: do not put a comment before a rule it looks up (put it inside the rule).
+
 ## Conventions & invariants (ground rules)
 - Nothing under `src/**` or `app/api/**` changes; never edit `*-frozen.md`. `git diff --name-only 73397be..HEAD -- src app/api` must print nothing.
 - `app/**` (not api) must not import `app/api/**` or values from `src/**` (`tests/ui/boundaries.test.ts`).
@@ -36,6 +44,7 @@
 - Never weaken behavior assertions in spec 09 tests; update selectors only where markup moves. Use `COPY` for texts.
 - Manual checks: look at the real rendering (`FILE_STORE_DIR=/tmp/podrida pnpm dev`); record NOT RUN if unable, never PASS.
 - Gate per iteration: criteria + `pnpm typecheck` + `pnpm lint` (zero warnings; `pnpm format` fixes) + `pnpm vitest run --project ui`. Full `pnpm test` in iteration 10.
+- Spec 09 card text (rank letter, suit glyph) is no longer a text node of a french card: the glyph is SVG.
 - Button level classes belong to iteration 4; nothing here defines them.
 - Rebuild from clean (`rm -rf .next`) before measuring.
 
@@ -48,4 +57,6 @@
 - Literal-text test covers `theme.ts` and `theme-toggle.tsx`; later iterations append their new/rewritten files to `LITERAL_TEXT_FILES`. `app/layout.tsx` is not listed (its pre-existing `metadata.title` equals `COPY.title`).
 - Spec 09 tests that count page buttons (`moves`, `animation`, `full-game`, `game-over`) now exclude buttons inside `[aria-label="Tema"]`.
 - Toggle markup is minimal (iteration 7/8 restyle headers); toggle options use local CSS, not `.btn-tertiary` (iteration 4 owns button levels; adopt it then).
+- `table.tsx` still lays plays/trump out with the old CSS; iterations 5-6 replace it. Seat card stacks should use `CardBack`.
+- Court-card centres are partly covered by neighbours in an overlapped hand (only the left strip shows); acceptable, corners carry rank and suit.
 - Contrast tested on hex tokens only; `--shadow` is not a colour pair. Highlight is tested for `--text` on it.

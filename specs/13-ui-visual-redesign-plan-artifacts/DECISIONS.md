@@ -11,3 +11,9 @@ Context: The plan says to define `--font-display`/`--font-body` fallback stacks 
 Decision: Only next/font sets the variables (on `<html>`); the system fallback stack is written after the variable in each `font-family` declaration (`var(--font-body), Inter, system-ui, ...`).
 Rejected: declaring the variables in `:root` as well; using different next/font variable names.
 Consequences: Consumers must always write the fallback after the variable. The tests do not expect font variables in `:root`.
+
+## D-003: french-52 suits as inline SVG paths, not CSS shapes  (Iteration 3)
+Context: FR-1311 allows inline SVG or CSS shapes for the four french suits; no image files, no glyph text.
+Decision: One 24x24 SVG `<path fill="currentColor">` per suit in `card-view.tsx` (`SUIT_PATHS`), `aria-hidden`, coloured by the card colour class. Spanish-40 keeps text words.
+Rejected: CSS shapes (clip-path/pseudo-elements: heart, club and spade are fiddly and scale poorly inside calc-sized faces); suit glyph text (font-dependent, forbidden by FR-1311).
+Consequences: Suits scale with `font-size` (1em box), inherit theme colours; `cardLabel().suit` glyph is no longer rendered for french cards.

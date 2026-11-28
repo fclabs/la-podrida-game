@@ -24,6 +24,17 @@
   --card-copas: #c62828;
   --card-espadas: #1f4e8c;
   --card-bastos: #2e7d32;
+
+  /* Card size (FR-1310): phone first, desktop from 768px. */
+  --card-w: 56px;
+  --card-h: 80px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --card-w: 72px;
+    --card-h: 104px;
+  }
 }
 
 /* Dark palette: follows the system unless the player forced light. */

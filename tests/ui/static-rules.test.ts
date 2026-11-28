@@ -60,7 +60,13 @@ describe('static rules', () => {
 
 // Redesign component files (spec 13) checked for literal Spanish text (BR-1306, VC-1348 second
 // half). Each iteration adds the files it creates or rewrites here.
-const LITERAL_TEXT_FILES = ['app/_client/theme.ts', 'app/_client/theme-toggle.tsx'];
+const LITERAL_TEXT_FILES = [
+  'app/_client/theme.ts',
+  'app/_client/theme-toggle.tsx',
+  'app/_client/card-view.tsx',
+  'app/_client/card-back.tsx',
+  'app/_client/hand.tsx',
+];
 
 function copyTexts(value: unknown, out: string[] = []): string[] {
   if (typeof value === 'string') out.push(value);
