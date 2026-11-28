@@ -16,7 +16,7 @@ The game is complete and tested on the memory and file stores, but it has never 
 - Scripts `scripts/blob-checks.ts`, `scripts/bench-moves.ts`, `scripts/smoke.ts` and their `package.json` entries (no new dependencies).
 - The storage contract suite run once against the preview store (the Phase 5b re-run).
 - A manual browser checklist.
-- `docs/deployment.md` (runbook and launch record); updates to `docs/architecture.md` (§1.2, §9, §11, open question 1), `docs/development.md` (new §19; Known limitations becomes §20) and `README.md` (script list).
+- `docs/deployment.md` (runbook and launch record); updates to `docs/architecture.md` (§1.2, §9, §11, open question 1), `docs/development.md` (new §20; Known limitations becomes §21) and `README.md` (script list).
 - Production deployment, a smoke test on it, and verification of the first scheduled cron run.
 
 **Out**
@@ -109,7 +109,7 @@ Options: `--base-url <https url>` (required). Env: `CRON_SECRET` (required, the 
 - **FR-1125 (Must)** Given the production deployment, when the first scheduled run of the `0 3 * * *` cron has happened (Hobby plan: any time from 03:00 to 03:59 UTC), then the Vercel cron log shows status 200 for `/api/cron/cleanup` and the function log has the line `route: 'cron/cleanup', status: 200` with its `gamesDeleted`, `capReached`, `skippedMarkers` and `durationMs`, copied into the launch record. If that run answers anything but 200, the launch record says `FAILED`, the operator rolls back per FR-1129 if the cause is the deployment, and the spec stays open.
 - **FR-1126 (Must)** Given `blob-checks` ends with `passed: false` and no `exclusivity.violations`, when the cause is an unexpected error (a transient 5xx or network failure), then the operator may run it once more; both lines are recorded (BR-1108) and the gate uses the second. A second failure blocks the launch, except that `listing.ordered: false` follows BR-1102.
 - **FR-1127 (Should)** Given the results, when the Blob listing check is recorded, then spec 10's known limit "listing order is assumed, not verified" is replaced in `docs/development.md` by the measured outcome.
-- **FR-1128 (Must)** `docs/deployment.md` exists with: the ordered runbook (each command, expected result, and the step at which to stop), the manual checklist, the rollback instructions (below) and the launch record. `docs/development.md` §19 "Deployment and launch checks" summarises it and links to it; Known limitations becomes §20 with its cross-references updated; `README.md` lists the three new scripts.
+- **FR-1128 (Must)** `docs/deployment.md` exists with: the ordered runbook (each command, expected result, and the step at which to stop), the manual checklist, the rollback instructions (below) and the launch record. `docs/development.md` §20 "Deployment and launch checks" summarises it and links to it; Known limitations becomes §21 with its cross-references updated; `README.md` lists the three new scripts.
 - **FR-1129 (Must)** Rollback. Given a bad production deployment (including a failed production smoke test), then the runbook gives `vercel rollback` to the previous production deployment and the command to list deployments; production data is never deleted by a rollback. Rollback applies to production deployments only.
 - **FR-1130 (Must)** `package.json` gains `blob-checks`, `bench-moves` and `smoke` scripts, each `tsx scripts/<name>.ts`; `dependencies` and `devDependencies` are otherwise unchanged; `pnpm typecheck`, `pnpm lint` and `pnpm test` still pass.
 
@@ -142,7 +142,7 @@ Options: `--base-url <https url>` (required). Env: `CRON_SECRET` (required, the 
 | Routes called | `POST /api/games`, `GET /api/games/{id}[?since]`, `POST /api/games/{id}/moves`, `GET /api/presets`, `GET /api/cron/cleanup` (frozen specs 08 and 10, unchanged) |
 | Storage keys written | `checks/<runId>/…` (`blob-checks`); `games/{id}/head.json` (`bench-moves` stale, per spec 06 key and schema); everything else only through the API |
 | Vercel resources | Blob stores `la-podrida-preview` and `la-podrida-production` (private); env vars `CRON_SECRET` (Preview, Production), Blob store id (set by the connection) |
-| Docs touched | `architecture.md` §1.2, §9, §11, open question 1; `development.md` §19 (new), §20 (was §19); `README.md`; spec 10's known limit on listing order, as restated in `development.md` |
+| Docs touched | `architecture.md` §1.2, §9, §11, open question 1; `development.md` §20 (new), §21 (was §20 before Phase 12 took §19); `README.md`; spec 10's known limit on listing order, as restated in `development.md` |
 | Exit codes (all scripts) | 0 pass, 1 check failed or runtime error, 2 usage error |
 
 ## Verification Criteria
@@ -175,7 +175,7 @@ Options: `--base-url <https url>` (required). Env: `CRON_SECRET` (required, the 
 - VC-1126: a `blob-checks` line with `passed: false` and an `error` field is followed by at most one further run, both lines are in the record, and a second failure leaves the record at `BLOCKED` with no production store connected → FR-1126.
 - VC-1138: a recorded `exclusivity.violations` > 0 leaves no production Blob store connected and the record at `BLOCKED`, with no `WAIVED` entry for it; a recorded `listing.ordered: false` does the same unless the record holds a `WAIVED` entry for it → BR-1102.
 - VC-1127: `docs/development.md` no longer says the Blob listing order is unverified and states the recorded `listing.ordered` outcome → FR-1127.
-- VC-1128: `docs/deployment.md` has the runbook, checklist, rollback and launch record sections; `docs/development.md` has §19 "Deployment and launch checks" and §20 "Known limitations" with every `§19` cross-reference to Known limitations updated (grep finds none pointing to the old number); `README.md` lists the three scripts → FR-1128.
+- VC-1128: `docs/deployment.md` has the runbook, checklist, rollback and launch record sections; `docs/development.md` has §20 "Deployment and launch checks" and §21 "Known limitations" with every `§19` cross-reference to Known limitations updated (grep finds none pointing to the old number); `README.md` lists the three scripts → FR-1128.
 - VC-1129: the runbook rollback section names `vercel rollback`, the deployment-listing command and the production-only limit; `vercel rollback --help` exists and lists the same argument form → FR-1129.
 - VC-1130: `git diff main -- package.json` adds exactly the three script entries; `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build` pass → FR-1130.
 - VC-1131: a recorded `warm` run with `p95Ms` ≥ 500 → the launch record states `FAILED` for it, and production stays unconnected unless the record also holds a `WAIVED` entry with the measured values and the operator's name → BR-1101, BR-1103.

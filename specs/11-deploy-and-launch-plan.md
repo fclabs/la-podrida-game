@@ -186,7 +186,7 @@ No safe parallelism: iterations 1–3 all edit `package.json`, share `scripts/li
 
 **Parallel group**: none.
 
-**Touches**: `docs/deployment.md` (new), `docs/development.md` (new §19; Known limitations becomes §20; cross-references), `README.md` (script list), the artifact directory.
+**Touches**: `docs/deployment.md` (new), `docs/development.md` (new §20; Known limitations becomes §21; cross-references), `README.md` (script list), the artifact directory.
 
 **Reads**: Artifact Protocol steps 1–5; spec FR-1101–FR-1106, FR-1120, FR-1121, FR-1123–FR-1126, FR-1128, FR-1129, BR-1101–BR-1108, NFR-4; `docs/development.md` (find §18 "Retention", §19 "Known limitations" and every reference to "§19"); `README.md`; `docs/architecture.md` §9, §11; the three scripts' CLI from `CONTEXT.md`.
 
@@ -197,13 +197,13 @@ No safe parallelism: iterations 1–3 all edit `package.json`, share `scripts/li
   3. **Manual browser checklist** with the six items of FR-1120, each with a pass/fail line to fill in for Preview and Production.
   4. **Rollback**: `vercel rollback`, the deployment-listing command (`vercel ls`), the production-only limit, and that data is never deleted by a rollback. Run `vercel rollback --help` and make the documented argument form match it.
   5. **Launch record**: empty tables with the headings the later iterations fill (environment, script, date, URL, JSON line verbatim, result `PASSED | FAILED | WAIVED | BLOCKED`, waiver entries with measured values and operator name, regions).
-- `docs/development.md`: insert §19 "Deployment and launch checks" (short summary of the three scripts and a link to `deployment.md`), renumber Known limitations to §20, and update **every** cross-reference to the old Known-limitations number (grep for `§19` and `#19` and any table of contents in `docs/`, `README.md` and `docs/architecture.md`).
+- `docs/development.md`: insert §20 "Deployment and launch checks" (short summary of the three scripts and a link to `deployment.md`), renumber Known limitations to §21, and update **every** cross-reference to the old Known-limitations number (grep for `§20` and `#19` and any table of contents in `docs/`, `README.md` and `docs/architecture.md`).
 - `README.md`: add the three scripts to the command list.
 - Do **not** edit `docs/architecture.md` §1.2, §11 or open question 1 here; Iteration 6 does that with real numbers.
 - Artifacts: update `CONTEXT.md`, write `iterations/04-docs.md`.
 
 **Success criteria**:
-- VC-1128: `docs/deployment.md` has the runbook, checklist, rollback and launch-record sections; `docs/development.md` has §19 "Deployment and launch checks" and §20 "Known limitations"; `git grep -n -E '§19|#19' -- docs README.md` shows no reference that still means Known limitations at its old number; `README.md` lists the three scripts.
+- VC-1128: `docs/deployment.md` has the runbook, checklist, rollback and launch-record sections; `docs/development.md` has §20 "Deployment and launch checks" and §21 "Known limitations"; `git grep -n -E '§20|#19' -- docs README.md` shows no reference that still means Known limitations at its old number; `README.md` lists the three scripts.
 - VC-1129: the rollback section names `vercel rollback`, the listing command and the production-only limit, and the documented form matches `vercel rollback --help`.
 - VC-1120 (content): the checklist lists the six items of FR-1120.
 - VC-1134: `git grep -n -E "BLOB_READ_WRITE_TOKEN=[^ ]|CRON_SECRET=[^ ]|x-vercel-protection-bypass: [A-Za-z0-9]{8}" -- . ":(exclude)specs" | grep -v -E "=(\.\.\.|…)|local-test-secret"` prints nothing (placeholders `...` and `…` and the documented dummy `local-test-secret` are allowed; `specs/` is excluded because it quotes the pattern), and `git check-ignore .env.local .vercel` lists both → BR-1107.
@@ -211,7 +211,7 @@ No safe parallelism: iterations 1–3 all edit `package.json`, share `scripts/li
 - Prettier passes on the new docs: `pnpm lint`; `pnpm typecheck`, `pnpm test` still pass; `git diff main --stat -- src app vercel.json 'specs/*-frozen.md'` is empty.
 - Artifacts: `iterations/04-docs.md` exists and records each criterion with the command run.
 
-**Hands off**: the section anchors of `docs/deployment.md` (Iterations 5–8 fill the launch record there), the new §19/§20 numbering, and the exact runbook commands.
+**Hands off**: the section anchors of `docs/deployment.md` (Iterations 5–8 fill the launch record there), the new §20/§21 numbering, and the exact runbook commands.
 
 **Commit message**: `Phase 11: deployment runbook and developer docs`
 
@@ -273,13 +273,13 @@ No safe parallelism: iterations 1–3 all edit `package.json`, share `scripts/li
 
 **Parallel group**: none.
 
-**Touches**: `docs/architecture.md` (§1.2, §9 if the OIDC outcome needs a note, §11, open question 1), `docs/development.md` (the listing-order known limit and §19), `docs/deployment.md` (gate evaluation in the launch record), the artifact directory.
+**Touches**: `docs/architecture.md` (§1.2, §9 if the OIDC outcome needs a note, §11, open question 1), `docs/development.md` (the listing-order known limit and §20), `docs/deployment.md` (gate evaluation in the launch record), the artifact directory.
 
-**Reads**: Artifact Protocol steps 1–5; spec FR-1122, FR-1127, BR-1101, BR-1103, BR-1106; the launch record in `docs/deployment.md`; `docs/architecture.md` §1.2, §11 and open question 1; `docs/development.md` (Known limitations, now §20) and the spec-10-era wording about the Blob listing order.
+**Reads**: Artifact Protocol steps 1–5; spec FR-1122, FR-1127, BR-1101, BR-1103, BR-1106; the launch record in `docs/deployment.md`; `docs/architecture.md` §1.2, §11 and open question 1; `docs/development.md` (Known limitations, now §21) and the spec-10-era wording about the Blob listing order.
 
 **Scope**:
 - `docs/architecture.md` §11: replace the "Pending: preview measurements" paragraph with a results table (script, date, deployment URL, key numbers, result `PASSED`/`FAILED`/`WAIVED`) whose numbers equal the launch record. §1.2 and open question 1 state the measured `warm` and `stale` p95 and say they were measured on Preview as a proxy for production. **Do not** write that the 500 ms target is met unless the recorded `warm` and `stale` runs both passed (BR-1106); under a waiver, say it is unmet and waived.
-- `docs/development.md`: replace the statement that the Blob listing order is assumed and unverified (Known limitations, §20) with the recorded `listing.ordered` outcome (FR-1127), and, if the architecture or §19 mention pending measurements, update them.
+- `docs/development.md`: replace the statement that the Blob listing order is assumed and unverified (Known limitations, §21) with the recorded `listing.ordered` outcome (FR-1127), and, if the architecture or §20 mention pending measurements, update them.
 - `docs/deployment.md`: write the **gate evaluation** in the launch record: every preview result `PASSED`, `WAIVED` (latency or listing order only) or `BLOCKED`, and the line `Gate: OPEN` or `Gate: BLOCKED`. If `BLOCKED`, stop: report to the operator; do not continue to Iteration 7.
 - The shipped docs must not mention this plan, the spec number or the artifact directory.
 - Artifacts: update `CONTEXT.md`, write `iterations/06-gate.md`.
@@ -351,7 +351,7 @@ No safe parallelism: iterations 1–3 all edit `package.json`, share `scripts/li
 - If the first scheduled run has not happened yet, stop and report `WAITING` with the earliest time (the next 03:00 UTC); do not invent a result and do not count a run made before production's smoke test passed (production had no storage then).
 - Read the cron result from `vercel logs` (or the dashboard cron view): status 200 for `/api/cron/cleanup` and the `route: 'cron/cleanup', status: 200` info line with `gamesDeleted`, `capReached`, `skippedMarkers`, `durationMs`; copy that line verbatim into the launch record. If the run is not 200, record `FAILED`, tell the operator, roll back per the runbook if the deployment is at fault, and stop.
 - Close the launch record: a final status line `Launch: COMPLETE` only when all four of VC-1139's items exist (passing or `WAIVED` preview results, production `smoke` passed, production checklist, first cron 200); otherwise `OPEN` or `BLOCKED` with the reason.
-- **Synthesise the shipped documentation** from the artifacts (per the artifacts-to-docs rule): read `CONTEXT.md`, all of `DECISIONS.md`, every record in `iterations/`, and the spec; make sure `docs/deployment.md` (runbook, checklist, rollback, launch record), `docs/architecture.md` (§1.2, §9, §11, open question 1) and `docs/development.md` (§19, §20) read as standalone documentation: organised by what a reader needs, no VC lists, PASS/FAIL tables of the build, commit SHAs or hand-off notes; every `DECISIONS.md` entry that still binds the reader (for example the waiver decisions, the rerun rule, the OIDC outcome) is stated as "X works this way because Y" in the right doc, and the others are judged internal in the record. The launch record's JSON lines stay verbatim. No reference to the plan, the spec number or the artifact directory.
+- **Synthesise the shipped documentation** from the artifacts (per the artifacts-to-docs rule): read `CONTEXT.md`, all of `DECISIONS.md`, every record in `iterations/`, and the spec; make sure `docs/deployment.md` (runbook, checklist, rollback, launch record), `docs/architecture.md` (§1.2, §9, §11, open question 1) and `docs/development.md` (§20, §21) read as standalone documentation: organised by what a reader needs, no VC lists, PASS/FAIL tables of the build, commit SHAs or hand-off notes; every `DECISIONS.md` entry that still binds the reader (for example the waiver decisions, the rerun rule, the OIDC outcome) is stated as "X works this way because Y" in the right doc, and the others are judged internal in the record. The launch record's JSON lines stay verbatim. No reference to the plan, the spec number or the artifact directory.
 - Artifacts: final `CONTEXT.md` describing the shipped state; `iterations/08-cron-and-docs.md`.
 
 **Success criteria**:
@@ -409,7 +409,7 @@ Cross-check each requirement of the spec:
 
 **Artifact check**: `CONTEXT.md` describes the shipped system (three scripts, runbook, launch state `COMPLETE`), `DECISIONS.md` covers every non-obvious choice (the stricter `listing.passed`, the aborted-run baseline, any rerun or waiver, the OIDC outcome), and `iterations/` holds one record per iteration (eight).
 
-**Documentation check**: `docs/deployment.md` exists and reads as standalone documentation; `docs/architecture.md` §1.2, §11 and open question 1, and `docs/development.md` §19 and §20, are updated; none carries a reference to the plan, the spec or the artifact directory.
+**Documentation check**: `docs/deployment.md` exists and reads as standalone documentation; `docs/architecture.md` §1.2, §11 and open question 1, and `docs/development.md` §20 and §21, are updated; none carries a reference to the plan, the spec or the artifact directory.
 
 **Final acceptance test**:
 ```

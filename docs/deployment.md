@@ -1,6 +1,6 @@
 # La Podrida — Deployment and Launch Runbook
 
-> For the operator who deploys the game to Vercel. How the system is built and run: [`architecture.md`](./architecture.md) (§6 storage, §9 configuration and secrets, §11 testing and measurements). The scripts used here are summarised in [`development.md`](./development.md) §19.
+> For the operator who deploys the game to Vercel. How the system is built and run: [`architecture.md`](./architecture.md) (§6 storage, §9 configuration and secrets, §11 testing and measurements). The scripts used here are summarised in [`development.md`](./development.md) §20.
 
 This runbook takes the project from "builds on Vercel, no storage" to "running in production on Vercel Blob, with recorded evidence". Run the steps in order. Each step says what to run, what to expect, and when to stop. The launch record (section 5) is where every result is written, exactly as printed.
 

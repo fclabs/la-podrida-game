@@ -59,3 +59,4 @@ Passes: 1 discovery (3 reviewers), 2 delta, 1 readiness (4 total review rounds).
 | ID | Pass | Sev | Location | Finding (one line) | Status | Resolution |
 |----|------|-----|----------|--------------------|--------|------------|
 | R-033 | impl | MUST | VC-1134 | Literal grep cannot be empty: it matches placeholders (`...`, `…`), the documented dummy `local-test-secret`, and the spec's own text | decided | Operator: reword to the intent. VC-1134 now excludes `specs/`, placeholders and the dummy; spec and plan updated; the check passes (no output). Intent unchanged (BR-1107). |
+| R-034 | impl | MUST | FR-1128, VC-1128, plan | Phase 12 merged first and took `development.md` §19; the section numbers in the spec could no longer hold | decided | Operator: merge main now. Deployment section is §20 and Known limitations §21; spec, plan and `docs/` updated. Intent unchanged. Artifact `CONTEXT.md` keeps the old numbers until Iteration 6 rewrites it. |
