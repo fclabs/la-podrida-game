@@ -1,0 +1,29 @@
+.band {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 16px;
+  border: 1px solid var(--felt-edge);
+  border-radius: 12px;
+  background: var(--felt);
+  color: #ffffff;
+}
+
+.mark {
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+}
+
+.wordmark {
+  margin: 0;
+  font-family: var(--font-display), 'Playfair Display', Georgia, serif;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.tagline {
+  margin: 4px 0 0;
+}

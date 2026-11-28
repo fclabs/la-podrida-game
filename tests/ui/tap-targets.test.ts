@@ -23,19 +23,17 @@ function px(decls: string, prop: string): number {
 
 const TARGETS: [label: string, file: string, selector: string][] = [
   ['clickable card', 'card-view.module.css', '.card'],
-  ['primary: bid buttons, Reintentar', '../globals.css', '.btn-primary'],
-  ['secondary: Planilla', '../globals.css', '.btn-secondary'],
+  ['primary: bid buttons, Reintentar, Empezar partida', '../globals.css', '.btn-primary'],
+  ['secondary: Planilla, Cómo se juega, Continuar partida', '../globals.css', '.btn-secondary'],
   ['tertiary: Saltar, Cerrar', '../globals.css', '.btn-tertiary'],
   ['Nueva partida link (game over)', 'game-over.module.css', '.link'],
-  ['new-game submit', 'new-game-page.module.css', '.submit'],
 ];
 
 describe('tap targets (NFR-902)', () => {
   it.each(TARGETS)('%s is at least 44 x 44px', (_label, file, selector) => {
     const decls = block(fs.readFileSync(path.join(CLIENT, file), 'utf8'), selector);
     expect(px(decls, 'min-height')).toBeGreaterThanOrEqual(44);
-    // The submit button is full width in a column, so only the clickable ones need min-width.
-    if (selector !== '.submit') expect(px(decls, 'min-width')).toBeGreaterThanOrEqual(44);
+    expect(px(decls, 'min-width')).toBeGreaterThanOrEqual(44);
   });
 });
 
