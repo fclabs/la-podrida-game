@@ -45,7 +45,12 @@ describe('VC-941: game-over screen with a tie for first', () => {
     const link = screen.getByRole('link', { name: COPY.newGame });
     expect(link.getAttribute('href')).toBe('/');
     // Only the page chrome is a button: no bid buttons, no clickable cards.
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([COPY.scoreSheet]);
+    expect(
+      screen
+        .getAllByRole('button')
+        .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
+        .map((b) => b.textContent),
+    ).toEqual([COPY.scoreSheet]);
     expect(readSlot(window.localStorage)?.finished).toBe(true);
   });
 });

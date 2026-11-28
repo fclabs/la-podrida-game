@@ -38,6 +38,7 @@ function enabledControls(): HTMLButtonElement[] {
   return screen
     .queryAllByRole('button')
     .filter((b): b is HTMLButtonElement => b instanceof HTMLButtonElement)
+    .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
     .filter((b) => !CHROME.has(b.textContent ?? '') && !b.disabled);
 }
 

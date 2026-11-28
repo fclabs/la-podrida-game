@@ -24,6 +24,7 @@ const click = (el: HTMLElement) => fireEvent.click(el);
 const controls = () =>
   screen
     .queryAllByRole('button')
+    .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
     .filter((b) => b.textContent !== COPY.scoreSheet && b.textContent !== COPY.skip);
 const seatText = (seat: number) =>
   document.querySelector(`[data-seat="${seat}"]`)?.textContent ?? '';

@@ -50,6 +50,12 @@ export const COPY = {
   handLine: (handIndex: number, handCount: number, cards: number): string =>
     `Mano ${handIndex + 1} de ${handCount} · ${cards} cartas`,
 
+  // Theme (FR-1353)
+  themeLabel: 'Tema',
+  themeLight: 'Claro',
+  themeDark: 'Oscuro',
+  themeSystem: 'Sistema',
+
   // Score sheet (FR-927, FR-928)
   scoreSheet: 'Planilla',
   close: 'Cerrar',

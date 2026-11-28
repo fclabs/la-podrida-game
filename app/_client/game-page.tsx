@@ -18,6 +18,7 @@ import { Notice } from './notice';
 import { ScoreSheet } from './score-sheet';
 import { type GameSlot, clearSlot, readSlot, writeSlot } from './slot';
 import { Table } from './table';
+import { ThemeToggle } from './theme-toggle';
 import type { PlayerView } from '@/src/domain/types';
 
 /** How the page loaded; everything but `ready` shows a message instead of the table. */
@@ -413,6 +414,7 @@ function Game({ id }: { id: string }) {
   return (
     <main className={styles.page}>
       <div className={styles.bar}>
+        <ThemeToggle />
         <button type="button" className={styles.button} onClick={() => setSheetOpen(true)}>
           {COPY.scoreSheet}
         </button>

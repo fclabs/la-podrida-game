@@ -10,6 +10,7 @@ import { setMemorySlot } from './memory-slot';
 import styles from './new-game-page.module.css';
 import { RulesButton } from './rules-button';
 import { type GameSlot, readSlot, writeSlot } from './slot';
+import { ThemeToggle } from './theme-toggle';
 
 const AI_COUNTS = [2, 3, 4, 5] as const;
 
@@ -65,6 +66,9 @@ function NewGameForm() {
 
   return (
     <main className={styles.page}>
+      <header className={styles.header}>
+        <ThemeToggle />
+      </header>
       <h1>{COPY.title}</h1>
       {continueSlot !== null && !continueSlot.finished && (
         <p>

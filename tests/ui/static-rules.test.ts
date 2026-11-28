@@ -1,8 +1,9 @@
-// VC-1343 and VC-1348 (first half): no <img>, no image url(), no new dependency, no
-// matchMedia / innerWidth / resize in app/_client.
+// VC-1343 and VC-1348: no <img>, no image url(), no new dependency, no matchMedia / innerWidth /
+// resize in app/_client, and no user-visible Spanish literal outside copy.ts in the listed files.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COPY } from '@/app/_client/copy';
 
 const ROOT = path.resolve(__dirname, '../..');
 const APP = path.join(ROOT, 'app');
@@ -53,6 +54,46 @@ describe('static rules', () => {
       const src = fs.readFileSync(f, 'utf8');
       expect(src, f).not.toMatch(/matchMedia|innerWidth/);
       expect(src, f).not.toMatch(/['"]resize['"]|onresize/i);
+    }
+  });
+});
+
+// Redesign component files (spec 13) checked for literal Spanish text (BR-1306, VC-1348 second
+// half). Each iteration adds the files it creates or rewrites here.
+const LITERAL_TEXT_FILES = ['app/_client/theme.ts', 'app/_client/theme-toggle.tsx'];
+
+function copyTexts(value: unknown, out: string[] = []): string[] {
+  if (typeof value === 'string') out.push(value);
+  else if (typeof value === 'object' && value !== null) {
+    for (const v of Object.values(value)) copyTexts(v, out);
+  }
+  return out;
+}
+
+/** The user-visible literals a source file declares: JSX text, text attributes, accented strings. */
+function visibleLiterals(src: string): string[] {
+  const found: string[] = [];
+  for (const m of src.matchAll(/>([^<>{}=;]*[A-Za-zÀ-ÿ][^<>{}=;]*)</g))
+    found.push((m[1] as string).trim());
+  for (const m of src.matchAll(/\b(?:aria-label|title|alt|placeholder)="([^"]*)"/g))
+    found.push(m[1] as string);
+  for (const m of src.matchAll(/(['"`])((?:(?!\1)[^\\\n])*)\1/g)) {
+    const text = m[2] as string;
+    if (/[À-ÿ¿¡…]/.test(text)) found.push(text);
+  }
+  return found.filter((t) => t !== '');
+}
+
+describe('literal Spanish text (BR-1306)', () => {
+  const texts = copyTexts(COPY).filter((t) => t.length >= 3);
+
+  it.each(LITERAL_TEXT_FILES)('%s has no user-visible literal outside copy.ts', (file) => {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    expect(visibleLiterals(src), file).toEqual([]);
+    for (const t of texts) {
+      expect(src.includes(`'${t}'`) || src.includes(`"${t}"`), `${file} repeats "${t}"`).toBe(
+        false,
+      );
     }
   });
 });
