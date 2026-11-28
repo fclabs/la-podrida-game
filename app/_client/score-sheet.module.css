@@ -22,19 +22,6 @@
   margin: 0;
 }
 
-.close {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .scroll {
   min-width: 0;
   max-width: 100%;

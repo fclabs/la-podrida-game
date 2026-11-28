@@ -43,7 +43,9 @@ const controls = () =>
   screen
     .queryAllByRole('button')
     .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
-    .filter((b) => b.textContent !== COPY.scoreSheet && b.textContent !== COPY.skip);
+    .filter((b) => b.textContent !== COPY.scoreSheet && b.textContent !== COPY.skip)
+    // The disabled `<n>, prohibido` numbers of the bid bar (FR-1320) are not legal controls.
+    .filter((b) => !(b.getAttribute('aria-label') ?? '').endsWith(', prohibido'));
 const bidButtons = () => controls().map((b) => b.textContent);
 const click = (el: HTMLElement) => fireEvent.click(el);
 

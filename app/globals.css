@@ -124,3 +124,62 @@ body {
   max-width: 480px;
   margin-inline: auto;
 }
+
+.btn-primary,
+.btn-secondary,
+.btn-tertiary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  /* Button levels (FR-1322, FR-1333): primary = filled accent, secondary = outlined, tertiary = text. */
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-tertiary:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+.btn-secondary {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--text);
+}
+
+.btn-tertiary {
+  background: transparent;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn-primary:disabled,
+.btn-primary.btn-disabled {
+  border-color: var(--border);
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.btn-secondary:disabled,
+.btn-tertiary:disabled {
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}

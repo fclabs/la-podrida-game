@@ -374,7 +374,7 @@ function Game({ id }: { id: string }) {
         <p role="alert">{COPY.loadFailed}</p>
         <button
           type="button"
-          className={styles.button}
+          className="btn-primary"
           onClick={() => {
             dispatch({ type: 'load-start' });
             const recovery = recoveryRef.current;
@@ -415,15 +415,11 @@ function Game({ id }: { id: string }) {
     <main className={styles.page}>
       <div className={styles.bar}>
         <ThemeToggle />
-        <button type="button" className={styles.button} onClick={() => setSheetOpen(true)}>
+        <button type="button" className="btn-secondary" onClick={() => setSheetOpen(true)}>
           {COPY.scoreSheet}
         </button>
         {!queueEmpty && (
-          <button
-            type="button"
-            className={styles.button}
-            onClick={() => dispatch({ type: 'skip' })}
-          >
+          <button type="button" className="btn-tertiary" onClick={() => dispatch({ type: 'skip' })}>
             {COPY.skip}
           </button>
         )}
@@ -456,12 +452,18 @@ function Game({ id }: { id: string }) {
         <GameOver ranking={shown.finalRanking} seats={model.seats} />
       )}
       {queueEmpty && legalMoves.length > 0 && (
-        <BidBar legalMoves={legalMoves} disabled={requestBusy} onBid={act} />
+        <BidBar
+          legalMoves={legalMoves}
+          handSize={model.yourHand.length}
+          isDealer={model.dealer === model.you}
+          disabled={requestBusy}
+          onBid={act}
+        />
       )}
       {state.request === 'failed' && (
         <div>
           <p role="alert">{COPY.moveFailed}</p>
-          <button type="button" className={styles.button} onClick={retryMove}>
+          <button type="button" className="btn-primary" onClick={retryMove}>
             {COPY.retry}
           </button>
         </div>

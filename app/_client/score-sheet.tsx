@@ -24,7 +24,7 @@ export function ScoreSheet({ scoreboard, handPlan, handIndex, seats, onClose }: 
     <section className={styles.panel} role="dialog" aria-label={COPY.scoreSheet}>
       <div className={styles.head}>
         <h2 className={styles.title}>{COPY.scoreSheet}</h2>
-        <button type="button" className={styles.close} onClick={onClose}>
+        <button type="button" className="btn-tertiary" onClick={onClose}>
           {COPY.close}
         </button>
       </div>

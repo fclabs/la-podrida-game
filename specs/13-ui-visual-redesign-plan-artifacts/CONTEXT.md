@@ -1,7 +1,7 @@
-# CONTEXT (after Iteration 3)
+# CONTEXT (after Iteration 4)
 
 ## Current state
-- Branch `phase-13-ui-redesign`, BASE = `73397be` (verified with `git log`). Iteration 1: tokens, fonts, containers, bundle script, two static tests. Iteration 2: theme toggle (`theme.ts`, `ThemeToggle`, layout inline script). Iteration 3: redrawn `CardView`, new `CardBack`, overlapping `Hand`, card size tokens.
+- Branch `phase-13-ui-redesign`, BASE = `73397be` (verified with `git log`). Iteration 1: tokens, fonts, containers, bundle script, two static tests. Iteration 2: theme toggle (`theme.ts`, `ThemeToggle`, layout inline script). Iteration 3: redrawn `CardView`, new `CardBack`, overlapping `Hand`, card size tokens. Iteration 4: all-numbers `BidBar`, `bidOptions`, global button level classes.
 - Markup changed by the toggle (iteration 2) and by the card faces (iteration 3: each card holds two `data-part="corner"` spans and a `data-part="mark"`/`monogram` centre; hand `ul/li` unchanged). Toggle: `/` has a `<header>` with `ThemeToggle`; the game ready view's `.bar` starts with `ThemeToggle`. `src/**` and `app/api/**` untouched.
 - **Baseline (BASE, clean tree, `pnpm build` then `pnpm measure:bundle`)**: JS gzip total of `.next/static/chunks/**/*.js` = **193381 bytes (188.85 KB), 8 files**; woff2 total = **0 bytes**.
 - After iteration 1: JS gzip 193381 bytes (unchanged); woff2 **71748 bytes (70.07 KB), 2 files** (limit 200 KB, NFR-1304). NFR-1305 allows JS gzip <= 193381 + 20 KB (20480) = 213861 bytes.
@@ -36,6 +36,14 @@
 - `Hand` (`hand.tsx` unchanged; CSS only). Phone: `.cards` is `flex-wrap: wrap` with `padding: 34px 0 0 10px`; each `li` has `margin: -34px 0 0 -10px`, so each card overlaps its neighbour by 10px and each row the previous by 34px; visible area per card 46 x 46 minimum (measured 47 x 50). Desktop: `nowrap`, centered, `li { flex: 0 1 auto; min-width: 0 }` (last `li` does not shrink) so cards overlap only when the row does not fit.
 - `block()` in `tap-targets.test.ts` takes the first rule whose selector text equals the selector: do not put a comment before a rule it looks up (put it inside the rule).
 
+## Bid bar and buttons (iteration 4)
+- `bid-options.ts`: `BidOption {tricks, moveId|null}`, `bidOptions(legalMoves, handSize)`: ascending `0..handSize` (null moveId = no legal bid); `handSize` 0 gives only legal bids; a legal bid outside the range is kept.
+- `BidBar({legalMoves, handSize, isDealer, disabled, onBid})` (`game-page.tsx` passes `model.yourHand.length`, `model.dealer === model.you`). Null when no bid in `legalMoves`. Renders a `Tu pedido` prompt (`COPY.bidPrompt`, labels the `role=group`), legal numbers as `<button class="btn-primary">` (plus `btn-disabled` while `disabled`), missing numbers as `<button disabled class="btn-primary btn-disabled forbidden" aria-label="<n>, prohibido">` struck through, and a note (`bidForbidden(list)` for the dealer, `bidUnavailable(list)` otherwise; list joined by `, `). Copy keys: `bidPrompt bidForbidden bidUnavailable bidForbiddenAria` (all take strings). Rendered by `game-page.tsx` after the table/hand, outside the felt (iteration 6 moves it into the hand region).
+- Global classes in `globals.css` (end of file): `.btn-primary` (filled `--accent`, 1px shadow), `.btn-secondary` (2px `--accent` outline, transparent), `.btn-tertiary` (text, underlined); shared rule gives 44x44 min, 2px transparent border, 8px radius, and `:focus-visible { outline: 3px solid var(--text); outline-offset: 2px }`. Disabled primary (`:disabled` or `.btn-disabled`): `--disabled-bg/--disabled-text`, `--border` border, no shadow, `cursor: not-allowed`.
+- Levels assigned so far: primary = bid buttons, `Reintentar` (both places in `game-page.tsx`); secondary = `Planilla`; tertiary = `Saltar`, score-sheet `Cerrar`. NOT yet assigned: `Nueva partida` links (`game-page.module.css .link`, `game-over.module.css .link`), `Empezar partida` (`.submit`), `Continuar partida`, `Última baza`, `Cómo se juega` / its `Cerrar` (`rules-button.tsx`, own CSS). Iterations 6-8.
+- `game-page.module.css` no longer has `.button`; `score-sheet.module.css` no longer has `.close`; `bid-bar.module.css` has `.wrap .prompt .bar .forbidden .note`.
+- Tests: `bid-options.test.ts`, `bid-bar.test.tsx`; `tap-targets.test.ts` checks the three global classes (the base rule has its comment inside it). `controls()` in `moves`/`animation` tests ignores buttons named `<n>, prohibido`.
+
 ## Conventions & invariants (ground rules)
 - Nothing under `src/**` or `app/api/**` changes; never edit `*-frozen.md`. `git diff --name-only 73397be..HEAD -- src app/api` must print nothing.
 - `app/**` (not api) must not import `app/api/**` or values from `src/**` (`tests/ui/boundaries.test.ts`).
@@ -45,7 +53,6 @@
 - Manual checks: look at the real rendering (`FILE_STORE_DIR=/tmp/podrida pnpm dev`); record NOT RUN if unable, never PASS.
 - Gate per iteration: criteria + `pnpm typecheck` + `pnpm lint` (zero warnings; `pnpm format` fixes) + `pnpm vitest run --project ui`. Full `pnpm test` in iteration 10.
 - Spec 09 card text (rank letter, suit glyph) is no longer a text node of a french card: the glyph is SVG.
-- Button level classes belong to iteration 4; nothing here defines them.
 - Rebuild from clean (`rm -rf .next`) before measuring.
 
 ## Commands
@@ -54,9 +61,9 @@
 ## Known gaps
 - No page adopts `.container`/`.container-narrow` yet.
 - Page headings do not use `--font-display` yet.
-- Literal-text test covers `theme.ts` and `theme-toggle.tsx`; later iterations append their new/rewritten files to `LITERAL_TEXT_FILES`. `app/layout.tsx` is not listed (its pre-existing `metadata.title` equals `COPY.title`).
+- Literal-text test covers `theme.ts` and `theme-toggle.tsx`; later iterations append their new/rewritten files to `LITERAL_TEXT_FILES` (now also `bid-bar.tsx`, `bid-options.ts`). `app/layout.tsx` is not listed (its pre-existing `metadata.title` equals `COPY.title`).
 - Spec 09 tests that count page buttons (`moves`, `animation`, `full-game`, `game-over`) now exclude buttons inside `[aria-label="Tema"]`.
-- Toggle markup is minimal (iteration 7/8 restyle headers); toggle options use local CSS, not `.btn-tertiary` (iteration 4 owns button levels; adopt it then).
+- Toggle markup is minimal (iteration 7/8 restyle headers); toggle options still use their own CSS (not `.btn-tertiary`; mixing module and global single-class rules has no guaranteed order).
 - `table.tsx` still lays plays/trump out with the old CSS; iterations 5-6 replace it. Seat card stacks should use `CardBack`.
 - Court-card centres are partly covered by neighbours in an overlapped hand (only the left strip shows); acceptable, corners carry rank and suit.
 - Contrast tested on hex tokens only; `--shadow` is not a colour pair. Highlight is tested for `--text` on it.

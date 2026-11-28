@@ -1,5 +1,5 @@
 // NFR-902 (static part of VC-953): the classes of every bid button, clickable card, `Saltar`,
-// `Reintentar`, `Planilla` and `Cerrar` declare min-width and min-height of at least 44px.
+// `Reintentar`, `Planilla` and `Cerrar` (the three global button level classes) declare min-width and min-height of at least 44px.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -22,10 +22,10 @@ function px(decls: string, prop: string): number {
 }
 
 const TARGETS: [label: string, file: string, selector: string][] = [
-  ['bid button', 'bid-bar.module.css', '.bid'],
   ['clickable card', 'card-view.module.css', '.card'],
-  ['Saltar, Reintentar, Planilla', 'game-page.module.css', '.button'],
-  ['Cerrar', 'score-sheet.module.css', '.close'],
+  ['primary: bid buttons, Reintentar', '../globals.css', '.btn-primary'],
+  ['secondary: Planilla', '../globals.css', '.btn-secondary'],
+  ['tertiary: Saltar, Cerrar', '../globals.css', '.btn-tertiary'],
   ['Nueva partida link (game over)', 'game-over.module.css', '.link'],
   ['new-game submit', 'new-game-page.module.css', '.submit'],
 ];
