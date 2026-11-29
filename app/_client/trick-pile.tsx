@@ -22,9 +22,11 @@ interface TrickPileProps {
 }
 
 /**
- * The current trick as a pile in the felt centre (FR-1304): each card is offset toward the seat
- * that played it and rotated by `playRotationDeg(seat)`; its accessible name carries the player's
- * name. An empty trick shows a placeholder named `Baza actual`.
+ * The current trick (FR-1501): each play sits in a drop spot of the seat that played it, a span
+ * with `data-part="seat-drop"` and `data-drop-seat`. CSS places the spot between that seat's box
+ * and the felt centre by the seat's slot; the DOM is the same at every width. A play keeps its
+ * tilt from `playRotationDeg(seat)` and its accessible name carries the player's name. An empty
+ * trick renders only the visually hidden heading.
  */
 export function TrickPile({ plays, seats, you, deck, enteringSeat = null }: TrickPileProps) {
   const slots = seatSlots(seats.length, you ?? 0);
@@ -37,17 +39,15 @@ export function TrickPile({ plays, seats, you, deck, enteringSeat = null }: Tric
   return (
     <div className={styles.pile} data-part="pile">
       <h3 className={styles.title}>{COPY.currentTrickLabel}</h3>
-      {plays.length === 0 ? (
+      {plays.map((p, i) => (
         <span
-          className={styles.empty}
-          data-part="pile-empty"
-          role="img"
-          aria-label={COPY.currentTrickLabel}
-        />
-      ) : (
-        plays.map((p, i) => (
+          key={`${p.seat}-${i}`}
+          className={styles.drop}
+          data-part="seat-drop"
+          data-drop-seat={p.seat}
+          data-slot={slots[p.seat] ?? 'top'}
+        >
           <span
-            key={`${p.seat}-${i}`}
             className={`${styles.play} ${entering(p, i) ? styles.entering : ''}`}
             data-part="pile-card"
             data-motion={entering(p, i) ? 'enter' : undefined}
@@ -61,8 +61,8 @@ export function TrickPile({ plays, seats, you, deck, enteringSeat = null }: Tric
               <CardView card={p.card} deck={deck} />
             </span>
           </span>
-        ))
-      )}
+        </span>
+      ))}
     </div>
   );
 }

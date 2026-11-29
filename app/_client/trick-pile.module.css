@@ -1,12 +1,14 @@
 .pile {
-  /* The pile card size is local: smaller than the hand so seats, pile and hand fit on one screen. */
-  --card-w: 48px;
-  --card-h: 69px;
+  /* The play card size is local: smaller than the hand so seats, spots and hand fit on one screen.
+     The pile is a band as wide as the centre; drop spots are absolutely placed inside it. */
+  --card-w: 40px;
+  --card-h: 58px;
+  --spot-gap: 6px;
 
   position: relative;
-  width: calc(var(--card-w) * 2.6);
-  height: calc(var(--card-h) * 1.5);
+  width: 100%;
   min-width: 0;
+  height: calc(var(--card-h) * 2 + var(--spot-gap));
 }
 
 .title {
@@ -19,22 +21,52 @@
   white-space: nowrap;
 }
 
-.empty {
+.drop {
+  /* One seat's drop spot (FR-1501/FR-1502): a card-sized box placed by the seat's slot, the same
+     arrangement as the seats: top row, left and right at the sides, the human at the bottom. */
   position: absolute;
-  inset: 12% 22%;
-  border: 2px dashed rgb(255 255 255 / 45%);
-  border-radius: 10px;
+  display: block;
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+.drop[data-slot='bottom'] {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.drop[data-slot='top'] {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.drop[data-slot='top-left'] {
+  top: 0;
+  left: calc(50% - var(--card-w) * 1.5 - var(--spot-gap));
+}
+
+.drop[data-slot='top-right'] {
+  top: 0;
+  left: calc(50% + var(--card-w) * 0.5 + var(--spot-gap));
+}
+
+.drop[data-slot='left'] {
+  top: calc(50% - var(--card-h) / 2);
+  left: 0;
+}
+
+.drop[data-slot='right'] {
+  top: calc(50% - var(--card-h) / 2);
+  right: 0;
 }
 
 .play {
-  /* Offset toward the seat that played (bottom for the human) and a deterministic tilt. */
-  --dx: 0px;
-  --dy: 0px;
-
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot, 0deg));
+  /* The single wrapper of one play; the leader mark attaches here. A deterministic tilt only. */
+  position: relative;
+  display: block;
+  transform: rotate(var(--rot, 0deg));
 }
 
 .face {
@@ -76,32 +108,6 @@
   --ey: calc(var(--card-h) * -0.9);
 }
 
-.play[data-slot='bottom'] {
-  --dy: calc(var(--card-h) * 0.32);
-}
-
-.play[data-slot='top'] {
-  --dy: calc(var(--card-h) * -0.32);
-}
-
-.play[data-slot='left'] {
-  --dx: calc(var(--card-w) * -0.62);
-}
-
-.play[data-slot='right'] {
-  --dx: calc(var(--card-w) * 0.62);
-}
-
-.play[data-slot='top-left'] {
-  --dx: calc(var(--card-w) * -0.5);
-  --dy: calc(var(--card-h) * -0.26);
-}
-
-.play[data-slot='top-right'] {
-  --dx: calc(var(--card-w) * 0.5);
-  --dy: calc(var(--card-h) * -0.26);
-}
-
 @keyframes pileEnter {
   from {
     transform: translate(var(--ex, 0px), var(--ey, 0px));
@@ -116,7 +122,16 @@
 
 @media (min-width: 768px) {
   .pile {
-    --card-w: 58px;
-    --card-h: 84px;
+    /* Fluid between 48 px (768 wide) and 58 px (1280 wide): one breakpoint only. */
+    --card-w: clamp(48px, 4.5vw, 58px);
+    --card-h: calc(var(--card-w) * 1.4375);
+  }
+
+  .drop[data-slot='left'] {
+    left: 6px;
+  }
+
+  .drop[data-slot='right'] {
+    right: 6px;
   }
 }

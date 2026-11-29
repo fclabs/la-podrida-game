@@ -4,7 +4,8 @@
 - Base commit before iteration 1: `5269eeacfdaabc8267438c7fd4aa5151d24f021d` (BR-1504 diff base; also used in Iteration 2).
 - Iteration 1 done (commit 1eaff29): the engine emits `leader` on every `card-played` event and builds `currentTrickLeader` on every table view; domain types, `GameEventSchema` and the HTTP `PlayerViewSchema` carry the fields.
 - Iteration 2 done: stored commits never contain `leader`; create (201) and move (200) responses carry it; retry and race-winner 200s omit it; every view carries `currentTrickLeader`.
-- Not started: UI drop spots (3), UI leader mark (4), docs (5).
+- Iteration 3 done: played cards render in per-seat drop spots, the empty placeholder is gone, the trump slot sits at the left quarter of the felt (CSS only).
+- Not started: UI leader mark (4), docs (5).
 
 ## File map
 - `src/domain/types.ts`: `TableView.currentTrickLeader?: number | null`; `GameEvent` is `z.infer` of the schema.
@@ -15,6 +16,10 @@
 - `src/state/game-state-manager.ts`: `withoutLeader(events)` (private) used by `serializeCommit`, so create and commit write stripped bytes; the byte-equality retry check uses the same bytes. `create()` and `commit()` return the parsed, un-stripped commit.
 - `src/service/game-service.ts`: unchanged. `createGame` and `submitMove` use the returned commit's events (with `leader`); retry (`isSameRequest`), `#resolveRace`, `getUpdate ?since` and `#missedEvents` use stored events (no `leader`).
 - `scripts/smoke.ts`: `retry` step compares bodies after `withoutLeader` on both (helper local to the script).
+- `app/_client/trick-pile.tsx` (`TrickPile`): root `.pile` (`data-part="pile"`) holds the hidden `h3` `Baza actual` and one drop spot per play: `<span class=drop data-part="seat-drop" data-drop-seat={seat} data-slot={slot}>` containing exactly one `<span class=play data-part="pile-card" data-play-seat data-slot data-motion role="img" aria-label>` (the single wrapper Iteration 4 extends) with an inner `.face`. No empty-trick element.
+- `app/_client/trick-pile.module.css`: `.pile` (band, height 2 cards + gap, `--card-w/--card-h/--spot-gap`), `.title`, `.drop` (absolute, by `[data-slot]`), `.play`, `.face`, `.entering`, keyframes `pileEnter`.
+- `app/_client/table.tsx` / `table.module.css`: `.center` (`data-part="center"`, `data-has-trump="true"` when the slot exists), `.trump` (`data-part="trump"`), `.pile` wrapper (`data-part="trick-pile"`).
+- Tests changed: `trick-pile.test.tsx` (placeholder test replaced; VC-1501/1502/1503), `table.test.tsx` (drop-spot assertion; VC-1505/1507 describe), `motion.test.tsx` (`pile-empty` -> no `seat-drop`), `animation.test.tsx` (empty table has no `img`).
 - Tests: `tests/unit/engine/trick-leader.test.ts`; `tests/unit/state/leader-strip.test.ts`; `tests/unit/service/legacy-log.test.ts` (VC-1518) with fixture `tests/unit/service/support/legacy-log-fixture.ts` (`buildLegacyLog`, `stripLeader`); `tests/api/leader-http.test.ts` (VC-1519, VC-1520, retry); helpers `storedEvents`/`storedUpdate` in `tests/unit/service/support/service-fixtures.ts`.
 
 ## Public interfaces
@@ -29,6 +34,10 @@
 - Old logs (no `leader`) validate with `CommitSchema` and replay identically (`replayGame` uses moves).
 
 ## Conventions & invariants
+- Drop spots: CSS only, one per play (no empty spots), DOM identical at every width. Spot position by slot inside the band `.pile`: top row (`top-left`, `top`, `top-right` centred on 50%), `left`/`right` at the band's sides vertically centred, `bottom` bottom-centre (directly above the human's seat box). Same on phone and desktop; the band sits between rivals and the human's seat.
+- Entry direction: `.entering .face` animates from `--ex/--ey` set per `.play[data-slot]` (the slot comes from `seatSlots`); 350 ms, transform+opacity only; reduced motion handled by globals.
+- Trump slot: `.trump` is `position:absolute`. Below 768 px it is at the left of `.center` (`position:relative`, `padding-left:76px` when `data-has-trump`), `top:50%`. From 768 px `.center` is `static`, so `.trump` positions against `.felt`: `left:25%; top:50%; translate(-50%,-50%)`. `Sin triunfo` label on a dealt no-trump hand keeps using the same `.trump` slot.
+- Breakpoints: only `min-width: 768px` (tap-targets test); sizes are fluid with `clamp(48px, 4.5vw, 58px)`; felt side padding `clamp(16px, 3.2vw, 40px)` at >=768.
 - One trick rule: `trickWinner` (BR-1502). The UI never computes the leader (BR-1501).
 - `leader` is never stored (BR-1503), enforced only in `serializeCommit`.
 - Tests comparing a retry/race/since result to a fresh response must go through `storedUpdate`/`storedEvents`.
@@ -40,6 +49,8 @@
 - BR-1504: `git diff --name-only 5269eea..HEAD -- src app/api`
 
 ## Known gaps
+- Phone: drop spots sit in the centre band (mini seat layout), not in each rival's grid cell (spec A-1 says adjacent); phone card size 40x58. The felt grows in height on phones.
+- Spot x-disjointness between `left`/`right` and `top-left`/`top-right` relies on band width (>= ~225 px on phones; fails below ~360 px viewports).
 - A client that adopts a retry/race/since response sees events without `leader`; the UI must fall back to `view.currentTrickLeader` (Iteration 4, FR-1514).
 - `PlayerViewSchema` is not exported; test via `PlayerUpdateResponseSchema`.
 - UI, display model, CSS tokens and docs (`docs/development.md` §10, §14–17) not yet updated.

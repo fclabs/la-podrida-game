@@ -29,3 +29,15 @@ Context: tests that equate a retry, race, `since` or conflict result with a fres
 Decision: add two helpers to `service-fixtures.ts` and use them only at those comparisons; outcomes and status codes unchanged.
 Rejected: loosening to `toMatchObject` (hides other drift).
 Consequences: future tests of such paths should use the helpers.
+
+## D-006: Drop spots as an absolutely placed band, trump positioned against the felt  (Iteration 3)
+Context: spots must be CSS only with identical DOM; the trump must be at 25 % of the felt width; below 768 px rivals auto-flow in a count-dependent grid.
+Decision: `TrickPile` is a band (width 100 % of `.center`, height 2 cards + gap) with `.drop` spots absolutely placed by `data-slot` (top row centred, left/right at the sides, human bottom-centre). Desktop `.center` is `position: static` so the absolute `.trump` resolves against `.felt` (`left: 25%; top: 50%`); on phones `.center` is `relative` and the trump sits at its left with `padding-left` reserved only when `data-has-trump`. One breakpoint (768 px) because `tap-targets.test.ts` allows only that; sizes use `clamp()` with `vw`.
+Rejected: spots as grid items per seat cell (left spot collides with the trump column at 25 %; phone cells depend on rival count); JS measuring (BR-1507); a second 1024 px breakpoint (static test forbids).
+Consequences: spots are near, not adjacent to, rival seats on phones (A-1 caveat); the felt is ~50 px taller at desktop than with the old pile.
+
+## D-007: `Sin triunfo` label kept as the trump slot  (Iteration 3)
+Context: spec VC-1507 says `trumpCard: null` has no trump slot, but spec 14 / existing tests show the `Sin triunfo` label on a dealt no-trump hand.
+Decision: no card and no empty gap element in that case; the label remains (same `.trump` element, no test expectation changed). With nothing dealt there is no slot. Flagged for the orchestrator.
+Rejected: removing the label (changes existing expectations).
+Consequences: if the label must go, delete the second `.trump` block in `table.tsx` and update `hasTrumpSlot`.

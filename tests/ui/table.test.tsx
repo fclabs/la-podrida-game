@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CardView } from '@/app/_client/card-view';
 import { COPY } from '@/app/_client/copy';
@@ -98,6 +98,11 @@ describe('Table felt (VC-1300, VC-1346)', () => {
     expect(within(felt).getByText(COPY.currentTrickLabel)).toBeTruthy();
     expect(felt.querySelector('[data-part="center"] [data-part="trump"]')).toBeTruthy();
     expect(felt.querySelector('[data-part="center"] [data-part="trick-pile"]')).toBeTruthy();
+    // The played card is inside its own seat's drop spot (FR-1501).
+    const drop = felt.querySelector('[data-part="seat-drop"]')!;
+    expect(drop.querySelector('[data-part="pile-card"]')?.getAttribute('data-play-seat')).toBe(
+      drop.getAttribute('data-drop-seat'),
+    );
     const hand = screen.getByText(COPY.yourHandLabel).parentElement!;
     const region = container.querySelector<HTMLElement>('[data-part="hand-region"]')!;
     expect(region.contains(hand)).toBe(true);
@@ -211,5 +216,50 @@ describe('Rules text (VC-1461, FR-1451)', () => {
       'si no tenés, jugás triunfo',
     ])
       expect(text).not.toContain(gone);
+  });
+});
+
+describe('Table trump slot and widths (VC-1505, VC-1507)', () => {
+  const html = () =>
+    render(<Table model={viewToDisplay(fixture())} toAct={1} deck="french-52" />).container
+      .innerHTML;
+
+  it('VC-1505: the DOM of the same state is identical at two widths', () => {
+    const original = window.innerWidth;
+    try {
+      window.innerWidth = 1280;
+      const wide = html();
+      cleanup();
+      window.innerWidth = 375;
+      const narrow = html();
+      expect(narrow).toBe(wide);
+    } finally {
+      window.innerWidth = original;
+    }
+  });
+
+  it('VC-1507: the trump slot shows the label and the dealer-hand flag together', () => {
+    const { container } = render(
+      <Table model={viewToDisplay(fixture())} toAct={null} deck="french-52" />,
+    );
+    const slot = container.querySelector<HTMLElement>('[data-part="trump"]')!;
+    expect(within(slot).getByText(COPY.trumpLabel)).toBeTruthy();
+    expect(within(slot).getByText(COPY.trumpInDealerHand)).toBeTruthy();
+    expect(container.querySelector('[data-part="center"]')?.getAttribute('data-has-trump')).toBe(
+      'true',
+    );
+  });
+
+  it('VC-1507: with no trump card and no dealt hand there is no slot and no gap element', () => {
+    const view = { ...fixture(), trumpCard: null, trumpCardInDealerHand: false };
+    const model = { ...viewToDisplay(view), dealt: false };
+    const { container } = render(<Table model={model} toAct={null} deck="french-52" />);
+    expect(container.querySelector('[data-part="trump"]')).toBeNull();
+    expect(container.querySelector('[data-part="center"]')?.hasAttribute('data-has-trump')).toBe(
+      false,
+    );
+    const center = container.querySelector('[data-part="center"]')!;
+    expect(center.children).toHaveLength(1);
+    expect(center.firstElementChild?.getAttribute('data-part')).toBe('trick-pile');
   });
 });

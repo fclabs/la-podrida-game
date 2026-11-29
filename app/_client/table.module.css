@@ -43,15 +43,20 @@
 }
 
 .center {
+  /* Positioned on phones so the trump slot is placed inside the band; not positioned from
+     768 px up, where the slot is placed against the felt (see the media query). */
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   grid-column: 1 / -1;
   order: 50;
   min-width: 0;
   color: #ffffff;
+}
+
+.center[data-has-trump='true'] {
+  padding-left: 76px;
 }
 
 .cards {
@@ -64,17 +69,28 @@
 }
 
 .trump {
+  /* Phone: the slot sits at the left of the centre band, vertically centred in it (FR-1504).
+     The band reserves the slot's width only when the slot exists (`data-has-trump`). */
   --card-w: 48px;
   --card-h: 69px;
 
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  font-size: 0.85rem;
+  width: 72px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  transform: translateY(-50%);
 }
 
 .pile {
+  width: 100%;
   min-width: 0;
 }
 
@@ -111,18 +127,31 @@
       'left center right'
       '. bottom .';
     gap: 4px 16px;
-    padding: 10px 40px;
+    padding: 10px clamp(16px, 3.2vw, 40px);
     border-radius: 160px;
   }
 
   .center {
+    /* Static: the trump slot's containing block is the felt (FR-1504). */
+    position: static;
     grid-area: center;
     order: 0;
   }
 
+  .center[data-has-trump='true'] {
+    padding-left: 0;
+  }
+
   .trump {
-    --card-w: 58px;
-    --card-h: 84px;
+    /* Centre of the slot at 25 % of the felt width and 50 % of its height. */
+    --card-w: clamp(48px, 4.5vw, 58px);
+    --card-h: calc(var(--card-w) * 1.4375);
+
+    top: 50%;
+    left: 25%;
+    width: max-content;
+    max-width: 90px;
+    transform: translate(-50%, -50%);
   }
 
   .handRegion {
