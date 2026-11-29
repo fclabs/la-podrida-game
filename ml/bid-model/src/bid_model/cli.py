@@ -8,8 +8,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
+from bid_model.export import DEFAULT_FIXTURE, export_model
 from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
+from bid_model.train import train
 
 __all__ = ["DEFAULT_DATASETS", "build_parser", "main"]
 
@@ -33,6 +35,17 @@ def build_parser() -> argparse.ArgumentParser:
     ext.add_argument("--out", type=Path, required=True)
     ext.add_argument("--max-rows", type=int, default=DEFAULT_MAX_ROWS)
     ext.add_argument("--seed", type=int, default=1)
+    trn = commands.add_parser("train", help="train, calibrate and evaluate the tree")
+    trn.add_argument("--features", type=Path, required=True)
+    trn.add_argument("--out", type=Path, required=True)
+    trn.add_argument("--seed", type=int, default=1)
+    trn.add_argument("--run-id", action="append", default=[], dest="run_ids")
+    trn.add_argument("--smoke", action="store_true")
+    exp = commands.add_parser("export", help="write the JSON model and its fixture")
+    exp.add_argument("--model", type=Path, required=True)
+    exp.add_argument("--out", type=Path, required=True)
+    exp.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE)
+    exp.add_argument("--smoke", action="store_true")
     return parser
 
 
@@ -49,6 +62,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"extract: natural {summary.natural_rows} rows "
                 f"(of {summary.natural_candidates}), "
                 f"bidplay {summary.bidplay_rows} rows"
+            )
+        elif args.command == "train":
+            if not args.run_ids and not args.smoke:
+                raise BidModelError("train needs --run-id (recorded in the model file)")
+            res = train(args.features, args.out, args.seed, args.smoke, args.run_ids)
+            print(
+                f"train: max_leaf_nodes={res.max_leaf_nodes} "
+                f"min_samples_leaf={res.min_samples_leaf} leaves={res.leaves} "
+                f"validation_mse={res.validation_mse:.4f} test_mse={res.test_mse:.4f} "
+                f"ratio={res.mse_ratio:.3f}"
+            )
+        elif args.command == "export":
+            checked = export_model(args.model, args.out, args.fixture, args.smoke)
+            print(
+                f"export: wrote {args.out} and {args.fixture}; "
+                f"self-check {checked} rows OK"
             )
     except BidModelError as exc:
         print(f"bid-model: {exc}", file=sys.stderr)

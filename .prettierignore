@@ -9,3 +9,5 @@ coverage/
 tests/fixtures/bid-features.json
 # Python project (ruff formats it); the venv and caches are not ours to format.
 ml/
+# Generated smoke model pair (bid-model train/export --smoke), not reformatted.
+tests/fixtures/smoke/*.json

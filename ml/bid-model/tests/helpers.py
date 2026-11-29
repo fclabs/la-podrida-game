@@ -78,3 +78,47 @@ def write_run(
     }
     (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return run_dir
+
+
+def write_features(
+    out: Path,
+    n_games: int,
+    rows_per_game: int = 4,
+    noise: bool = False,
+    seed: int = 7,
+) -> int:
+    """Writes ``<out>/natural/part-00000.parquet`` of synthetic feature rows.
+
+    ``y`` equals ``n_trumps`` (a known function of one feature) unless ``noise``,
+    when it is drawn independently of every feature. Returns the row count.
+    """
+    import numpy as np
+    import polars as pl
+
+    from bid_model.features import FEATURE_NAMES, INT_FEATURES
+
+    rng = np.random.default_rng(seed)
+    n = n_games * rows_per_game
+    cards = rng.integers(1, 6, n)
+    trumps = rng.integers(0, 4, n)
+    y = rng.integers(0, 4, n) if noise else trumps
+    data: dict[str, Any] = {
+        "game_id": [f"s-{g}" for g in range(n_games) for _ in range(rows_per_game)],
+        "hand_index": np.zeros(n, dtype=np.int64),
+        "seat": rng.integers(0, 4, n),
+        "play_mode": ["natural"] * n,
+    }
+    for name in FEATURE_NAMES:
+        if name in INT_FEATURES:
+            data[name] = np.zeros(n, dtype=np.int64)
+        else:
+            data[name] = np.zeros(n, dtype=np.float64)
+    data["n_players"] = np.full(n, 4, dtype=np.int64)
+    data["cards_dealt"] = cards
+    data["n_trumps"] = trumps
+    data["est_baseline"] = rng.uniform(0, 3, n)
+    data["y"] = y
+    directory = out / "natural"
+    directory.mkdir(parents=True, exist_ok=True)
+    pl.DataFrame(data).write_parquet(directory / "part-00000.parquet")
+    return n

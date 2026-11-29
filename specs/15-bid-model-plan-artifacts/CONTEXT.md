@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 4 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). The Python project `ml/bid-model/` exists with `features.py`, `io.py`, `extract.py`, `cli.py` and the `extract` command (Iteration 4; `train`/`export` come in Iteration 5). Nothing else of spec 15 exists yet (no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
+After Iteration 5 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). The Python project `ml/bid-model/` exists with `features.py`, `io.py`, `extract.py`, `train.py`, `export.py`, `cli.py` and the commands `extract`, `train`, `export` (Iterations 4-5); the smoke model pair is committed under `tests/fixtures/smoke/`. Nothing else of spec 15 exists yet (no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
 
 Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 
@@ -35,8 +35,11 @@ Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 | `ml/bid-model/src/bid_model/features.py` | `FEATURES_VERSION`, `FEATURE_NAMES`, `INT_FEATURES`, `BidInput` (frozen dataclass, `from_mapping`), `bid_features`, `fnv1a32`, `round_half_up` |
 | `ml/bid-model/src/bid_model/io.py` | `BidModelError`, `load_run`, `verify_run`, `iter_bid_shards`, `read_bid_rows`, `DECISION_COLUMNS` (the column allow-list) |
 | `ml/bid-model/src/bid_model/extract.py` | `extract(run_ids, datasets, out, max_rows, seed) -> ExtractSummary`, `OUTPUT_COLUMNS`, `KEY_COLUMNS` |
-| `ml/bid-model/src/bid_model/cli.py` | `main(argv) -> int`, `build_parser`; subcommand `extract` only so far |
-| `ml/bid-model/tests/` | `helpers.py` (`write_run` synthetic run, `bid_row`, `REPO_ROOT`), `conftest.py` (`tiny_run` real generator run), `test_features.py`, `test_extract.py` |
+| `ml/bid-model/src/bid_model/train.py` | `train(...) -> TrainResult`, `calibrate`, `split_buckets`, `DEFAULT_GRID`, `SMOKE_GRID`, `MAX_JSON_BYTES`, `MSE_RATIO_LIMIT` |
+| `ml/bid-model/src/bid_model/export.py` | `export_model`, `dump_model`, `tree_arrays`, `validate_model` (§7.6), `walk_tree` (pure-Python float32 walker), `MODEL_FILE`, `TRAIN_FAILED_FILE`, `DEFAULT_FIXTURE` |
+| `ml/bid-model/src/bid_model/cli.py` | `main(argv) -> int`, `build_parser`; subcommands `extract`, `train`, `export` |
+| `tests/fixtures/smoke/bid-tree-smoke.json`, `bid-tree-predictions.json` | committed smoke model + 200-row prediction fixture (in `.prettierignore`); recipe in `iterations/05-train-export.md` |
+| `ml/bid-model/tests/` | `helpers.py` (`write_run` synthetic run, `bid_row`, `REPO_ROOT`), `conftest.py` (`tiny_run` real generator run), `test_features.py`, `test_extract.py`, `test_train.py`, `test_export.py`; `helpers.write_features(out, n_games, rows_per_game, noise)` writes a synthetic `natural/` set (`y = n_trumps`, or noise) |
 | `specs/15-bid-model-plan-artifacts/` | this directory |
 
 ## Public interfaces
@@ -88,6 +91,13 @@ uv run bid-model extract --run-id <id> [--run-id <id> ...] [--datasets <dir>] --
 
 `--datasets` defaults to `<repo>/.data/datasets` (resolved from the module path, cwd independent), run dir is `<datasets>/<run_id>`. Output: `<out>/natural/part-NNNNN.parquet` (up to 1,000,000 rows each) and `<out>/bidplay/<run_id>-<shard5>.parquet`. Columns (36): `game_id` str, `hand_index` i64, `seat` i64, `play_mode` str, the 29 features (floats only for `fair_share`, `unclaimed_per_bidder`, `mean_bid_before`, `est_baseline`; every other feature i64), `y` i64. Failures: one `bid-model: <problem>` line on stderr, exit 1 (argparse errors too).
 
+```
+uv run bid-model train --features <dir> --out <dir> [--seed 1] [--run-id <id> ...] [--smoke]
+uv run bid-model export --model <dir> --out <path> [--fixture <path>] [--smoke]
+```
+
+`train` reads `<features>/natural/*.parquet` only; `--run-id` (repeatable, recorded in `trained_on.runs`) is required unless `--smoke`. It writes to `--out`: `model.json` (the full §7.6 file, byte-identical to what `export` writes), `metrics.json`, `test-sample.parquet` (up to 10,000 seeded test rows: `game_id, hand_index, seat`, 29 features, `y`, `prediction` = scikit-learn `predict`), and on an FR-1544 miss `train-failed.txt` (no `model.json`; exit 1). `export` reads those, writes the model file and the fixture `{features_version, rows:[{features:number[29], prediction}]}` (first 200 sample rows), reloads the file and checks the pure-Python walk against `prediction` within 1e-9 (mismatch: both outputs deleted, exit 1). Non-smoke `export` needs 10,000 sample rows and no marker. Model file: compact one-line JSON, key order as §7.6.
+
 ## Conventions & invariants
 
 - Bid: exactly one `rng.int(0, 99)` per bid; card play draws no RNG.
@@ -96,6 +106,7 @@ uv run bid-model extract --run-id <id> [--run-id <id> ...] [--datasets <dir>] --
 - Core purity: `src/players` imports only `src/domain` (`TextEncoder`, `Math.imul` are globals).
 - Python reads decisions with an explicit polars schema (the allow-list); `hidden_*` is never read. Manifest versions must be exactly 2/3; every decisions shard SHA-256 is verified for all runs before any output is written; each rerun deletes `*.parquet` in `natural/` and `bidplay/` first.
 - `extract` sampling: per shard keys from `np.random.default_rng([seed, run_index, shard])`; natural rows kept as the `max_rows` smallest keys, written in original order. `n_players = len(bids_so_far)`; null `play_mode` rows are dropped and counted.
+- - Train: split `fnv1a32(game_id) % 100` (<80 train, <90 validation, else test); grid (leaves x min-leaf) by lowest validation MSE among cells whose full JSON is <= 600,000 bytes; tree metrics MSE/MAE use the raw prediction, hit rate the calibrated rounded one; (b) est_baseline is `clamp(roundHalfUp(est))`, (c) is the raw train mean per (n_players, cards_dealt) (global mean if unseen); calibration keys are every `cards_dealt` present in the data. Walker compares `float(np.float32(x)) <= threshold`.
 - `fnv1a32`: offset 2166136261, prime 16777619, `Math.imul` then `>>> 0`.
 
 ## Commands
@@ -106,4 +117,4 @@ Python gate (from `ml/bid-model`): `uv sync` then `uv run ruff check && uv run r
 
 ## Known gaps
 
-Everything from Iteration 5 on (`train`, `export`, tree strategy, eval-bids, dataset, model, seating). `docs/` not yet updated (Iteration 11).
+Everything from Iteration 6 on (TS tree walker and strategy, eval-bids, dataset, model, seating). `docs/` not yet updated (Iteration 11).
