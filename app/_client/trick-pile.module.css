@@ -73,6 +73,37 @@
   display: block;
 }
 
+.play[data-dimmed='true'] {
+  /* FR-1506: the cards that are not winning are dimmed. */
+  opacity: 0.7;
+}
+
+.play[data-leader='true'] {
+  /* FR-1505: two-tone ring, no animation. Inner line against the card face, outer ring against
+     the felt (one colour cannot meet 3:1 against both in the light theme). */
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--leader-edge),
+    0 0 0 5px var(--leader);
+}
+
+.tag {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  z-index: 1;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--leader);
+  color: var(--card-black);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(calc(var(--rot, 0deg) * -1));
+  pointer-events: none;
+}
+
 .entering .face {
   /* FR-1360 / NFR-1306: transform and opacity only, at most 400 ms, from the seat's direction. */
   animation: pileEnter 350ms ease-out both;

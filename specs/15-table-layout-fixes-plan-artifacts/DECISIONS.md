@@ -41,3 +41,21 @@ Context: spec VC-1507 says `trumpCard: null` has no trump slot, but spec 14 / ex
 Decision: no card and no empty gap element in that case; the label remains (same `.trump` element, no test expectation changed). With nothing dealt there is no slot. Flagged for the orchestrator.
 Rejected: removing the label (changes existing expectations).
 Consequences: if the label must go, delete the second `.trump` block in `table.tsx` and update `hasTrumpSlot`.
+
+## D-008: Two-tone leader ring  (Iteration 4)
+Context: one colour cannot reach 3:1 against both the light felt (#2e7d4f) and the card face (#fffdf8); the user chose a two-tone ring (spec amended).
+Decision: `--leader` gold (light #ffc928, dark #f2b705) is the outer 5px ring; `--leader-edge` #5c3d00 is the inner 2px line, both as `box-shadow` on `.play`. The tag is `--card-black` text on a `--leader` pill.
+Rejected: changing `--felt`/`--card-face`; a drop shadow only.
+Consequences: measured light: leader/felt 3.28, edge/face 9.73, tag 11.07; dark: leader/felt 5.61, edge/face 9.73, tag 9.37.
+
+## D-009: Dimming opacity raised to 0.7  (Iteration 4)
+Context: spec A-3 allows raising the 0.6 default if dimmed marks fall under 3:1. Computed (marks and face blended over the felt): at 0.6 the bastos green is 2.87:1 on the light felt (dark 3.12); 0.65 gives 3.10 minimum, 0.7 gives 3.34.
+Decision: opacity 0.7 on `.play[data-dimmed]`, a margin over the 3.10 minimum at 0.65. The mark still needs the ring, tag and aria name, not colour alone.
+Rejected: keeping 0.6 (fails for spanish-40 bastos in light).
+Consequences: VC-1508 text says 0.6; the test asserts `data-dimmed`, not the number. Manual check of rendered contrast stays open.
+
+## D-010: Leader mark as data attributes on `.play`, tag inside it  (Iteration 4)
+Context: Iteration 3's single `.play` wrapper per spot.
+Decision: `data-leader`/`data-dimmed` on `.play`; tag is a child of `.play` (counter-rotated against the tilt, `aria-hidden` since the name carries `, va ganando`). Dimming applies only when the leader seat is among the plays.
+Rejected: mark on `.drop` or `.face` (the entry animation lives on `.face`).
+Consequences: no change in `game-page.tsx`, `shape.ts` or `api-types.ts`.

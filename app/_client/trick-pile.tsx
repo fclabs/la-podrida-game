@@ -19,6 +19,11 @@ interface TrickPileProps {
    * `null`. Its card, the last of the trick, gets the entry animation; no other state is kept.
    */
   enteringSeat?: number | null;
+  /**
+   * The seat the server says is winning the trick (display model `leader`), or `null` when
+   * unknown. Never computed here (BR-1501): the play of that seat gets the mark.
+   */
+  leader?: number | null;
 }
 
 /**
@@ -28,7 +33,14 @@ interface TrickPileProps {
  * tilt from `playRotationDeg(seat)` and its accessible name carries the player's name. An empty
  * trick renders only the visually hidden heading.
  */
-export function TrickPile({ plays, seats, you, deck, enteringSeat = null }: TrickPileProps) {
+export function TrickPile({
+  plays,
+  seats,
+  you,
+  deck,
+  enteringSeat = null,
+  leader = null,
+}: TrickPileProps) {
   const slots = seatSlots(seats.length, you ?? 0);
   const nameOf = (seat: number): string =>
     seats.find((s) => s.seat === seat)?.name ?? COPY.seatFallback(seat);
@@ -36,33 +48,48 @@ export function TrickPile({ plays, seats, you, deck, enteringSeat = null }: Tric
   // (or after Saltar) the model has no highlight and nothing carries the animation class.
   const entering = (p: Play, i: number): boolean =>
     enteringSeat !== null && i === plays.length - 1 && p.seat === enteringSeat;
+  // FR-1505/FR-1506: with a known leader among the plays, that play is marked and, when the trick
+  // has more than one play, the others are dimmed. An unknown leader marks and dims nothing.
+  const known = leader !== null && plays.some((p) => p.seat === leader);
   return (
     <div className={styles.pile} data-part="pile">
       <h3 className={styles.title}>{COPY.currentTrickLabel}</h3>
-      {plays.map((p, i) => (
-        <span
-          key={`${p.seat}-${i}`}
-          className={styles.drop}
-          data-part="seat-drop"
-          data-drop-seat={p.seat}
-          data-slot={slots[p.seat] ?? 'top'}
-        >
+      {plays.map((p, i) => {
+        const isLeader = known && p.seat === leader;
+        const dimmed = known && !isLeader;
+        const name = COPY.playAria(nameOf(p.seat), cardLabel(p.card, deck).name);
+        return (
           <span
-            className={`${styles.play} ${entering(p, i) ? styles.entering : ''}`}
-            data-part="pile-card"
-            data-motion={entering(p, i) ? 'enter' : undefined}
-            data-play-seat={p.seat}
+            key={`${p.seat}-${i}`}
+            className={styles.drop}
+            data-part="seat-drop"
+            data-drop-seat={p.seat}
             data-slot={slots[p.seat] ?? 'top'}
-            style={{ '--rot': `${playRotationDeg(p.seat)}deg` } as CSSProperties}
-            role="img"
-            aria-label={COPY.playAria(nameOf(p.seat), cardLabel(p.card, deck).name)}
           >
-            <span className={styles.face} aria-hidden="true">
-              <CardView card={p.card} deck={deck} />
+            <span
+              className={`${styles.play} ${entering(p, i) ? styles.entering : ''}`}
+              data-part="pile-card"
+              data-motion={entering(p, i) ? 'enter' : undefined}
+              data-play-seat={p.seat}
+              data-leader={isLeader ? 'true' : undefined}
+              data-dimmed={dimmed ? 'true' : undefined}
+              data-slot={slots[p.seat] ?? 'top'}
+              style={{ '--rot': `${playRotationDeg(p.seat)}deg` } as CSSProperties}
+              role="img"
+              aria-label={isLeader ? `${name}${COPY.leaderAriaSuffix}` : name}
+            >
+              <span className={styles.face} aria-hidden="true">
+                <CardView card={p.card} deck={deck} />
+              </span>
+              {isLeader && (
+                <span className={styles.tag} data-part="leader-tag" aria-hidden="true">
+                  {COPY.leaderTag}
+                </span>
+              )}
             </span>
           </span>
-        </span>
-      ))}
+        );
+      })}
     </div>
   );
 }

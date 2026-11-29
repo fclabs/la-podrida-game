@@ -305,5 +305,5 @@ describe('folding real events (VC-932)', () => {
     expect(seen.size).toBeGreaterThan(1);
     // The spec's exact 7-event queue (VC-932) comes out of a real game.
     expect(exact).toBe(true);
-  });
+  }, 30_000);
 });

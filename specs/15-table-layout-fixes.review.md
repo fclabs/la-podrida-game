@@ -26,3 +26,6 @@ Spec: `specs/15-table-layout-fixes.md` · original 143 lines
 | R-020 | 2 | COULD | FR-1506, VC-1508 | `opacity 0.6` pinned but A-3 allows raising | deferred | Delta pass; not a blocker |
 | R-021 | 3 | COULD | FR-1514 | New queue-empties sentence sits under a "without animating" Given | deferred | Delta pass; clear enough |
 | R-022 | 3 | COULD | VC-1529 | Could state view has ≥ 1 play | deferred | Implied by FR-1514 |
+| R-023 | impl | decision | FR-1502, A-1 | Iteration 3: phone drop spots sit in a centre band, not next to each seat box | decided | Operator accepted; FR-1502 and A-1 amended. 6-seat 375 × 667 case unconfirmed, left to verify stage (VC-1504, VC-1506) |
+| R-024 | impl | decision | VC-1507 | `Sin triunfo` label (spec 14) stays on no-trump hands; VC-1507 said "no trump slot" | decided | Operator: keep label; VC-1507 amended |
+| R-025 | impl | MUST | NFR-1502, FR-1505, VC-1522 | One ring colour cannot be ≥ 3:1 against both the light felt (#2e7d4f, L 0.158) and the card face (#fffdf8, L 0.98); missed in review passes | decided | Operator: two-tone ring. `--leader` (gold, vs felt) + `--leader-edge` (dark, vs card face). FR-1505, NFR-1502, §7 tokens, VC-1522 and plan Iteration 4 amended |

@@ -40,13 +40,13 @@ Priority: M = Must, S = Should.
 
 **FR-1501 (M)** — Given a trick in progress, when the table renders `currentTrick`, then each play is shown in the drop spot of the seat that played it, and no two plays of the same trick share a spot (replaces spec 13 "central trick pile": cards are no longer stacked in the felt centre).
 
-**FR-1502 (M)** — Given a seat's drop spot, when it is laid out, then it sits on the felt between that seat's box and the felt centre (for the human, directly above the human's seat box), and a played card does not cover any seat's name, avatar, card-count stack or `tricksWon / bid` indicator at the viewports in NFR-1501.
+**FR-1502 (M)** — Given a seat's drop spot, when it is laid out, then at ≥ 768 px it sits on the felt between that seat's box and the felt centre (for the human, directly above the human's seat box); below 768 px, where the rival grid changes with the rival count, the spots sit in the centre band of the felt arranged by seat direction (top, sides, bottom) rather than attached to each seat's box; at every width a played card does not cover any seat's name, avatar, card-count stack or `tricksWon / bid` indicator at the viewports in NFR-1501.
 
 **FR-1503 (M)** — Given the same trick at any width, when the DOM is compared across widths, then it is identical; only CSS differs (per spec 13 BR-1308). Each play keeps its current accessible name `COPY.playAria(name, card)` = `<player>: <card name>` (per spec 13), and the visually hidden heading `Baza actual` stays; an empty trick shows no card and no element with `role="img"` (the dashed placeholder of spec 13 is dropped, the heading stays).
 
 **FR-1504 (M)** — Given a hand with a trump card, when the felt renders, then the trump card with its `Triunfo` label (and `En mano del repartidor` when `trumpCardInDealerHand`) is centred vertically on the felt (±2 % of the felt height) and: at ≥ 768 px its horizontal centre is at 25 % of the felt's width from the felt's left edge (±2 % of the felt width); below 768 px its horizontal centre is left of the felt's horizontal centre; at every width it overlaps no drop spot and no seat box (no-overlap wins below 768 px; replaces spec 13 "trump card beside the pile").
 
-**FR-1505 (M)** — Given a current trick with at least one play and a known leader, when it renders, then the leading card shows a ring in the `--leader` token colour and the text tag `Va ganando` attached to the card; no other card of the trick has the ring or the tag.
+**FR-1505 (M)** — Given a current trick with at least one play and a known leader, when it renders, then the leading card shows a two-tone ring (an inner line in the `--leader-edge` token colour next to the card and an outer ring in the `--leader` token colour) and the text tag `Va ganando` attached to the card; no other card of the trick has the ring or the tag.
 
 **FR-1506 (M)** — Given a current trick with a known leader, when the other cards render, then they are dimmed (opacity 0.6) so the leading card is distinguishable without colour alone; the leader mark is conveyed by the tag text, the ring and the dimming together.
 
@@ -81,7 +81,7 @@ Priority: M = Must, S = Should.
 ## 6. Non-Functional Requirements
 
 - **NFR-1501 Layout.** At 375 × 667, 768 × 1024 and 1280 × 800, in light and dark themes: no horizontal page scroll; at 1280 × 800 with 4 seats and 13 cards no vertical scroll (the limit of spec 13 still holds); the hand region stays reachable (sticky below 768 px as in spec 13); the trump card and every drop spot do not overlap (bounding boxes do not intersect).
-- **NFR-1502 Contrast.** The `--leader` ring colour has contrast ≥ 3 : 1 against the felt and ≥ 3 : 1 against the card face in both themes; the `Va ganando` tag text has contrast ≥ 4.5 : 1 against its background; the rank and suit marks of a dimmed card have contrast ≥ 3 : 1 against the dimmed card face.
+- **NFR-1502 Contrast.** The `--leader` outer ring has contrast ≥ 3 : 1 against the felt and the `--leader-edge` inner line has contrast ≥ 3 : 1 against the card face in both themes (one colour cannot meet both in the light theme); the `Va ganando` tag text has contrast ≥ 4.5 : 1 against its background; the rank and suit marks of a dimmed card have contrast ≥ 3 : 1 against the dimmed card face.
 - **NFR-1503 Motion.** The entry of a played card from its seat lasts ≤ 400 ms and changes only `transform` and `opacity` (per spec 13 FR-1360); with `prefers-reduced-motion: reduce` no movement or scaling occurs and the mark appears at once.
 - **NFR-1504 Contract size.** The server addition is two optional fields (`leader` ≤ 1 per `card-played` event, `currentTrickLeader` 1 per view); all other event and view fields and every HTTP status code are unchanged.
 - **NFR-1505 Regression.** `pnpm test` (including `tests/ui/**`) and the build stay green; no existing accessible name, role or test id of spec 13 changes except those named in FR-1503 and FR-1507.
@@ -112,7 +112,7 @@ Glossary: `leader` / `currentTrickLeader` mean the seat that is **currently winn
 
 Compatibility: events without `leader` pass the schema (BR-1503, FR-1512). `ENGINE_VERSION` is unchanged (the trick rule and event order do not change; replay rebuilds state from moves and ignores stored events).
 
-Design tokens (`app/globals.css`): new `--leader`, defined for light and dark, a saturated gold chosen to meet NFR-1502; `--highlight` and its users (seat, game-over) are unchanged.
+Design tokens (`app/globals.css`): new `--leader` (a saturated gold, outer ring) and `--leader-edge` (a dark inner line), defined for light and dark and chosen to meet NFR-1502; `--highlight` and its users (seat, game-over) are unchanged.
 
 Copy additions (`app/_client/copy.ts`): `Va ganando` (tag) and the accessible-name suffix `, va ganando`.
 
@@ -126,7 +126,7 @@ Test tiers: `[unit]` and `[jsdom]` run in `pnpm test`; `[manual]` runs in a real
 - **VC-1504** `[manual]`: At 375 × 667, 768 × 1024 and 1280 × 800, with the 6-seat worst case and a full trick → no played card's bounding box intersects any seat box or the trump card, and no horizontal page scroll (FR-1502, FR-1504, NFR-1501).
 - **VC-1505** `[jsdom]`: The DOM of the same table state rendered at two widths is identical (FR-1503).
 - **VC-1506** `[manual]`: With a trump card, at 1280 × 800 and 768 × 1024 → the trump card's centre x equals 25 % ± 2 % of the felt width from its left edge and its centre y equals the felt's vertical centre ± 2 %; at 375 × 667 with 3 and with 6 seats → its centre x is left of the felt's horizontal centre, its centre y within ± 2 % of the vertical centre, and it overlaps no seat box or drop spot (FR-1504).
-- **VC-1507**: With `trumpCardInDealerHand` → the trump slot shows `Triunfo` and `En mano del repartidor` at the same position; with no trump (`trumpCard: null`) → no trump slot and no empty gap element (FR-1504).
+- **VC-1507**: With `trumpCardInDealerHand` → the trump slot shows `Triunfo` and `En mano del repartidor` at the same position; with no trump (`trumpCard: null`) → no trump card and no empty gap element; the existing `Sin triunfo` label (per spec 14) stays at the trump position (FR-1504).
 - **VC-1508** `[jsdom]`: With a trick of 3 plays and `currentTrickLeader = seat of play 2` → only play 2 has the ring and the `Va ganando` tag, plays 1 and 3 are dimmed to opacity 0.6 and carry neither, play 2's accessible name is `<player>: <card name>, va ganando` and plays 1 and 3 keep `<player>: <card name>` (FR-1505–FR-1507).
 - **VC-1509** `[jsdom]`: With exactly one play → that play is the leader (ring and tag), nothing is dimmed (boundary: one card) (FR-1505, FR-1510).
 - **VC-1510** `[jsdom]`: Applying two `card-played` events with `leader` = seat A then seat B → after the second, the ring and tag are on B's card only and no longer on A's (FR-1508).
@@ -141,7 +141,7 @@ Test tiers: `[unit]` and `[jsdom]` run in `pnpm test`; `[manual]` runs in a real
 - **VC-1519** `[unit]`: Through the HTTP handlers: the 201 and 200 move responses with a card played contain `leader` on each `card-played` event and `currentTrickLeader` in the view; `GET /api/games/{id}` contains `currentTrickLeader`; their other fields, shapes and status codes equal the pre-spec responses (FR-1513).
 - **VC-1520** `[unit]`: After a move, the commit read back from storage (`eventsSince`, `GET ?since=`) has no `leader` key on any `card-played` event, while the response to that same move had it (FR-1512, FR-1513, BR-1503).
 - **VC-1521** `[manual]`: With `prefers-reduced-motion: reduce` and a new leader → the ring and tag appear with no movement or scaling; without it, the entering card runs ≤ 400 ms on `transform` and `opacity` only (NFR-1503).
-- **VC-1522** `[unit]`: Token contrast: `--leader` against `--felt` and against `--card-face` ≥ 3 : 1 and the tag text against its background ≥ 4.5 : 1, in light and dark; `[manual]` check of the dimmed cards' marks ≥ 3 : 1 in both themes (NFR-1502).
+- **VC-1522** `[unit]`: Token contrast: `--leader` against `--felt` ≥ 3 : 1, `--leader-edge` against `--card-face` ≥ 3 : 1, and the tag text against its background ≥ 4.5 : 1, in light and dark; `[manual]` check of the dimmed cards' marks ≥ 3 : 1 in both themes (NFR-1502).
 - **VC-1523** `[jsdom]`: The UI never computes the leader: no module under `app/_client` imports `trickWinner`, imports a value from `src/**`, or compares card ranks to pick a leader (a source scan test), and the mark follows the event's `leader` even when it names a card that is not the highest rank shown (BR-1501).
 - **VC-1524** `[unit]`: A diff against the base commit shows that, under `src/**` and `app/api/**`, only the files named in §7 changed (`tests/**`, `specs/**` and `docs/**` are excluded from this check), and that no dependency or image file was added anywhere (BR-1504, BR-1507).
 - **VC-1529** `[jsdom]`: A 200 move response whose `card-played` events carry no `leader` (retry / race winner) and whose view has `currentTrickLeader = s` → no mark during the animation; once the queue empties, or after `Saltar`, the mark is on seat `s`'s play (FR-1513, FR-1514).
@@ -156,7 +156,7 @@ None.
 
 ## 10. Assumptions
 
-- A-1: On phone widths, drop spots sit adjacent to their seat box inside the felt grid. Growth of the felt's height below 768 px is accepted as in scope and has no ceiling; only the sticky hand region staying reachable and no horizontal scroll are required (NFR-1501). The known limit "6 seats at 375 × 667 is 826 px tall" (spec 13) will be re-recorded at freeze.
+- A-1: On phone widths, drop spots sit in the centre band of the felt by seat direction, not attached to each seat box (FR-1502). Growth of the felt's height below 768 px is accepted as in scope and has no ceiling; only the sticky hand region staying reachable and no horizontal scroll are required (NFR-1501). The known limit "6 seats at 375 × 667 is 826 px tall" (spec 13) will be re-recorded at freeze.
 - A-2: Copy `Va ganando` is used both for the live leader and for the last card of the trick before `trick-won` clears it (the winner is the leader at that moment); no separate `Ganó` tag is shown on the felt (the `Última baza` dialog keeps `Ganó <name>`).
 - A-3: The dimming value (opacity 0.6) is a visual default; if the NFR-1502 floor for dimmed marks is not met, the opacity is raised (never lowered), keeping FR-1506's requirement that the leader be distinguishable without colour.
 - A-4: Games already stored keep working. Events re-read from storage never carry `leader`, so replaying them shows no mark; a view adopted without animation (load, 409, recovery) carries `currentTrickLeader`, computed live from the stored state, and shows it (FR-1512, FR-1514). Only 201 and 200 responses animate (per spec 09); those carry `leader` except a 200 that returns an already-committed request (retry, race winner), whose cards show no mark while animating and whose final mark comes from the view (FR-1514).

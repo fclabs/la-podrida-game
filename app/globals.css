@@ -9,6 +9,8 @@
   --accent-text: #ffffff;
   --danger: #b3261e;
   --highlight: #ffe9a8;
+  --leader: #ffc928;
+  --leader-edge: #5c3d00;
   --felt: #2e7d4f;
   --felt-edge: #14452c;
   --card-face: #fffdf8;
@@ -49,6 +51,8 @@
     --accent-text: #0b1f14;
     --danger: #ff8a80;
     --highlight: #4a3d12;
+    --leader: #f2b705;
+    --leader-edge: #5c3d00;
     --felt: #174a30;
     --felt-edge: #4f9a74;
     --card-face: #fffdf8;
@@ -70,6 +74,8 @@
   --accent-text: #0b1f14;
   --danger: #ff8a80;
   --highlight: #4a3d12;
+  --leader: #f2b705;
+  --leader-edge: #5c3d00;
   --felt: #174a30;
   --felt-edge: #4f9a74;
   --card-face: #fffdf8;

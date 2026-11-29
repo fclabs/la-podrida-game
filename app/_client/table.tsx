@@ -92,6 +92,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
               you={model.you}
               deck={deck}
               enteringSeat={model.highlightSeat}
+              leader={model.leader}
             />
           </div>
         </div>
