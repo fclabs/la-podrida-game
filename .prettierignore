@@ -7,3 +7,5 @@ pnpm-lock.yaml
 coverage/
 # Generated fixture (scripts/make-bid-fixtures.ts), not reformatted.
 tests/fixtures/bid-features.json
+# Python project (ruff formats it); the venv and caches are not ours to format.
+ml/

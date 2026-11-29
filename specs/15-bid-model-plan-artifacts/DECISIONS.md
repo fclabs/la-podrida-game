@@ -41,3 +41,21 @@
 **Decision**: `forbidden_bid` follows 7.5 only (dealer and `tricks_unclaimed` in `0..D`; the preset's exempt card counts are ignored). `n_voids` counts over the fixed suits S,H,D,C. `longest_off_suit` is 0 if every off-suit is empty. `n_top_in_suit` counts the trump suit too. `n_kings_alone` excludes the trump suit. `cards_dealt` in the fixture is `handPlan[handIndex]` (equals `yourHand.length` at bid time).
 **Rejected**: Using the exempt counts (the spec defines the feature from `tricks_unclaimed` alone).
 **Consequences**: `features.py` must use the same readings.
+
+## D-008: Python reads shards with polars and an explicit column schema  (Iteration 4)
+**Context**: FR-1531 forbids reading `hidden_*`; `--record all` shards contain them.
+**Decision**: `pl.read_ndjson(gunzipped bytes, schema=DECISION_COLUMNS)` with a partial schema returns only the 11 listed columns; rows are filtered to `decision_type == "bid"`. Features are computed per row in pure Python (`features.py`) and stored in a numpy matrix, cast to i64 for count features.
+**Rejected**: pandas; reading all columns then dropping hidden ones.
+**Consequences**: Feature rows are exactly the TypeScript arithmetic; speed is about 1e5 rows/s per process, within NFR-1502.
+
+## D-009: Verify all shards first, sample with per-shard seeded keys  (Iteration 4)
+**Context**: FR-1530 says no output on a bad hash; FR-1532 wants a seeded uniform sample while streaming.
+**Decision**: `extract` verifies every decisions shard SHA-256 of every run before creating output directories. Natural rows get a uniform key from `default_rng([seed, run_index, shard])`; the `max_rows` smallest keys are kept (top-N merge after each shard) and written sorted by original order.
+**Rejected**: Reservoir sampling (order-dependent RNG draws, harder to make identical across shard layouts).
+**Consequences**: Output depends on (seed, run order, shard layout); hash pass reads each shard twice.
+
+## D-010: Package and test layout  (Iteration 4)
+**Context**: a fresh `uv sync` must make tests importable.
+**Decision**: hatchling build (src layout) plus `pythonpath = ["src"]` for pytest; tests import helpers as `tests.helpers` (`tests/__init__.py`); only decisions shards are hashed (the other tables are not read).
+**Rejected**: a flat module layout.
+**Consequences**: none for later iterations; add `train.py`/`export.py` beside the others.
