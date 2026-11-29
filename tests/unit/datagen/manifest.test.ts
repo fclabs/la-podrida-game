@@ -21,6 +21,7 @@ const params = {
   shard_size: 10,
   strategies: ['random', 'random', 'random'],
   replay_every: 100,
+  record: 'all' as const,
 };
 
 describe('planShards (VC-1205)', () => {
@@ -71,8 +72,8 @@ describe('manifest', () => {
       { shard: 1, games: 10, status: 'pending' },
       { shard: 2, games: 5, status: 'pending' },
     ]);
-    expect(m.schema_version).toBe(1);
-    expect(m.generator_version).toBe(2);
+    expect(m.schema_version).toBe(2);
+    expect(m.generator_version).toBe(3);
   });
 
   it('writeManifestAtomic round-trips and leaves no tmp file', async () => {

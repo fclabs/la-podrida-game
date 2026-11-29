@@ -2,7 +2,7 @@
 //
 //   pnpm generate-data run --run-id <id> [--preset <id>] [--players <n>] [--games <n>]
 //                          [--shard-size <n>] [--strategies <s0,s1,...>] [--workers <n>]
-//                          [--replay-every <n>] [--out <dir>]
+//                          [--replay-every <n>] [--record all|bids] [--out <dir>]
 //   pnpm generate-data validate --run-id <id> [--out <dir>]
 //
 // An invalid command line prints one line `generate-data: <problem>` to stderr and exits 1.

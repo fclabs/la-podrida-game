@@ -1,5 +1,6 @@
 // The distribution report printed by `validate` (spec 12 FR-1222, Data & Interfaces). Pure: the
 // accumulator is fed row by row and never holds a table in memory.
+import type { RecordMode } from './constants';
 import type { GamesRow, HandsRow } from './schema';
 
 export type ReportStatus = 'OK' | 'INCOMPLETE';
@@ -83,12 +84,18 @@ export function createReportAccumulator(): ReportAccumulator {
 }
 
 /** The report of the spec, trailing newline included. Labels and order are fixed. */
-export function formatReport(runId: string, status: ReportStatus, stats: ReportStats): string {
+export function formatReport(
+  runId: string,
+  status: ReportStatus,
+  stats: ReportStats,
+  record: RecordMode = 'all',
+): string {
   const mean = stats.games === 0 ? 0 : stats.decisions / stats.games;
   const rate = stats.bids === 0 ? 0 : (100 * stats.madeBids) / stats.bids;
   const average = (t: { sum: number; count: number }): string => oneDecimal(t.sum / t.count);
   const lines = [
     `validate: ${runId}  status: ${status}`,
+    `record: ${record}`,
     `games: ${stats.games}  hands: ${stats.hands}  decisions: ${stats.decisions}`,
     `decisions per game: mean ${oneDecimal(mean)}  min ${stats.minDecisions}  max ${stats.maxDecisions}`,
     `made-bid rate: ${oneDecimal(rate)}%`,

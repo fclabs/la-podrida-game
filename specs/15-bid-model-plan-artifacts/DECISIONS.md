@@ -17,3 +17,15 @@
 **Decision**: The test runs the card-conservation ledger on every move (`tests/sim/ledger`) and `checkInvariants` on the final state; `applyMove` already rejects illegal moves.
 **Rejected**: Per-move invariants (slower, no added coverage of conservation).
 **Consequences**: Test takes about 40 s, inside the 120 s timeout.
+
+## D-004: Version refusal reads only the two version fields  (Iteration 2)
+**Context**: FR-1514 must refuse an older manifest before changing anything, but an older manifest lacks `params.record` and fails the strict Zod parse.
+**Decision**: `staleVersionMessage` (manifest.ts) parses the JSON loosely, reads `schema_version`/`generator_version`, and `run` (in `openRun`, before the param comparison) and `validate` (first) print the FR-1514 line when either is lower than the build. It replaces spec 14's `validate` generator-version message for lower versions; a higher version still reaches the old checks.
+**Rejected**: Making `record` optional in the manifest schema (hides stale manifests).
+**Consequences**: The two spec-14 tests pinning the old messages were updated to the new line.
+
+## D-005: Bids-mode recorder keeps `PendingDecisionRow` and omits hidden columns at runtime  (Iteration 2)
+**Context**: `--record bids` rows have no `hidden_*` columns, but tests and `labels.ts` type rows with them.
+**Decision**: The recorder skips play decisions and does not compute `hidden_*` in `bids` mode (one documented cast of the empty hidden part); `step` stays the index among all decisions. `validate` parses with `BidDecisionRowSchema` (strict, no hidden keys), so a wrong row fails check 3. `GameTables.decisions` keeps its type.
+**Rejected**: A union row type (breaks every existing test that reads `hidden_hands`).
+**Consequences**: Check 3 and the replay in `bids` mode count and compare bid moves only.

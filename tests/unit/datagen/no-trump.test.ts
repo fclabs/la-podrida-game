@@ -59,9 +59,9 @@ function playRecorded(n: number, seed: string) {
 }
 
 describe('versions (FR-1462)', () => {
-  it('GENERATOR_VERSION is 2 and SCHEMA_VERSION is unchanged', () => {
-    expect(GENERATOR_VERSION).toBe(2);
-    expect(SCHEMA_VERSION).toBe(1);
+  it('GENERATOR_VERSION is 3 and SCHEMA_VERSION is 2 (spec 15 FR-1514)', () => {
+    expect(GENERATOR_VERSION).toBe(3);
+    expect(SCHEMA_VERSION).toBe(2);
   });
 });
 
@@ -270,7 +270,7 @@ describe('validate refuses generator version 1 (FR-1464, VC-1474)', () => {
         expect(r.code).toBe(1);
         expect(r.stdout).toBe('');
         expect(r.stderr).toBe(
-          `generate-data: validate: check 1 (manifest): run "old" was recorded by generator_version 1, this code is ${GENERATOR_VERSION}; it cannot be validated\n`,
+          `generate-data: run "old" was written by schema ${SCHEMA_VERSION}/generator 1; this build needs ${SCHEMA_VERSION}/${GENERATOR_VERSION}\n`,
         );
       } finally {
         rmSync(out, { recursive: true, force: true });
@@ -289,13 +289,15 @@ describe('resume of an old generator version (FR-1462, VC-1472)', () => {
       expect((await runCli(args)).code).toBe(0);
       const file = path.join(out, 'g', 'manifest.json');
       const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
-      expect(manifest.generator_version).toBe(2);
+      expect(manifest.generator_version).toBe(GENERATOR_VERSION);
       manifest.generator_version = 1;
       writeFileSync(file, JSON.stringify(manifest, null, 2));
       const r = await runCli(args);
       expect(r.code).toBe(1);
       expect(r.stdout).toBe('');
-      expect(r.stderr).toBe('generate-data: run "g" has a different generator_version\n');
+      expect(r.stderr).toBe(
+        `generate-data: run "g" was written by schema ${SCHEMA_VERSION}/generator 1; this build needs ${SCHEMA_VERSION}/${GENERATOR_VERSION}\n`,
+      );
     },
     T,
   );

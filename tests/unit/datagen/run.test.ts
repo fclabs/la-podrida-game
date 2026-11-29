@@ -50,6 +50,7 @@ describe('summary formatting', () => {
         shard_size: 10,
         strategies: ['random', 'random', 'random'],
         replay_every: 100,
+        record: 'all',
       },
       created_at: '2026-01-01T00:00:00.000Z',
     });
@@ -150,6 +151,7 @@ describe('run command (CLI)', () => {
         shard_size: 1000,
         strategies: ['random', 'random', 'random'],
         replay_every: 100,
+        record: 'all',
       });
       expect(manifest.shards).toHaveLength(1);
     },

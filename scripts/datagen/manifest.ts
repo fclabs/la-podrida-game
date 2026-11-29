@@ -60,6 +60,25 @@ export async function readManifest(runDir: string): Promise<Manifest> {
   return ManifestSchema.parse(JSON.parse(text));
 }
 
+/**
+ * FR-1514: when `<runDir>/manifest.json` records a lower schema or generator version than this
+ * build, the single line `run "<id>" was written by schema <s>/generator <g>; this build needs
+ * <S>/<G>` (the caller adds the `generate-data: ` prefix); otherwise `null`. Reads only the two
+ * version fields, so a manifest of an older layout is judged before it is parsed.
+ */
+export async function staleVersionMessage(runDir: string, runId: string): Promise<string | null> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(path.join(runDir, MANIFEST_FILE), 'utf8'));
+  } catch {
+    return null; // missing or unreadable: the caller's own checks report it
+  }
+  const { schema_version: s, generator_version: g } = (parsed ?? {}) as Record<string, unknown>;
+  if (typeof s !== 'number' || typeof g !== 'number') return null;
+  if (s >= SCHEMA_VERSION && g >= GENERATOR_VERSION) return null;
+  return `run "${runId}" was written by schema ${s}/generator ${g}; this build needs ${SCHEMA_VERSION}/${GENERATOR_VERSION}`;
+}
+
 /** `<runDir>/shards` */
 export function shardsDir(runDir: string): string {
   return path.join(runDir, 'shards');

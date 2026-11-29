@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 1 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`. Nothing else of spec 15 exists yet (no generator changes, no features, no Python project, no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
+After Iteration 2 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. Nothing else of spec 15 exists yet (no features, no Python project, no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
 
 Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 
@@ -14,6 +14,17 @@ Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 | `src/players/registry.ts` | registers `random`, `baseline-v1`, `baseline-v1-tobid` |
 | `tests/unit/players/baseline.test.ts` | VC-1500..1506, 1553, 1558 (baseline half), golden pins |
 | `tests/unit/players/registry.test.ts` | `STRATEGY_NAMES` assertion updated |
+| `scripts/datagen/args.ts` | `--record all\|bids` (`RunOptions.record`, error `--record must be all or bids`) |
+| `scripts/datagen/constants.ts` | `SCHEMA_VERSION = 2`, `GENERATOR_VERSION = 3`, `RECORD_MODES`, `RecordMode`, `DEFAULT_RECORD` |
+| `scripts/datagen/schema.ts` | `play_mode` in `PendingDecisionRowSchema`; new `BidDecisionRowSchema`; `ManifestParamsSchema.record` |
+| `scripts/datagen/recorder.ts` | `createRecorder(state, record = 'all')`; sets `play_mode`; in `bids` keeps bid rows only, no `hidden_*` |
+| `scripts/datagen/game.ts` | `playRecordedGame({record})`: check 3 counts bid moves in `bids`; `replayAgainst({record})` compares only bids |
+| `scripts/datagen/labels.ts` | `buildTables({record})` skips the play-row count check in `bids` |
+| `scripts/datagen/manifest.ts` | `staleVersionMessage(runDir, runId)`: FR-1514 line from the two version fields only (before the manifest is parsed) |
+| `scripts/datagen/run.ts` | resume guard compares `record` (`has a different record`); stale-version refusal first |
+| `scripts/datagen/validate.ts` | stale-version refusal; `BidDecisionRowSchema` and `n_players x n_hands` rows per game in `bids` |
+| `scripts/datagen/report.ts` | `formatReport(runId, status, stats, record = 'all')` prints `record: <mode>` as line 2 |
+| `tests/unit/datagen/record-bids.test.ts` | VC-1510..1516, FR-1515 (CLI-level) |
 | `specs/15-bid-model-plan-artifacts/` | this directory |
 
 ## Public interfaces
@@ -37,6 +48,14 @@ export const baselineToBidStrategy: AIStrategy;              // name 'baseline-v
 
 How the strategies read the view: `view.yourHand` (also `cardsDealt` = its length at bid time), `view.trumpCard` (null = no trump), `view.gameId`, `view.handIndex`, `view.you`, `view.seats[view.you].bid/tricksWon`, `view.currentTrick` (led suit = `currentTrick[0].card.suit`). A decision is a bid iff `moves[0].move.type === 'bid'`. Both strategies call `rankValue` on every card of `yourHand` first (any non-french-52 card throws).
 
+Generator (`scripts/datagen`), spec 15 delta:
+
+```
+pnpm generate-data run ... [--record all|bids]        # default all; manifest.params.record
+```
+
+Decision rows: `play_mode` (`natural`|`to-bid`|null) after `strategy`; `baseline-v1` -> `playMode(game_id, hand_index, seat)`, `baseline-v1-tobid` -> `to-bid`, others null. `bids` rows: `decision_type` always `bid`, no `hidden_*`; `step` is still the index among all decisions of the game (gaps in bids mode). Versions: a manifest with a lower schema or generator version is refused by `run` and `validate` (`generate-data: run "<id>" was written by schema <s>/generator <g>; this build needs 2/3`, exit 1, no change). `validate` prints `record: <mode>` on line 2.
+
 ## Conventions & invariants
 
 - Bid: exactly one `rng.int(0, 99)` per bid; card play draws no RNG.
@@ -47,8 +66,8 @@ How the strategies read the view: `view.yourHand` (also `cardsDealt` = its lengt
 
 ## Commands
 
-`pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11).
+`pnpm generate-data run|validate` (see above); `pnpm vitest run tests/unit/datagen` (about 40 s); `pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11).
 
 ## Known gaps
 
-Everything from Iteration 2 on. `docs/` not yet updated (Iteration 11).
+Everything from Iteration 3 on (features, Python, tree strategy, eval-bids, dataset, model, seating). `docs/` not yet updated (Iteration 11).

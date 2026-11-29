@@ -41,6 +41,7 @@ describe('parseRunArgs defaults (FR-1203)', () => {
       strategies: ['random', 'random', 'random'],
       workers: availableParallelism(),
       replay_every: 100,
+      record: 'all',
       out: '.data/datasets',
     });
   });
