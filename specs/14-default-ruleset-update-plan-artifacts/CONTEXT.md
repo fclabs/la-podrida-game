@@ -1,27 +1,33 @@
-# CONTEXT (spec 14, default ruleset update) - after Iteration 1
+# CONTEXT (spec 14, default ruleset update) - after Iteration 2
 
 Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-update-plan.md`.
 
 ## Current state
 
 - Iteration 1 done: schemas and types are widened for no-trump hands and free play when void.
-  Nothing in the engine produces a null trump or reads the new flags yet (Iteration 2).
+- Iteration 2 done: the engine honors `rules.trump.noTrumpOnMaxHand` (in `dealHand`) and
+  `rules.play.mustTrumpWhenVoid` (in `legalPlays`); proven with synthetic rule sets built from
+  `LEGACY_PRESETS`. No shipped preset sets either yet.
 - `src/domain/presets.ts` is UNCHANGED: all four presets still have their pre-spec values
   (`argentina-fidepo` is still 29/22/17/14 hands, `mustTrumpWhenVoid: true`, no `noTrumpOnMaxHand`).
 - `GENERATOR_VERSION` is still `1` (`scripts/datagen/constants.ts`). `ENGINE_VERSION` is `1`.
 - `maxMoves` default of `runAiLoop` is still its old value (Iteration 4 sets `1200`).
-- Gate at end of Iteration 1: `pnpm typecheck`, `pnpm lint`, `pnpm test` (123 files pass) and
-  `pnpm test:sim` (3605 tests, ~46 s) all pass.
+- Gate at end of Iteration 2: `pnpm typecheck`, `pnpm lint`, `pnpm test` (125 files pass, 2122
+  tests). `pnpm test:sim` last run in Iteration 1 (3605 tests, ~46 s); engine paths for old rules
+  are unchanged.
 
-## File map (files touched or created in Iteration 1)
+## File map (files touched or created in Iterations 1 and 2)
 
 - `src/domain/schemas.ts`: widened `RuleSetSchema.trump`, `play.mustTrumpWhenVoid`,
   `HandStateSchema`, `HandResultSchema.trumpSuit`, `hand-dealt` event `trumpCard`.
 - `src/engine/trick.ts`: `trickWinner(plays, trumpSuit: Suit | null, deck)`.
-- `src/engine/play.ts`: `legalPlays` treats `hand.trumpSuit === null` as no trump on the table
-  (`highestTrump = null`, `trumps = []`). It does NOT yet read `mustTrumpWhenVoid`.
-- `src/engine/engine.ts`: `handDealtEvent` copies a nullable `trumpCard`. `dealHand` still always
-  deals a trump.
+- `src/engine/play.ts`: `legalPlays`: after the follow-suit branch, a void seat gets
+  `[...cards]` when `hand.trumpSuit === null || !rules.play.mustTrumpWhenVoid` (I-4); otherwise the
+  old trump/overtrump code. A null trump is "no trump on the table" in the follow-suit branch.
+- `src/engine/engine.ts`: `dealHand` sets `noTrump = rules.trump.noTrumpOnMaxHand === true &&
+  cardsPerPlayer === maxCardsPerPlayer(rules.deck, seatCount)` (I-3); then `trumpCard`/`trumpSuit`
+  null and `trumpCardInDealerHand` false; shuffle, dealer and deal unchanged. `handDealtEvent`
+  copies a nullable `trumpCard`; the hand-completed result copies `hand.trumpSuit` (null flows).
 - `src/engine/view.ts`: `tableViewFor`/player view copy a nullable `trumpCard`.
 - `src/score/**`: unchanged (it never reads the trump; `HandResult.trumpSuit` type is now nullable).
 - `tests/sim/ledger.ts`: null `trumpCard` skips the deck-membership check and requires
@@ -55,6 +61,9 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
 - Datagen: `HandsRowSchema.trump_card: string | null`; `hiddenStockLeft(..., trumpCard: Card | null)`
   (null adds nothing to the dealt set); `labels.ts` deal map `trump: string | null`;
   `validate.ts` passes `trumpSuit: null` for a null `trump_card`.
+- `tests/unit/engine/void-and-no-trump.test.ts` (new): VC-1410, 1411, 1412, 1420 to 1426 using a
+  local `synthetic({ noTrump, freeVoid, newSequence })` builder over `LEGACY_PRESETS`.
+  `tests/unit/score/no-trump.test.ts` (new): VC-1427.
 - `LEGACY_PRESETS: Record<PresetId, RuleSet>` in `tests/unit/support/legacy-presets.ts`, verbatim
   copies of the pre-spec presets (not deep-frozen; clone before mutating).
 
@@ -73,7 +82,6 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
 
 ## Known gaps (planned)
 
-- Engine does not yet honor `mustTrumpWhenVoid: false` or `noTrumpOnMaxHand` (Iteration 2).
 - Datagen null handling is minimal: no `hidden_stock_left`/row tests, `GENERATOR_VERSION` 1
   (Iteration 3).
 - Preset values, `maxMoves`, labels, perf tests, golden rule set (Iteration 4); UI (5); docs (6).

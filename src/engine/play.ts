@@ -23,6 +23,7 @@ function highestOfSuit(cards: readonly Card[], suit: string, deck: DeckDefinitio
  *   when `mustBeatLedSuit` applies and any exist, else every led-suit card. The beat requirement
  *   is waived when `beatNotRequiredAfterTrumped` is on, a trump is on the table and the led suit
  *   is not trump;
+ * - void in the led suit with no trump this hand or `mustTrumpWhenVoid` off → every card;
  * - void in the led suit, holding trumps → with a trump on the table and `mustOvertrump`, the
  *   trumps higher than it if any, else every trump (`whenCannotOvertrump: 'any-trump'`) or every
  *   card (`'any-card'`); otherwise every trump;
@@ -56,7 +57,10 @@ export function legalPlays(
     return inLed;
   }
 
-  const trumps = trump === null ? [] : cards.filter((card) => card.suit === trump);
+  // Free play when void: no trump this hand, or the rule set does not force trumping.
+  if (trump === null || !play.mustTrumpWhenVoid) return [...cards];
+
+  const trumps = cards.filter((card) => card.suit === trump);
   if (trumps.length > 0) {
     if (highestTrump !== null && play.mustOvertrump) {
       const over = trumps.filter((card) => compareRanks(deck, card.rank, highestTrump.rank) > 0);

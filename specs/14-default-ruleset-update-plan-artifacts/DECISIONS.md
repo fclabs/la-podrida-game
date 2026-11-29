@@ -33,3 +33,9 @@ assertions and widened expected types in `types.test.ts`; datagen got the null g
 **Consequences**: `legalPlays` with null trump and `mustTrumpWhenVoid: true` returns the whole hand
 for a void seat (no trumps exist), as spec 14 requires for no-trump hands; no pre-spec rule set
 reaches it.
+
+## Iteration 2: no new decisions
+
+I-3 and I-4 of the plan were implemented as written. Test-only choice (not locked): the engine
+tests build synthetic rules with a local `synthetic()` helper over `LEGACY_PRESETS` instead of
+extending `rulesWith` (which reads `getPreset` and will change in Iteration 4).
