@@ -16,7 +16,7 @@ The default preset `argentina-fidepo` follows the F.I.DE.PO. table: hands go dow
 - Schema, type and engine support for: `play.mustTrumpWhenVoid` as a boolean honored by `legalPlays`; an optional `trump.noTrumpOnMaxHand` flag; a hand with no trump (`trumpCard` and `trumpSuit` null) through dealing, legal plays, trick winner, events, results, table view and scoring.
 - The default `maxMoves` of `runAiLoop`, raised so an all-AI 3-player default game (1074 moves) completes.
 - Display changes: `PRESET_LABELS` description, the Spanish rules dialog, a `Sin triunfo` label on the table.
-- Data generator: nullable `trump_card` in `hands` rows, null-safe `labels.ts`, `cards.ts` (`hiddenStockLeft`) and `recorder.ts`, handling of null trump in `validate`, `GENERATOR_VERSION` bump.
+- Data generator: nullable `trump_card` in `hands` rows, null-safe `labels.ts`, `cards.ts` (`hiddenStockLeft`) and `recorder.ts`, handling of null trump in `validate`, a clear refusal by `validate` of datasets recorded by generator version 1, `GENERATOR_VERSION` bump.
 - Test code that assumes the old plan or a non-null trump: `tests/sim/ledger.ts` (null trump on max hands) and the engine and score perf tests (`tests/unit/engine/perf.test.ts`, `tests/unit/score/perf.test.ts`, written around a 29-hand, 981-move game).
 - Docs that state the old `argentina-fidepo` plan or move counts (`docs/design.md`, `docs/implementation.md`, `docs/development.md`).
 
@@ -88,7 +88,8 @@ Priorities: **M** Must · **S** Should.
 ### 4.7 Data generator
 
 - **FR-1460 (S)** Given a recorded hand with no trump, when `pnpm generate-data` writes its `hands` row, then `trump_card` is `null` and `trump_in_dealer_hand` is `false`; the `decisions` rows of that hand carry `trump_card: null` as already allowed.
-- **FR-1461 (S)** Given a dataset whose `hands` rows contain `trump_card: null`, when `pnpm generate-data validate` runs, then it scores each such hand with a null trump suit and does not fail on them. A dataset recorded before this spec (no null trump) still validates.
+- **FR-1461 (S)** Given a dataset whose `hands` rows contain `trump_card: null`, when `pnpm generate-data validate` runs, then it scores each such hand with a null trump suit and does not fail on them.
+- **FR-1464 (S)** Given a dataset whose manifest has `generator_version` 1 (recorded before this spec, under the old `argentina-fidepo` rules), when `pnpm generate-data validate` runs, then it exits 1 with one stderr line that names `generator_version` and the run id and says the dataset was recorded by an older generator and cannot be validated; no other `validate` check runs. Rationale: `validate` rebuilds the rules from the current preset, so an old dataset would otherwise fail with a misleading hand-count error.
 - **FR-1462 (S)** Given the data generator, when it starts a resume of a run whose manifest has `generator_version: 1`, then the parameter guard refuses it (the code's `GENERATOR_VERSION` is `2`). Rationale: a resumed run must not mix games played under the old and the new `argentina-fidepo` rules in one dataset; `SCHEMA_VERSION` stays unchanged because the row change only widens a column.
 - **FR-1463 (S)** Given a no-trump hand, when the recorder writes `hidden_stock_left`, then it lists every deck card that is in no seat's dealt hand (nothing is excluded as the trump card, because none was revealed); for hands with a trump card it is unchanged (undealt cards minus the trump card).
 
@@ -111,7 +112,7 @@ Priorities: **M** Must · **S** Should.
 - **NFR-1401** A full 3-player `argentina-fidepo` game played by first legal move (35 hands, 1074 moves) takes < 250 ms median over 5 timed runs after a warm-up in CI (same bound and method as spec 02 NFR-203; baseline 45 ms measured locally for the 981-move game).
 - **NFR-1402** `evaluate` on the final state of that 3-player game (35 hands) takes < 1 ms median over 101 calls after 10 warm-up calls (same bound and method as spec 03; baseline about 15 µs for 29 hands).
 - **NFR-1403** The CI step "Simulation tests" (`pnpm test:sim`, 200 seeds, all 18 preset/player combinations) completes in < 10 minutes, and a local default run in < 5 minutes (existing budget; baseline about 46 s locally).
-- **NFR-1404** Runtime `dependencies` stay exactly `next, react, react-dom, zod, @noble/hashes` (per spec 02 NFR-202).
+- **NFR-1404** The runtime `dependencies` of `package.json` are unchanged by this spec: `git diff main -- package.json` is empty (the list on `main` is `@noble/hashes, @vercel/blob, next, react, react-dom, zod`).
 
 ## 7. Data & interfaces
 
@@ -243,7 +244,8 @@ Priorities: **M** Must · **S** Should.
 **Data generator**
 
 - VC-1470: generate 5 games (default preset, 3 players, 1 shard) → every `hands` row for a hand with `cards_dealt` equal to `max` has `trump_card: null` and `trump_in_dealer_hand: false`, all other rows have a card string; `validate` exits 0.
-- VC-1471: `validate` on a fixture dataset recorded before this spec (no null trump) → exits 0.
+- VC-1471: `validate` on a dataset recorded by the current generator whose `hands` rows contain `trump_card: null` → exits 0 with no stderr output.
+- VC-1474 (FR-1464): generate a dataset, set its manifest `generator_version` to `1` (a literal edited in the test), run `validate` → exit code 1, stderr has one line naming `generator_version` and the run id, and nothing else is checked or printed.
 - VC-1472: resume of a run directory whose manifest (a literal edited in the test) has `generator_version: 1` → exits 1 with the existing parameter-guard line naming `generator_version`.
 - VC-1473 (FR-1463): record a game on the default preset with N = 3 (one stock card on max hands) and N = 4 (whole deck dealt) → on a max hand, `hidden_stock_left` equals the deck cards in no seat's dealt hand (N = 3: the 1 undealt card; N = 4: empty); on a non-max hand it excludes the trump card as before.
 
@@ -255,7 +257,7 @@ Priorities: **M** Must · **S** Should.
 
 - VC-1490: the engine and score perf tests, updated to assert `handPlan` length 35, 1074 moves and 35 completed hands, run with their existing method on the 3-player default game → engine median < 250 ms, `evaluate` median < 1 ms (NFR-1401, NFR-1402).
 - VC-1491: `pnpm test:sim` locally with 200 seeds → completes in < 5 minutes (NFR-1403).
-- VC-1492: `package.json` runtime `dependencies` keys → exactly `next, react, react-dom, zod, @noble/hashes` (NFR-1404).
+- VC-1492: `git diff main -- package.json` → empty (NFR-1404).
 
 ## 9. Open questions
 
@@ -269,4 +271,4 @@ None.
 - No-trump hands turn no card up (decision: no card is turned and nothing is displayed but `Sin triunfo`).
 - The dealer restriction applies to 1-card hands with no exemption (decision).
 - Spec 13 (UI visual redesign, unmerged) also edits `app/_client/table.tsx` and `copy.ts`. This spec's UI change is limited to the `Sin triunfo` label and copy strings; whichever spec merges second adapts its trump area to render `Sin triunfo` when `trumpCard` is `null` on a dealt hand.
-- Datasets produced before this spec were recorded under the old rules; they stay readable by `validate` but are not comparable with new ones.
+- Datasets produced before this spec were recorded under the old rules; `validate` refuses them with a clear message (FR-1464) and they are not comparable with new ones.

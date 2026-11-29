@@ -26,3 +26,7 @@ Original: 271 lines. After pass 1 fixes: see bottom.
 Pass 2 (delta): 0 verified [MUST]. Next: readiness pass.
 
 Pass 3 (readiness): 0 verified [MUST]. Verdict: READY. Final: 272 lines (original 271).
+
+Post-implementation amendment (verify-spec findings, user decisions):
+| R-019 | post | MUST | FR-1461 / VC-1471 | Real pre-spec dataset fails `validate` ("n_hands is 29, the hand plan has 35"); shipped test only simulated it | decided | Operator: refuse old datasets clearly. FR-1461 second sentence replaced by FR-1464 + VC-1474; VC-1471 reworded; datagen bullet and Assumptions updated |
+| R-020 | post | MUST | NFR-1404 / VC-1492 | Baseline list stale (`@vercel/blob` is on `main`) | decided | Operator: correct the spec. NFR-1404 and VC-1492 now say "unchanged from `main`" |

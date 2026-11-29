@@ -27,6 +27,7 @@ import {
   type CompleteShardEntry,
 } from './schema';
 import type { ValidateOptions } from './args';
+import { GENERATOR_VERSION } from './constants';
 
 export const CHECK_NAMES = [
   'manifest',
@@ -355,6 +356,14 @@ export async function executeValidate(
       manifest = await readManifest(runDir);
     } catch (error) {
       throw new ValidationError(1, `${MANIFEST_FILE}: ${describeError(error)}`);
+    }
+    // validate rebuilds the rules from the current preset, so it cannot judge games played under
+    // another generator version's rules: refuse before any file, shard or replay check.
+    if (manifest.generator_version !== GENERATOR_VERSION) {
+      throw new ValidationError(
+        1,
+        `run "${options.run_id}" was recorded by generator_version ${manifest.generator_version}, this code is ${GENERATOR_VERSION}; it cannot be validated`,
+      );
     }
     const complete = manifest.shards.filter(
       (s): s is CompleteShardEntry => s.status === 'complete',

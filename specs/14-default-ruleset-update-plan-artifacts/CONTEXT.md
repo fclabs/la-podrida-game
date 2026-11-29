@@ -1,7 +1,7 @@
 # CONTEXT (spec 14, default ruleset update) - shipped system
 
 Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-update-plan.md`.
-All six iterations are done; the next step is `verify-spec` (run by the orchestrator).
+All seven iterations are done (7 = verify-spec fix: `validate` refuses generator_version 1); the next step is a second `verify-spec` (run by the orchestrator).
 
 ## Current state
 
@@ -17,6 +17,10 @@ All six iterations are done; the next step is `verify-spec` (run by the orchestr
   `trumpCardInDealerHand` false; shuffle/dealer/cards unchanged. `legalPlays`: a void seat gets the
   whole hand when `hand.trumpSuit === null || !rules.play.mustTrumpWhenVoid`, else the old path.
   `trickWinner(plays, trumpSuit: Suit | null, deck)`.
+- `validate` (scripts/datagen/validate.ts): right after `readManifest`, a manifest whose `generator_version`
+  differs from `GENERATOR_VERSION` is refused with `ValidationError(1, ...)`: one stderr line
+  `generate-data: validate: check 1 (manifest): run "<id>" was recorded by generator_version <n>, this code
+  is 2; it cannot be validated`, exit 1, stdout empty, before any file/shard/replay check.
 - Versions: `ENGINE_VERSION` 1 (no old rule set reaches the new paths), datagen `SCHEMA_VERSION` 1,
   `GENERATOR_VERSION` 2.
 - `runAiLoop` default `maxMoves` is `1200` (src/service/ai-loop.ts).
@@ -88,9 +92,8 @@ All six iterations are done; the next step is `verify-spec` (run by the orchestr
 
 ## Known gaps
 
-- `scripts/datagen/validate.ts` rebuilds the rules with `getPreset`, so an `argentina-fidepo` dataset
-  recorded under the old default does not pass `validate` (spec 14 assumed it stays readable). Not
-  fixed (out of scope: no regeneration or migration); documented in development.md section 19.11.
+- Datasets recorded by generator version 1 (old default) are refused by `validate` and cannot be resumed or
+  migrated; regenerate them (development.md section 19.11).
 - `tests/unit/score/helpers.ts` `argentinaPlan` still builds the old bracketed plan (used only for
   hand-built score states; scoring never reads the plan).
 - The 100,000-game datagen figures in development.md 19.9 were not re-measured (stated in the doc).

@@ -213,38 +213,68 @@ describe('default preset through the CLI (FR-1460, VC-1470)', () => {
 
 describe('validate (FR-1461, VC-1471)', () => {
   it(
-    'passes on a pre-spec-shaped dataset (no null trump) and on one with every trump null',
+    'passes on a dataset of the current generator and on one with every trump null',
     async () => {
       const out = makeTempDir();
-      const run = await runCli([
-        ...['run', '--run-id', 'p', '--games', '6', '--shard-size', '3', '--workers', '1'],
-        ...['--replay-every', '1', '--out', out],
-      ]);
-      expect(run.code).toBe(0);
+      try {
+        const run = await runCli([
+          ...['run', '--run-id', 'p', '--games', '6', '--shard-size', '3', '--workers', '1'],
+          ...['--replay-every', '1', '--out', out],
+        ]);
+        expect(run.code).toBe(0);
 
-      // The shipped preset records null trumps on max hands; datasets recorded before this spec
-      // had a card in every row. Scoring never reads the trump, so giving the null rows a card
-      // reproduces that shape.
-      expect(readRows(out, 'p', 'hands').some((h) => h.trump_card === null)).toBe(true);
-      rewriteHands(out, 'p', [0, 1], (row) => {
-        if (row.trump_card === null) row.trump_card = '2S';
-      });
-      const hands = readRows(out, 'p', 'hands');
-      expect(hands.length).toBeGreaterThan(0);
-      expect(hands.every((h) => h.trump_card !== null)).toBe(true);
-      const before = await runCli(['validate', '--run-id', 'p', '--out', out]);
-      expect(before.stderr).toBe('');
-      expect(before.code).toBe(0);
+        // The shipped preset records null trumps on max hands and a card elsewhere.
+        const hands = readRows(out, 'p', 'hands');
+        expect(hands.some((h) => h.trump_card === null)).toBe(true);
+        expect(hands.some((h) => h.trump_card !== null)).toBe(true);
+        const before = await runCli(['validate', '--run-id', 'p', '--out', out]);
+        expect(before.stderr).toBe('');
+        expect(before.code).toBe(0);
 
-      // FR-1461: nulling every hands row stays valid.
-      rewriteHands(out, 'p', [0, 1], (row) => {
-        row.trump_card = null;
-        row.trump_in_dealer_hand = false;
-      });
-      expect(readRows(out, 'p', 'hands').every((h) => h.trump_card === null)).toBe(true);
-      const after = await runCli(['validate', '--run-id', 'p', '--out', out]);
-      expect(after.stderr).toBe('');
-      expect(after.code).toBe(0);
+        // FR-1461: nulling every hands row stays valid (scoring never reads the trump).
+        rewriteHands(out, 'p', [0, 1], (row) => {
+          row.trump_card = null;
+          row.trump_in_dealer_hand = false;
+        });
+        expect(readRows(out, 'p', 'hands').every((h) => h.trump_card === null)).toBe(true);
+        const after = await runCli(['validate', '--run-id', 'p', '--out', out]);
+        expect(after.stderr).toBe('');
+        expect(after.code).toBe(0);
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    },
+    T,
+  );
+});
+
+describe('validate refuses generator version 1 (FR-1464, VC-1474)', () => {
+  it(
+    'exits 1 with one stderr line naming generator_version and the run id, before any other check',
+    async () => {
+      const out = makeTempDir();
+      try {
+        const run = await runCli([
+          ...['run', '--run-id', 'old', '--games', '2', '--shard-size', '1', '--workers', '1'],
+          ...['--out', out],
+        ]);
+        expect(run.code).toBe(0);
+        const file = path.join(out, 'old', 'manifest.json');
+        const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+        expect(manifest.generator_version).toBe(GENERATOR_VERSION);
+        manifest.generator_version = 1;
+        writeFileSync(file, JSON.stringify(manifest, null, 2));
+        // A shard file that would fail check 2 proves the refusal comes first.
+        rmSync(path.join(out, 'old', 'shards', 'shard-00000.games.jsonl.gz'), { force: true });
+        const r = await runCli(['validate', '--run-id', 'old', '--out', out]);
+        expect(r.code).toBe(1);
+        expect(r.stdout).toBe('');
+        expect(r.stderr).toBe(
+          `generate-data: validate: check 1 (manifest): run "old" was recorded by generator_version 1, this code is ${GENERATOR_VERSION}; it cannot be validated\n`,
+        );
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
     },
     T,
   );

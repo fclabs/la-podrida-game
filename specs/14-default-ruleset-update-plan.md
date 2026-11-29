@@ -60,6 +60,7 @@ These fix the few choices the spec leaves to the implementer. They are consisten
 | 4 | 3 | — | `src/domain/presets.ts`, `app/api/_lib/presets.ts`, `src/service/ai-loop.ts`, existing tests under `tests/**` (fallout), `tests/sim/**` |
 | 5 | 4 | — | `app/_client/**`, `tests/ui/**` |
 | 6 | 5 | — | `docs/design.md`, `docs/implementation.md`, `docs/development.md`, `docs/architecture.md` (only if it states old figures) |
+| 7 | 6 | — | `scripts/datagen/validate.ts`, `tests/unit/datagen/**`, `docs/development.md` (verify-spec fix: FR-1464) |
 
 **No safe parallelism.** Whole-repo `pnpm typecheck`, `pnpm lint` and `pnpm test` are the gate of every iteration and are shared verification resources: a half-written file of a concurrent iteration would fail them. Every iteration runs alone, in order.
 
@@ -259,6 +260,36 @@ These fix the few choices the spec leaves to the implementer. They are consisten
 **Hands off**: nothing further to build; the record states the branch, the commit list and that the orchestrator should run `verify-spec` next.
 
 **Commit message**: `Phase 14: document the new default ruleset and no-trump hands`
+
+---
+
+## Iteration 7: `validate` refuses generator-version-1 datasets (verify-spec fix)
+
+**Goal**: Make `pnpm generate-data validate` refuse a dataset recorded by generator version 1 with one clear line (spec FR-1464), replacing the false claim that old datasets still validate.
+
+**Depends on**: Iteration 6. (Added after `verify-spec` found that a dataset recorded on `main` fails `validate` with a misleading hand-count error; the spec was amended with FR-1464, VC-1474 and a reworded VC-1471, NFR-1404 and VC-1492.)
+
+**Parallel group**: none.
+
+**Touches**: `scripts/datagen/validate.ts`; `tests/unit/datagen/no-trump.test.ts` (and `tests/unit/datagen/validate.test.ts` if that is where the refusal fits better); `docs/development.md` (the passage that says old datasets cannot be validated); artifacts.
+
+**Reads**: Artifact Protocol steps 1–5; spec FR-1461, FR-1464, VC-1471, VC-1474, §2 datagen bullet; `scripts/datagen/validate.ts` (`executeValidate`, `readManifest`, the `ValidationError(1, …)` path); `tests/unit/datagen/no-trump.test.ts` (the VC-1471 test).
+
+**Scope**:
+- In `validate`, right after the manifest is read and parsed and before any file, shard or replay check: when `manifest.generator_version !== GENERATOR_VERSION`, exit 1 with one stderr line `generate-data: validate: run "<id>" was recorded by generator_version <n>, this code is <GENERATOR_VERSION>; it cannot be validated` (the exact wording is yours, but it must name `generator_version` and the run id and print nothing else). Use the existing `ValidationError(1, …)` mechanism.
+- Tests: VC-1474 (generate a dataset, edit the manifest literal to `generator_version: 1`, rewriting any manifest hash the code checks; `validate` exits 1, stderr is the single line, stdout empty); rework the existing VC-1471 test so it validates only datasets recorded by the current generator (drop the part that rewrites a new dataset to look old: it simulates something that is not true).
+- `docs/development.md`: make the sentence about old datasets match the shipped behavior (refused with a clear line), with no reference to specs or plans.
+- Artifacts: update `CONTEXT.md`, append `DECISIONS.md` if a choice was made, write `iterations/07-validate-refusal.md`.
+
+**Success criteria**:
+- VC-1474 and VC-1471: `pnpm vitest run --project node tests/unit/datagen` passes.
+- Manual proof: generate a dataset with the current code, set its manifest `generator_version` to `1`, and run `pnpm generate-data validate`; exit code 1 and one stderr line (record the command and output).
+- `pnpm typecheck && pnpm lint && pnpm test` pass.
+- Artifacts: record has every criterion with command; `CONTEXT.md` matches the code.
+
+**Hands off**: nothing further to build; the orchestrator re-runs `verify-spec` next.
+
+**Commit message**: `Phase 14: validate refuses datasets recorded by generator version 1`
 
 ---
 

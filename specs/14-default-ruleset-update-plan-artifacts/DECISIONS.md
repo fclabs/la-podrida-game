@@ -83,3 +83,9 @@ sets false; `applyEvent` sets true on a `game-over` event; other events keep it.
 (also null between events).
 **Consequences**: the existing display test "game-over changes nothing" now expects `over: true`;
 anything building a `DisplayModel` literal must set `over`.
+
+## Iteration 7: no new decisions
+
+The refusal uses the existing `ValidationError(1, ...)` path as the plan said; the printed line therefore
+carries the standard `check 1 (manifest):` prefix. Test-only choice: the VC-1474 test deletes a games shard
+file to prove the refusal runs before the file checks.
