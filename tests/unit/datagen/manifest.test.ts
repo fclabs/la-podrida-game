@@ -72,7 +72,7 @@ describe('manifest', () => {
       { shard: 2, games: 5, status: 'pending' },
     ]);
     expect(m.schema_version).toBe(1);
-    expect(m.generator_version).toBe(1);
+    expect(m.generator_version).toBe(2);
   });
 
   it('writeManifestAtomic round-trips and leaves no tmp file', async () => {

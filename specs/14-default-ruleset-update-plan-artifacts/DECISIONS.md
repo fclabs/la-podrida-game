@@ -39,3 +39,10 @@ reaches it.
 I-3 and I-4 of the plan were implemented as written. Test-only choice (not locked): the engine
 tests build synthetic rules with a local `synthetic()` helper over `LEGACY_PRESETS` instead of
 extending `rulesWith` (which reads `getPreset` and will change in Iteration 4).
+
+## Iteration 3: no new decisions
+
+I-8 was already implemented in Iteration 1; this iteration only bumped `GENERATOR_VERSION` to 2 and
+added tests. Test-only choices (not locked): null-trump `validate` coverage edits `hands` rows of a
+CLI-generated run (the shipped preset cannot yet produce no-trump hands); recorder coverage uses
+synthetic rules and passes `maxMoves: 5000` because the `runAiLoop` default is still 1000.
