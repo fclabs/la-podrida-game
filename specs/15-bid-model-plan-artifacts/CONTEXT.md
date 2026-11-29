@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 2 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. Nothing else of spec 15 exists yet (no features, no Python project, no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
+After Iteration 3 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). Nothing else of spec 15 exists yet (no Python project, no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
 
 Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 
@@ -25,6 +25,10 @@ Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 | `scripts/datagen/validate.ts` | stale-version refusal; `BidDecisionRowSchema` and `n_players x n_hands` rows per game in `bids` |
 | `scripts/datagen/report.ts` | `formatReport(runId, status, stats, record = 'all')` prints `record: <mode>` as line 2 |
 | `tests/unit/datagen/record-bids.test.ts` | VC-1510..1516, FR-1515 (CLI-level) |
+| `src/players/features/bid-features.ts` | `FEATURES_VERSION`, `FEATURE_NAMES`, `BidInput`, `bidFeatures` (spec §7.5) |
+| `scripts/make-bid-fixtures.ts` | writes `tests/fixtures/bid-features.json` (10 games x 5 players `baseline-v1`, 200 rows by fixed stride) |
+| `tests/fixtures/bid-features.json` | `{ features_version, feature_names, rows: [{ input: BidInput, features: number[29] }] }`; in `.prettierignore` |
+| `tests/unit/players/bid-features.test.ts` | VC-1533 TS half: fixture, coverage, hand-computed cases |
 | `specs/15-bid-model-plan-artifacts/` | this directory |
 
 ## Public interfaces
@@ -48,6 +52,18 @@ export const baselineToBidStrategy: AIStrategy;              // name 'baseline-v
 
 How the strategies read the view: `view.yourHand` (also `cardsDealt` = its length at bid time), `view.trumpCard` (null = no trump), `view.gameId`, `view.handIndex`, `view.you`, `view.seats[view.you].bid/tricksWon`, `view.currentTrick` (led suit = `currentTrick[0].card.suit`). A decision is a bid iff `moves[0].move.type === 'bid'`. Both strategies call `rankValue` on every card of `yourHand` first (any non-french-52 card throws).
 
+Features (`src/players/features/bid-features.ts`):
+
+```ts
+export const FEATURES_VERSION = 1;
+export const FEATURE_NAMES: readonly string[];   // 29 names, spec 7.5 order
+export interface BidInput { n_players: number; cards_dealt: number; dealer: number; seat: number;
+  trump_card: string | null; your_hand: readonly string[]; bids_so_far: readonly (number | null)[] }
+export function bidFeatures(input: BidInput): number[];  // 29 numbers in FEATURE_NAMES order
+```
+
+`pos = (seat - dealer - 1) mod n`; no trump => every suit off-suit; `forbidden_bid` = `tricks_unclaimed` for the dealer (`pos == n-1`) when in `0..D`, else -1 (no exempt-card-count logic); suits are the fixed french-52 `S,H,D,C`; non-french cards throw `UnsupportedDeckError` (via `rankValue`).
+
 Generator (`scripts/datagen`), spec 15 delta:
 
 ```
@@ -66,8 +82,8 @@ Decision rows: `play_mode` (`natural`|`to-bid`|null) after `strategy`; `baseline
 
 ## Commands
 
-`pnpm generate-data run|validate` (see above); `pnpm vitest run tests/unit/datagen` (about 40 s); `pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11).
+`pnpm tsx scripts/make-bid-fixtures.ts` (rewrites the fixture; deterministic); `pnpm generate-data run|validate` (see above); `pnpm vitest run tests/unit/datagen` (about 40 s); `pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11).
 
 ## Known gaps
 
-Everything from Iteration 3 on (features, Python, tree strategy, eval-bids, dataset, model, seating). `docs/` not yet updated (Iteration 11).
+Everything from Iteration 4 on (Python, tree strategy, eval-bids, dataset, model, seating). `docs/` not yet updated (Iteration 11).

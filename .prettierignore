@@ -5,3 +5,5 @@ LICENSE
 pnpm-lock.yaml
 .next/
 coverage/
+# Generated fixture (scripts/make-bid-fixtures.ts), not reformatted.
+tests/fixtures/bid-features.json

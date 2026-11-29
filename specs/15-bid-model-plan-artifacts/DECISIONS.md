@@ -29,3 +29,15 @@
 **Decision**: The recorder skips play decisions and does not compute `hidden_*` in `bids` mode (one documented cast of the empty hidden part); `step` stays the index among all decisions. `validate` parses with `BidDecisionRowSchema` (strict, no hidden keys), so a wrong row fails check 3. `GameTables.decisions` keeps its type.
 **Rejected**: A union row type (breaks every existing test that reads `hidden_hands`).
 **Consequences**: Check 3 and the replay in `bids` mode count and compare bid moves only.
+
+## D-006: Feature fixture kept out of prettier  (Iteration 3)
+**Context**: `pnpm lint` runs `prettier --check .`; the generated 200-row fixture is not prettier-shaped, and the plan requires byte-identical regeneration.
+**Decision**: Added `tests/fixtures/bid-features.json` to `.prettierignore`; the script writes `JSON.stringify(json, null, 1)` plus a newline.
+**Rejected**: Running prettier from the script (adds a dependency and a second source of formatting).
+**Consequences**: Later generated fixtures under `tests/fixtures/` need the same treatment.
+
+## D-007: Plain readings of spec 7.5  (Iteration 3)
+**Context**: A few features leave edge cases open.
+**Decision**: `forbidden_bid` follows 7.5 only (dealer and `tricks_unclaimed` in `0..D`; the preset's exempt card counts are ignored). `n_voids` counts over the fixed suits S,H,D,C. `longest_off_suit` is 0 if every off-suit is empty. `n_top_in_suit` counts the trump suit too. `n_kings_alone` excludes the trump suit. `cards_dealt` in the fixture is `handPlan[handIndex]` (equals `yourHand.length` at bid time).
+**Rejected**: Using the exempt counts (the spec defines the feature from `tricks_unclaimed` alone).
+**Consequences**: `features.py` must use the same readings.
