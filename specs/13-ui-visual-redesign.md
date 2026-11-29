@@ -60,7 +60,7 @@ Priorities: **M** Must · **S** Should · **C** Could. All user-visible text is 
 ### 4.2 Cards
 
 - **FR-1310 (M)** Given a card face, when it renders, then it measures 72 × 104 px at ≥ 768 px and 56 × 80 px below, with a 8 px corner radius, a 1 px border, a drop shadow, rank and suit at the top-left and the same pair rotated 180° at the bottom-right, and a centered large suit mark. Rank text uses the display font (FR-1351).
-- **FR-1311 (M)** Given a card with rank `J`, `Q` or `K` (french-52) or `S`, `C`, `R` (spanish-40), the centre shows the rank letter or number inside a framed monogram next to the suit mark; an `A` shows one oversized suit mark. Suits of french-52 are drawn as inline SVG or CSS shapes, not text glyphs. No image file is used.
+- **FR-1311 (M)** Given a card with rank `J`, `Q` or `K` (french-52) or `S`, `C`, `R` (spanish-40), the centre shows only one large suit mark, horizontally and vertically centred on the face exactly as on the other cards, and no rank letter or number appears in the centre (the rank appears only in the two corner indices, the bottom-right one being the top-left pair rotated 180°); an `A` shows one oversized suit mark. Suits of french-52 are drawn as inline SVG or CSS shapes, not text glyphs. No image file is used.
 - **FR-1312 (M)** Given a card's accessible name and `button` semantics, they stay exactly as per spec 09 FR-933/FR-934/FR-915; only the visuals change.
 - **FR-1313 (M)** Given a non-legal card in the human's hand during their play turn, when it renders, then it is dimmed (reduced opacity plus desaturation) and not clickable (per spec 09 FR-915).
 - **FR-1314 (M)** Given a face-down card (seat card stacks), it shows a patterned back using theme tokens and no rank or suit.
@@ -200,10 +200,10 @@ Automated = jsdom tests in `tests/ui`. Manual = checklist in `docs/development.m
 ### Cards
 
 - VC-1311 (auto): a card renders its rank and suit twice (top-left and rotated bottom-right) and its accessible name is unchanged from spec 09 (`As de picas`, `Rey de corazones`, and for spanish-40 `Sota de oros`) → names match.
-- VC-1312 (auto): for J/Q/K the face contains a framed monogram, for A a single oversized mark, and french-52 suits render as SVG/CSS with no `<img>` and no suit glyph text.
+- VC-1312 (auto): for J/Q/K (and S/C/R) the centre of the face holds exactly one suit mark and no rank text (same centre structure as a number card), for A a single oversized mark, and french-52 suits render as SVG/CSS with no `<img>` and no suit glyph text.
 - VC-1313 (auto): an unknown deck id renders french-52 faces; a legal card in the human's hand is a clickable `<button>` and a non-legal one is dimmed and not clickable.
 - VC-1314 (auto): a face-down card shows no rank or suit text.
-- VC-1315 (manual): at 1280 px cards measure 72 × 104 px and at 375 px 56 × 80 px, with a visible shadow, in both themes.
+- VC-1315 (manual): at 1280 px cards measure 72 × 104 px and at 375 px 56 × 80 px, with a visible shadow, in both themes; on a J, Q and K of every suit the centre suit mark's centre is within 1 px of the face's centre and no rank letter shows in the centre.
 
 ### Actions
 

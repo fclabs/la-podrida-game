@@ -41,3 +41,14 @@ Original: 264 lines. Final: 279 lines (+6%). Verdict: READY after 4 passes (disc
 | R-035 | 2 | COULD | VC-1352 | Wording "with the slot's page loaded" | deferred | Delta pass |
 
 Renumbered 2026-11-28: file renamed 11→13 and IDs moved from the 1100 range to 1300 (spec 11 `11-deploy-and-launch` already uses 11xx). No wording changed; verdict READY stands. All IDs in this ledger now use the 13xx numbers.
+
+## Delta pass, 2026-11-28: face-card centre amendment (FR-1311, VC-1312, VC-1315)
+
+Change: user request, face cards show no centre letter; one centred suit mark, rank only in corner indices. Verdict: READY (verified MUST: 0). Spec is 279 lines.
+
+| ID | Pass | Sev | Location | Finding (one line) | Status | Resolution |
+|----|------|-----|----------|--------------------|--------|------------|
+| R-036 | 3 | SHOULD | FR-1311 / VC-1312 | "centre of the face" region not named (corner indices also hold suit marks) | deferred | Delta pass; implementation uses a dedicated centre element |
+| R-037 | 3 | SHOULD | VC-1315 | Manual centring check names J/Q/K only, not S/C/R | deferred | Delta pass; manual check will cover S/C/R too |
+| R-038 | 3 | COULD | VC-1315 | Breakpoints and bounding box for the 1 px tolerance implicit | deferred | Delta pass |
+| R-039 | 3 | COULD | VC-1312 | "same centre structure as a number card" slightly circular | deferred | Delta pass |

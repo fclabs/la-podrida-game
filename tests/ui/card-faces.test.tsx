@@ -50,36 +50,56 @@ describe('VC-1311 rank and suit twice, names unchanged', () => {
     expect(corners(face)).toHaveLength(2);
     expect(corners(face)[0]?.textContent).toBe('10oros');
     expect(face.querySelector('svg')).toBeNull();
-    expect(face.querySelector('[data-part="monogram"]')?.textContent).toBe('10');
+    expect(face.querySelector('[data-part="centre"]')?.textContent).toBe('oros');
   });
 });
 
-describe('VC-1312 court monogram, ace mark, svg suits', () => {
-  it.each(['J', 'Q', 'K'])('french %s has a framed monogram beside the mark', (rank) => {
-    render(<CardView card={card(rank, 'D')} deck="french-52" />);
-    const face = screen.getByRole('img');
-    const mono = face.querySelector('[data-part="monogram"]');
-    expect(mono?.textContent).toBe(rank);
-    expect(face.querySelector('[data-face="court"] [data-part="mark"] svg')).not.toBeNull();
-  });
+describe('VC-1312 centre mark, ace mark, svg suits', () => {
+  function centre(face: HTMLElement): HTMLElement {
+    const c = face.querySelector<HTMLElement>('[data-part="centre"]');
+    if (c === null) throw new Error('no centre');
+    return c;
+  }
 
-  it.each(['S', 'C', 'R'])('spanish %s has a framed monogram', (rank) => {
-    render(<CardView card={card(rank, 'C')} deck="spanish-40" />);
-    expect(screen.getByRole('img').querySelector('[data-part="monogram"]')).not.toBeNull();
-  });
+  it.each(['J', 'Q', 'K'])(
+    'french %s centre holds exactly one suit mark and no rank text',
+    (rank) => {
+      render(<CardView card={card(rank, 'D')} deck="french-52" />);
+      const face = screen.getByRole('img');
+      const c = centre(face);
+      expect(c.querySelectorAll('[data-part="mark"]')).toHaveLength(1);
+      expect(c.querySelectorAll('svg')).toHaveLength(1);
+      expect(c.textContent).toBe('');
+      expect(corners(face)).toHaveLength(2);
+      expect(corners(face).every((k) => k.textContent === rank)).toBe(true);
+    },
+  );
 
-  it('an ace has one oversized mark and no monogram', () => {
+  it.each(['S', 'C', 'R'])(
+    'spanish %s centre holds exactly one suit mark and no rank text',
+    (rank) => {
+      render(<CardView card={card(rank, 'C')} deck="spanish-40" />);
+      const face = screen.getByRole('img');
+      const c = centre(face);
+      expect(c.querySelectorAll('[data-part="mark"]')).toHaveLength(1);
+      expect(c.textContent).toBe('copas');
+      expect(corners(face)).toHaveLength(2);
+      expect(corners(face).every((k) => /^\d+copas$/.test(k.textContent ?? ''))).toBe(true);
+    },
+  );
+
+  it('an ace has one oversized mark', () => {
     render(<CardView card={card('A', 'H')} deck="french-52" />);
     const face = screen.getByRole('img');
-    expect(face.querySelector('[data-part="monogram"]')).toBeNull();
     expect(face.querySelectorAll('[data-face="ace"] [data-part="mark"]')).toHaveLength(1);
+    expect(centre(face).textContent).toBe('');
   });
 
-  it('a number card has the pip mark and no monogram', () => {
+  it('a number card has the pip mark and no rank text in the centre', () => {
     render(<CardView card={card('7', 'C')} deck="french-52" />);
     const face = screen.getByRole('img');
     expect(face.querySelector('[data-face="pip"] [data-part="mark"] svg')).not.toBeNull();
-    expect(face.querySelector('[data-part="monogram"]')).toBeNull();
+    expect(centre(face).textContent).toBe('');
   });
 
   it('french suits are svg: no img element and no suit glyph text', () => {

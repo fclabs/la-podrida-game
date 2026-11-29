@@ -77,7 +77,6 @@ button.card:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--card-w) * 0.04);
 }
 
 .spanish .centre {
@@ -95,36 +94,6 @@ button.card:disabled {
 .mark .word,
 .markBig .word {
   font-size: 0.4em;
-}
-
-/* Court cards: the monogram and mark sit right of the corner index so they never overlap it. */
-.centre[data-face='court'] {
-  padding-left: calc(var(--card-w) * 0.24);
-}
-
-.centre[data-face='court'] .markBig {
-  font-size: calc(var(--card-w) * 0.3);
-}
-
-.spanish .centre[data-face='court'] {
-  padding-left: calc(var(--card-w) * 0.2);
-}
-
-.monogram {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: calc(var(--card-w) * 0.24);
-  height: calc(var(--card-h) * 0.34);
-  padding: 0 2px;
-  border: 2px double currentcolor;
-  border-radius: 4px;
-  font-size: calc(var(--card-w) * 0.2);
-}
-
-.spanish .monogram {
-  height: auto;
-  padding: 2px 4px;
 }
 
 .red {

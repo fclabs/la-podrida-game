@@ -38,8 +38,8 @@ function Suit({ card, shown, spanish }: { card: Card; shown: string; spanish: bo
 
 /**
  * A card face drawn with CSS and inline SVG (FR-1310, FR-1311) and an accessible name (FR-934).
- * Rank and suit at the top-left and, rotated, at the bottom-right; a centered mark, or a framed
- * monogram beside it for court cards.
+ * Rank and suit at the top-left and, rotated, at the bottom-right; one suit mark truly centred
+ * (oversized on an ace), with no rank text in the centre on any card.
  */
 export function CardView({ card, deck, onClick, disabled, dimmed }: CardViewProps) {
   const label = cardLabel(card, deck);
@@ -66,13 +66,8 @@ export function CardView({ card, deck, onClick, disabled, dimmed }: CardViewProp
   const face = (
     <>
       {corner(styles.topLeft as string)}
-      <span className={styles.centre} data-face={kind} aria-hidden="true">
-        {kind === 'court' && (
-          <span className={styles.monogram} data-part="monogram">
-            {label.rank}
-          </span>
-        )}
-        <span className={kind === 'pip' ? styles.mark : styles.markBig} data-part="mark">
+      <span className={styles.centre} data-part="centre" data-face={kind} aria-hidden="true">
+        <span className={kind === 'ace' ? styles.markBig : styles.mark} data-part="mark">
           <Suit card={card} shown={label.suit} spanish={spanish} />
         </span>
       </span>
