@@ -26,3 +26,4 @@ Spec lines: original 314 → after pass 1: 324.
 | R-020 | 2 | SHOULD | D1–D6,D8 | Stale in-scope text, report.py, hash name, UnsupportedDeckError home, --smoke, tie-break, CI note | fixed | Applied (cheap) |
 | R-021 | 2 | COULD | D7 | ID order cosmetic | deferred | — |
 | R-022 | 3 | MUST | FR-1500, VC-1500/1501 | Jitter draw/mapping unspecified | fixed | `rng.int(0,99)` with cut points 70/85; VC stubs restated |
+| R-023 | impl | MUST | FR-1523 | 1,000-game pilot = 1 shard on 1 worker; ×250 projection overstates time by the worker count (14.3 h projected vs ~2.2 h measured with 10 workers) | fixed | Pilot is now 10,000 games/count at default workers, projection ×25; thresholds unchanged (found during Iteration 8) |

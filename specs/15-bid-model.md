@@ -64,7 +64,7 @@ Priorities: **M** Must · **S** Should.
 
 - **FR-1520 (M)** Given the four commands of §7.4 (one per player count 3, 4, 5, 6; run ids `bid-3p`, `bid-4p`, `bid-5p`, `bid-6p`; `--games 250000`, `--shard-size 1000`, `--record bids`, `--strategies` = `baseline-v1` for every seat, `--preset argentina-fidepo`, `--replay-every 100`), when all four finish, then each run's manifest has 250 `complete` shards and `validate` prints `status: OK` for each.
 - **FR-1521 (M)** Given an interrupted run, when the same command is run again, then spec 12's resume applies (only non-`complete` shards are redone) and the final dataset equals an uninterrupted run (same SHA-256 per shard).
-- **FR-1523 (M)** Given a pilot of 1,000 games per player count run with the FR-1520 parameters (run ids `pilot-3p` … `pilot-6p`), when `validate` has passed, then the projected totals (pilot bytes and duration × 250 per count, summed) are at most NFR-1501 and NFR-1500; if either is exceeded the full runs are not started.
+- **FR-1523 (M)** Given a pilot of 10,000 games per player count run with the FR-1520 parameters except `--games 10000` (run ids `pilot-3p` … `pilot-6p`, 10 shards each, default `--workers`, so it runs at the parallelism of the full runs), when `validate` has passed, then the projected totals (pilot bytes and duration × 25 per count, summed) are at most NFR-1501 and NFR-1500; if either is exceeded the full runs are not started. (A 1,000-game pilot is a single shard on one worker and would overstate the duration by the worker count.)
 - **FR-1522 (S)** Given the four validated runs, when `validate` prints the distribution report, then the `made-bid rate` of each run is between 30 % and 70 % (a sanity check that the heuristic plays to its bid; `random` gets 14.5 %).
 
 ### 4.4 Python: feature extraction
@@ -254,7 +254,7 @@ Commands: `extract`, `train`, `export`. Exit codes: 0 success; 1 any failure, wi
 - VC-1514: A manifest edited to `generator_version: 2` → `validate` and `run` print the FR-1514 message, exit 1, and change nothing.
 - VC-1515: `--record maybe` → the usage error of §7.3, exit 1, nothing written.
 - VC-1516: Two runs with the same parameters produce identical shard SHA-256 values (BR-1508).
-- VC-1517: The pilot of FR-1523 (4 × 1,000 games) → projected total bytes ≤ 25 GB and projected duration ≤ 8 h, else the full runs are not started; after the full runs the actual totals meet NFR-1500 and NFR-1501.
+- VC-1517: The pilot of FR-1523 (4 × 10,000 games) → projected total bytes ≤ 25 GB and projected duration ≤ 8 h, else the full runs are not started; after the full runs the actual totals meet NFR-1500 and NFR-1501.
 
 **Dataset**
 
