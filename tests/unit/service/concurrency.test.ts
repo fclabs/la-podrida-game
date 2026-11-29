@@ -10,7 +10,12 @@ import { MemoryObjectStore } from '@/src/storage/memory-store';
 import { ObjectExistsError, type ObjectStore } from '@/src/storage/object-store';
 import { RecordingStore, type StoreHooks } from '../state/support/store-wrappers';
 import { GatedStore } from './support/gated-store';
-import { firstLegalMoveId, makeService } from './support/service-fixtures';
+import {
+  firstLegalMoveId,
+  makeService,
+  storedEvents,
+  storedUpdate,
+} from './support/service-fixtures';
 
 /**
  * A game created on a plain memory store and advanced through `submitMove` until seat 0 has at
@@ -79,7 +84,7 @@ describe('VC-720: two submitMoves raced from the same version', () => {
     const winner = await state.load(created.gameId, v + 1);
     const winning = (fulfilled[0] as PromiseFulfilledResult<PlayerUpdate>).value;
     expect(winning.version).toBe(v + 1);
-    expect(winning.events).toEqual(winner.events);
+    expect(storedEvents(winning.events)).toEqual(winner.events);
     const { update: fresh } = conflict as VersionConflict;
     expect(fresh.version).toBe(v + 1);
     expect(fresh.events).toEqual(winner.events);
@@ -125,7 +130,7 @@ describe('VC-720: two submitMoves raced from the same version', () => {
       early.submitMove(created.gameId, created.seatToken, req),
       late.submitMove(created.gameId, created.seatToken, req),
     ]);
-    expect(a).toEqual(b);
+    expect(storedUpdate(a)).toEqual(storedUpdate(b));
     expect(a.version).toBe(v + 1);
     expect(await memory.exists(commitKey(created.gameId, v + 2))).toBe(false);
     // The loser read the key after its refused put (CommitConflictError), then loaded the winner.

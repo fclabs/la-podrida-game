@@ -41,7 +41,7 @@ Artifact shapes: `CONTEXT.md` (under ~300 lines, rewritten in place) has the sec
 | Iteration | Depends on | Parallel group | Touches (summary) |
 |-----------|------------|----------------|-------------------|
 | 1 | — | — | `src/domain/**`, `src/engine/**`, `app/api/_lib/schemas.ts` (one field), engine/domain tests, artifacts |
-| 2 | 1 | — | `src/state/game-state-manager.ts`, `src/service/**` (if needed), state/service/api tests |
+| 2 | 1 | — | `src/state/game-state-manager.ts`, `src/service/**` (if needed), `scripts/smoke.ts` (retry step), state/service/api/smoke tests |
 | 3 | 1 | — | `app/_client/table.tsx`, `trick-pile.tsx`, `*.module.css` of the table, `tests/ui/**` |
 | 4 | 2, 3 | — | `app/_client/display.ts`, `game-page.tsx`, `trick-pile.tsx`, `copy.ts`, `shape.ts`/`api-types.ts`, `app/globals.css`, `tests/ui/**` |
 | 5 | 4 | — | `docs/**`, artifacts, regression run |
@@ -98,7 +98,7 @@ No safe parallelism. Iterations 2 and 3 are independent in code but share one wo
 
 **Parallel group**: none.
 
-**Touches**: `src/state/game-state-manager.ts`, `src/service/game-service.ts` only if the checks below require it, tests under `tests/unit/state/`, `tests/unit/service/`, `tests/api/`, a stored-log fixture for VC-1518, the artifact directory.
+**Touches**: `src/state/game-state-manager.ts`, `src/service/game-service.ts` only if the checks below require it, `scripts/smoke.ts` (only its `retry` step) and `tests/unit/scripts/smoke.test.ts`, tests under `tests/unit/state/`, `tests/unit/service/`, `tests/api/`, a stored-log fixture for VC-1518, the artifact directory.
 
 **Reads**: Artifact Protocol steps 1–5; `docs/development.md` §13–§16; `src/state/game-state-manager.ts` (`serializeCommit` builds the stored bytes and is used by both create and `commit`; `commit()` returns the parsed commit, which still holds `leader`; a retried identical write is compared by bytes); `src/service/game-service.ts` (`#update(commit, seat, events)`; the normal path uses `committed.events`; the idempotent-retry path at the `isSameRequest(next, …)` branch and `#resolveRace` return stored events); `app/api/_lib/schemas.ts` (strict `PlayerViewSchema`, events reuse `GameEventSchema`); `src/service/replay.ts` (replays from moves, ignores extra event fields).
 
@@ -106,6 +106,7 @@ No safe parallelism. Iterations 2 and 3 are independent in code but share one wo
 - `serializeCommit` drops the `leader` key from every `card-played` event it serializes (create and commit paths). Stored bytes and the byte-equality retry check both use the stripped form. `commit()`'s returned commit keeps `leader`, so the service's `#update(committed, …)` response carries it for a new move, and `create` carries it for commit 0's events. Check that the create path also returns an un-stripped commit; if it does not, make the smallest change so the 201 events carry `leader`.
 - Do not add `leader` back on the retry and race-winner paths; they return stored events and may omit it (FR-1513, A-4). Do not change their status codes.
 - `app/api/_lib/schemas.ts` already accepts `currentTrickLeader` (added in Iteration 1); do not change it again here.
+- `scripts/smoke.ts`: the `retry` step must compare the retried 200 body with the original 200 body after removing `leader` from the `card-played` events of both (a retry returns stored events, which carry no `leader`; FR-1513, A-4). Change only that comparison. *(Plan revision by the orchestrator after the iteration was blocked: the deploy smoke check deep-compared the two bodies.)*
 - Tests:
   - VC-1518: a stored event log fixture without `leader` (build it from a real game's commits with the key removed) passes `CommitSchema`/event validation and `replayGame` reproduces the same states as before.
   - VC-1519: through the HTTP handlers, the 201 and the 200 move response carry `leader` on each `card-played` event and `currentTrickLeader` in the view; `GET /api/games/{id}` carries `currentTrickLeader`; no other field, shape or status code differs from before.

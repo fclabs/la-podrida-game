@@ -82,6 +82,19 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/** `body` with `leader` removed from its `card-played` events (a retry returns stored events). */
+function withoutLeader(body: unknown): unknown {
+  const record = asRecord(body);
+  if (!Array.isArray(record.events)) return body;
+  const events = record.events.map((event: unknown) => {
+    if (typeof event !== 'object' || event === null || Array.isArray(event)) return event;
+    const copy = { ...(event as Record<string, unknown>) };
+    if (copy.type === 'card-played') delete copy.leader;
+    return copy;
+  });
+  return { ...record, events };
+}
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -282,7 +295,10 @@ export async function runSmoke(deps: SmokeDeps, options: SmokeOptions): Promise<
       const res = await send(winner.path, winner.init);
       expect(res.status === 200, `retry answered ${res.status}`);
       expect(
-        isDeepStrictEqual(parseJson(res.body), parseJson(winner.body)),
+        isDeepStrictEqual(
+          withoutLeader(parseJson(res.body)),
+          withoutLeader(parseJson(winner.body)),
+        ),
         'retry: body differs from the original response',
       );
     },

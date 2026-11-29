@@ -152,3 +152,21 @@ export async function storeHandmadeGame(
   });
   return { meta, commit0 };
 }
+
+/**
+ * `events` as stored: `card-played` without the derived `leader` (spec 15 BR-1503). Responses for
+ * a retried or race-won move return stored events, so they compare equal to this form.
+ */
+export function storedEvents<E extends { type: string }>(events: readonly E[]): E[] {
+  return events.map((event) => {
+    if (event.type !== 'card-played') return event;
+    const rest: Record<string, unknown> = { ...event };
+    delete rest.leader;
+    return rest as unknown as E;
+  });
+}
+
+/** `update` with its events in stored form (no `leader`). */
+export function storedUpdate(update: PlayerUpdate): PlayerUpdate {
+  return { ...update, events: storedEvents(update.events) };
+}

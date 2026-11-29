@@ -7,7 +7,7 @@ import { submitMoveHandler } from '@/app/api/_lib/handlers';
 import { ErrorResponseSchema, PlayerUpdateResponseSchema } from '@/app/api/_lib/schemas';
 import { NotYourTurn } from '@/src/service/errors';
 import { MAX_COMMIT_VERSION } from '@/src/state/keys';
-import { firstLegalMoveId } from '../unit/service/support/service-fixtures';
+import { firstLegalMoveId, storedUpdate } from '../unit/service/support/service-fixtures';
 import {
   bearer,
   createGameVia,
@@ -141,7 +141,10 @@ describe('VC-821: idempotent retry', () => {
     const b = await move(api, ids.gameId, body, bearer(ids.seatToken));
     expect(a.res.status).toBe(200);
     expect(b.res.status).toBe(200);
-    expect(b.body).toEqual(a.body);
+    // The retry returns stored events, which carry no `leader` (spec 15 FR-1513).
+    expect(PlayerUpdateResponseSchema.parse(b.body)).toEqual(
+      storedUpdate(PlayerUpdateResponseSchema.parse(a.body)),
+    );
     expect(await tipOf(api, ids)).toBe(1);
   });
 
@@ -162,7 +165,7 @@ describe('VC-821: idempotent retry', () => {
 
     const again = await move(api, ids.gameId, body, bearer(ids.seatToken));
     expect(again.res.status).toBe(200);
-    expect(again.body).toEqual(a.body);
+    expect(PlayerUpdateResponseSchema.parse(again.body)).toEqual(storedUpdate(after));
     expect(await tipOf(api, ids)).toBe(2);
   });
 });

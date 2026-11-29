@@ -81,7 +81,20 @@ function serializeMeta(meta: GameMeta): Uint8Array {
   });
 }
 
-/** Commit bytes, keys in the documented order. */
+/**
+ * `card-played` events without the derived `leader` field (BR-1503): `leader` is computed from the
+ * plays and is never stored, so old and new logs have identical bytes.
+ */
+function withoutLeader(events: GameEvent[]): GameEvent[] {
+  return events.map((event) => {
+    if (event.type !== 'card-played' || !('leader' in event)) return event;
+    const rest: Record<string, unknown> = { ...event };
+    delete rest.leader;
+    return rest as GameEvent;
+  });
+}
+
+/** Commit bytes, keys in the documented order. `leader` is stripped from `card-played` events. */
 function serializeCommit(commit: Commit): Uint8Array {
   return encodeJson({
     schemaVersion: 1,
@@ -89,7 +102,7 @@ function serializeCommit(commit: Commit): Uint8Array {
     at: commit.at,
     actorSeat: commit.actorSeat,
     clientRequestId: commit.clientRequestId,
-    events: commit.events,
+    events: withoutLeader(commit.events),
     state: commit.state,
     scoreboard: commit.scoreboard,
   });

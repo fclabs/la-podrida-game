@@ -16,7 +16,7 @@ import type { ObjectStore } from '@/src/storage/object-store';
 import { GAME_ID } from '../state/support/fixtures';
 import { RecordingStore } from '../state/support/store-wrappers';
 import { GatedStore } from './support/gated-store';
-import { FIXED_NOW, makeService } from './support/service-fixtures';
+import { FIXED_NOW, makeService, storedEvents } from './support/service-fixtures';
 
 /** The body of commit `prev.version + 1`: seat 0's first legal move, then the AI loop. */
 function nextBody(prev: Commit): CommitBody {
@@ -60,7 +60,7 @@ async function recordedGameAtTip(tip: number) {
 }
 
 function eventsOf(commits: readonly Commit[]): GameEvent[] {
-  return commits.flatMap((c) => c.events);
+  return storedEvents(commits.flatMap((c) => c.events));
 }
 
 describe('VC-712: getUpdate events and versions', () => {
@@ -84,7 +84,7 @@ describe('VC-712: getUpdate events and versions', () => {
   it('since 1 → the events of commit 2', async () => {
     const { service, created, commits } = await recordedGameAtTip(2);
     const update = await service.getUpdate(created.gameId, created.seatToken, 1);
-    expect(update.events).toEqual(commits[2].events);
+    expect(update.events).toEqual(storedEvents(commits[2].events));
   });
 
   it.each([2, 99, MAX_COMMIT_VERSION])('since %i → []', async (since) => {
