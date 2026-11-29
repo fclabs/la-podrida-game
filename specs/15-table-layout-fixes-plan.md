@@ -45,6 +45,7 @@ Artifact shapes: `CONTEXT.md` (under ~300 lines, rewritten in place) has the sec
 | 3 | 1 | — | `app/_client/table.tsx`, `trick-pile.tsx`, `*.module.css` of the table, `tests/ui/**` |
 | 4 | 2, 3 | — | `app/_client/display.ts`, `game-page.tsx`, `trick-pile.tsx`, `copy.ts`, `shape.ts`/`api-types.ts`, `app/globals.css`, `tests/ui/**` |
 | 5 | 4 | — | `docs/**`, artifacts, regression run |
+| 6 | 5 | — | `app/_client/trick-pile.module.css`, `table.module.css`, `trick-pile.tsx` (only if needed), `tests/ui/**`, `docs/development.md` §17, artifacts |
 
 No safe parallelism. Iterations 2 and 3 are independent in code but share one working tree, one `pnpm typecheck`/`pnpm test` run, and `tests/ui` drives the real HTTP handlers and `GameService`, so a half-edited server would break the UI iteration's gate. Iteration 4 needs both the contract (2) and the drop-spot DOM (3). Iterations stay sequential.
 
@@ -247,6 +248,43 @@ No safe parallelism. Iterations 2 and 3 are independent in code but share one wo
 **Hands off**: the list of `[manual]` VCs for the verify stage (VC-1504, VC-1506, VC-1521, VC-1522 dimmed-marks, VC-1527) and where the manual procedure lives (`docs/development.md` §17.9); the final test counts; the `<base>` SHA; any waived or deferred item.
 
 **Commit message**: `Spec 15: document table layout, leader contract and manual checks`
+
+---
+
+## Iteration 6: Layout clearances (fixes found by real-browser verification)
+
+*Added by the orchestrator after `verify-spec` failed three manual VCs; the user chose to fix rather than amend or waive. Measurements and method are in `/Users/fede/orca/workspaces/la-podrida-game/logperch/specs/15-table-layout-fixes.verify.md`.*
+
+**Goal**: The measured layout meets VC-1504, VC-1506 and VC-1527 at 1280 × 800, 768 × 1024 and 375 × 667 (spec FR-1502, FR-1504, NFR-1501).
+
+**Depends on**: Iteration 5.
+
+**Parallel group**: none.
+
+**Touches**: `app/_client/trick-pile.module.css`, `app/_client/table.module.css`, `app/_client/trick-pile.tsx` and `app/_client/table.tsx` only if CSS alone cannot do it, `tests/ui/**` (only tests whose expectations the change explains), `docs/development.md` §17.6, §17.9, §17.10 where they state positions or limits, the artifact directory. No `src/**`, no `app/api/**`.
+
+**Reads**: Artifact Protocol steps 1–5 (read all records 01–05); the verification report named above; `app/_client/trick-pile.module.css` and `table.module.css` (the drop-spot positions, the phone centre band, the trump slot, the `Va ganando` tag at `bottom: -9px`).
+
+**Scope**:
+- Desktop (≥ 768 px): the human's drop spot must clear the human's seat box (the human's card currently sits 3 px inside it), and adjacent drop spots must not make played cards intersect (currently 2–4 px slivers), for 3, 4 and 6 seats.
+- Phone (375 × 667), 3, 4 and 6 seats: the trump card must be vertically centred on the felt (centre y within ± 2 % of the felt height, constant across the hand), left of the felt's horizontal centre, and overlap no seat box, played card or leader tag. If no layout can satisfy all of these at 6 seats (a centred trump at x ≈ 0.15 collides with the left column of the rivals' second seat row in the current phone grid), STOP and report the exact conflict with measured rectangles; do not relax any constraint yourself.
+- The `Va ganando` tag must not intersect the trump card or any other played card's box at 375, 768 and 1280 (for example by moving it inside the card's top edge or above the card instead of straddling the bottom edge), while staying legible (tag text ≥ 4.5 : 1, per NFR-1502).
+- Do not change behavior, tokens, contract or copy. Keep the DOM identical at every width and add no JS layout.
+- Update `docs/development.md` §17.6/§17.9/§17.10 where they describe positions or caveats these changes alter (including the sentence about the tag straddling the bottom edge and the phone trump position).
+- Artifacts: update `CONTEXT.md`, append `DECISIONS.md` for the CSS decisions, write `iterations/06-layout-clearances.md` including the measured numbers before and after.
+
+**Success criteria**:
+- Real-browser measurement (the scripts and method are in the scratchpad: `/private/tmp/claude-501/-Users-fede-orca-workspaces-la-podrida-game-logperch/cbec2a31-3c79-4bef-9d3c-6d75e2862835/scratchpad/pw15/run.mjs` with `playwright-core` installed there; build with `pnpm build`, serve with `FILE_STORE_DIR=<a scratch dir> pnpm exec next start -p 3101` and run `BASE=http://localhost:3101 ONLY="<config names>" node run.mjs <out.json>`; configs are listed at the bottom of `run.mjs`, including the `reduced` ones that capture a full six-card trick). On settled frames, with the full trick (6 seats: 6 cards; 4 seats: 4 cards) captured:
+  - VC-1504: at 1280 × 800, 768 × 1024 and 375 × 667 no played card's box intersects any seat box or the trump card, no two played cards intersect at ≥ 768 px, and `scrollWidth <= innerWidth`.
+  - VC-1506: at 1280 and 768 the trump centre is x 0.25 ± 0.02, y 0.50 ± 0.02 of the felt; at 375 with 3, 4 and 6 seats x < 0.5 and y 0.50 ± 0.02, and its y range over the whole hand is ≤ 0.02 wide.
+  - VC-1527 (trump part): the trump card's position is constant across a full hand at 1280 and at 375.
+  - The tag intersects neither the trump card nor another played card at the three widths.
+- No regression of what passed: `pnpm exec vitest run tests/ui`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
+- Artifacts: `iterations/06-layout-clearances.md` records the before/after rectangles and commands; `CONTEXT.md` matches the code; every new decision is in `DECISIONS.md`.
+
+**Hands off**: the final spot, trump and tag positions (CSS values and the reasoning), the measured numbers per config, any residual overlap at 320 px (documented as a known limit, not a gate), and the open question list for `verify-spec` (it re-runs the same browser checks).
+
+**Commit message**: `Spec 15: clear drop spots from seats, centre the trump on phones, keep the leader tag off neighbours`
 
 ---
 

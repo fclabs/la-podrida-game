@@ -42,10 +42,15 @@
   list-style: none;
 }
 
+.seats > :nth-child(4 of :not([data-slot='bottom'])) {
+  /* Phone, 5 or 6 seats: the second row of rivals starts in the second column, so the first
+     column beside it stays free for the trump slot at the felt's vertical centre (FR-1504). */
+  grid-column: 2;
+}
+
 .center {
-  /* Positioned on phones so the trump slot is placed inside the band; not positioned from
-     768 px up, where the slot is placed against the felt (see the media query). */
-  position: relative;
+  /* Never positioned: the trump slot is placed against the felt at every width (FR-1504), so
+     nothing that changes the band or the seats during a hand can move it. */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,6 +64,13 @@
   padding-left: 76px;
 }
 
+.felt:not(:has(.seats > :nth-child(5))) .center[data-has-trump='true'] {
+  /* Phone, up to 4 seats: one row of rivals is far shorter than the human's side, so the felt's
+     centre would sit too close to that row for the slot (about 120 px tall with the dealer line)
+     to clear it. The extra height goes above the band and moves the centre down (FR-1504). */
+  padding-top: 60px;
+}
+
 .cards {
   display: flex;
   flex-wrap: wrap;
@@ -69,14 +81,14 @@
 }
 
 .trump {
-  /* Phone: the slot sits at the left of the centre band, vertically centred in it (FR-1504).
-     The band reserves the slot's width only when the slot exists (`data-has-trump`). */
+  /* Phone: the slot sits at the felt's left edge, vertically centred on the felt (FR-1504). The
+     band reserves the slot's width only when the slot exists (`data-has-trump`). */
   --card-w: 48px;
   --card-h: 69px;
 
   position: absolute;
   top: 50%;
-  left: 0;
+  left: 12px;
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -132,14 +144,13 @@
   }
 
   .center {
-    /* Static: the trump slot's containing block is the felt (FR-1504). */
-    position: static;
     grid-area: center;
     order: 0;
   }
 
-  .center[data-has-trump='true'] {
-    padding-left: 0;
+  .center[data-has-trump='true'],
+  .felt:not(:has(.seats > :nth-child(5))) .center[data-has-trump='true'] {
+    padding: 0;
   }
 
   .trump {

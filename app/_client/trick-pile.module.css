@@ -3,12 +3,17 @@
      The pile is a band as wide as the centre; drop spots are absolutely placed inside it. */
   --card-w: 40px;
   --card-h: 58px;
-  --spot-gap: 6px;
+  /* A tilted card (at most 8 degrees) reaches 0.1 of its height beyond its box sideways and 0.06
+     of its width up and down: neighbours stay apart by about twice that. */
+  --spot-gap: calc(var(--card-w) * 0.25);
+  --row-gap: 10px;
+  --edge-top: 0px;
+  --edge: 0px;
 
   position: relative;
   width: 100%;
   min-width: 0;
-  height: calc(var(--card-h) * 2 + var(--spot-gap));
+  height: calc(var(--card-h) * 2 + var(--row-gap) + var(--edge-top) + var(--edge));
 }
 
 .title {
@@ -31,24 +36,24 @@
 }
 
 .drop[data-slot='bottom'] {
-  bottom: 0;
+  bottom: var(--edge);
   left: 50%;
   transform: translateX(-50%);
 }
 
 .drop[data-slot='top'] {
-  top: 0;
+  top: var(--edge-top);
   left: 50%;
   transform: translateX(-50%);
 }
 
 .drop[data-slot='top-left'] {
-  top: 0;
+  top: var(--edge-top);
   left: calc(50% - var(--card-w) * 1.5 - var(--spot-gap));
 }
 
 .drop[data-slot='top-right'] {
-  top: 0;
+  top: var(--edge-top);
   left: calc(50% + var(--card-w) * 0.5 + var(--spot-gap));
 }
 
@@ -88,19 +93,23 @@
 }
 
 .tag {
+  /* Inside the card's own box, centred, as wide as the card (the text wraps to two lines), so it
+     never reaches a neighbouring card or the trump. The centre of a face only repeats the suit;
+     the rank and suit stay readable in the two corners. */
   position: absolute;
-  bottom: -9px;
-  left: 50%;
+  top: 50%;
+  right: 0;
+  left: 0;
   z-index: 1;
-  padding: 1px 5px;
-  border-radius: 999px;
+  padding: 1px 0;
+  border-radius: 6px;
   background: var(--leader);
   color: var(--card-black);
-  font-size: 0.625rem;
+  font-size: 0.5625rem;
   font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-  transform: translateX(-50%) rotate(calc(var(--rot, 0deg) * -1));
+  line-height: 1.15;
+  text-align: center;
+  transform: translateY(-50%) rotate(calc(var(--rot, 0deg) * -1));
   pointer-events: none;
 }
 
@@ -156,13 +165,15 @@
     /* Fluid between 48 px (768 wide) and 58 px (1280 wide): one breakpoint only. */
     --card-w: clamp(48px, 4.5vw, 58px);
     --card-h: calc(var(--card-w) * 1.4375);
+    /* The top row and the human's spot also clear the seat boxes around the band (the tilt reaches
+       3.6 px up or down). */
+    --row-gap: 12px;
+    --edge-top: 4px;
+    --edge: 6px;
   }
 
-  .drop[data-slot='left'] {
-    left: 6px;
-  }
-
-  .drop[data-slot='right'] {
-    right: 6px;
+  .tag {
+    padding: 1px 2px;
+    font-size: 0.625rem;
   }
 }

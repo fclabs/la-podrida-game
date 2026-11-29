@@ -59,3 +59,27 @@ Context: Iteration 3's single `.play` wrapper per spot.
 Decision: `data-leader`/`data-dimmed` on `.play`; tag is a child of `.play` (counter-rotated against the tilt, `aria-hidden` since the name carries `, va ganando`). Dimming applies only when the leader seat is among the plays.
 Rejected: mark on `.drop` or `.face` (the entry animation lives on `.face`).
 Consequences: no change in `game-page.tsx`, `shape.ts` or `api-types.ts`.
+
+## D-011: Trump slot anchored to the felt at every width  (Iteration 6)
+Context: on phones the trump slot was positioned against `.center` (the band), so its y followed the band (0.56-0.73 of the felt) and moved during a hand when seat heights changed.
+Decision: `.center` is never positioned; `.trump` is `position:absolute; top:50%` against `.felt` at all widths, `left:12px` on phones (the felt padding, same x as before, centre x 0.149), `left:25%` from 768 px. The band keeps `padding-left:76px` when a slot exists.
+Rejected: keeping the slot in the band and nudging it (cannot be exactly centred or constant); JS measuring (BR-1507).
+Consequences: y is 0.500 and constant at every width; whatever sits around the slot must make room for it (D-012).
+
+## D-012: Phone room for the centred trump, CSS only  (Iteration 6)
+Context: with the felt centre at 0.5 the slot (72 x 87 px, 120 px with the dealer line) collided with the rivals' seats: with up to 4 seats the single row of rivals ends at y 195 and the centre was too close (2 px overlap); with 5-6 seats the centre fell in the second row of rivals, columns 1-2 (x 31-237, y 203-327 at 375 x 667 with 6 seats). A centred slot at x 0.15 cannot clear that grid as it was; the grid had to change, which the task asked to stop and report only if no layout works, and one does.
+Decision: (a) `.seats > :nth-child(4 of :not([data-slot='bottom']))` gets `grid-column: 2`, so with 5-6 seats the second rivals row sits in columns 2-3 and column 1 is free for the slot (the human is `order:99`, so the selector counts rivals only); (b) with up to 4 seats (`.felt:not(:has(.seats > :nth-child(5)))`) a `.center[data-has-trump]` gets `padding-top:60px`, moving the felt centre down by 30 px: measured clearance 20 px (11 px with the tallest rivals) even for the 120 px slot. Both are reset at >= 768 px. DOM and behaviour unchanged.
+Rejected: `direction: rtl` on the felt (needs resets inside every child); a smaller trump card (changes the slot size); moving the trump off the felt centre (violates FR-1504); padding below the band (leaves a gap under the human's card).
+Consequences: phone 3-4 seats page grows 667 -> 724 px, 6 seats 743 -> 747 px. Uses `:nth-child(n of S)` and `:has()`. Seat order in the second row is shifted one column on 5-6 seats.
+
+## D-013: Spacing between drop spots from the tilt, human spot lifted  (Iteration 6)
+Context: neighbouring cards overlapped by 2-4 px at >= 768 px (91 px2 at 768, left vs top-left) and by 1-2 px on phones; the human's card sat 3 px inside the seat box. A card tilted 8 degrees reaches 0.1 of its height beyond its box sideways and 0.06 of its width up and down.
+Decision: `--spot-gap` = 0.25 card width (twice the sideways reach plus margin), `--row-gap` 10 px (12 px from 768), `--edge-top` 0 (4 px from 768) as the top row's distance below the band's top, `--edge` 0 (6 px from 768) as the human spot's distance above the band's bottom (a 0.4 px gap between top-row cards and the top seats at 1280 was too thin), band height = 2 cards + row gap + both edges; the 6 px inset of the side spots at >= 768 px is removed (`left:0`/`right:0`, as on phones) because it made left and top-left touch at 768 px.
+Rejected: a larger band only at the bottom (does not separate rows); shrinking cards.
+Consequences: desktop felt is 10 + 4 px taller than in iteration 3; at 1280 x 800 the page is 827 px with 3-4 seats (was 811 / 800) and still 800 with 6 seats.
+
+## D-014: `Va ganando` tag inside the card's box  (Iteration 6)
+Context: the tag straddled the bottom edge (`bottom:-9px`, one line, about 62 px wide on 40-58 px cards) and intersected neighbouring cards (11-104 px2 at >= 768 px) and the trump card (about 200 px2 at 375 with 6 seats).
+Decision: `.tag` is `top:50%; left:0; right:0` of `.play` (card width), centred with `translateY(-50%)`, still counter-rotated, text wraps to two lines (9 px font, 10 px from 768, padding 1px 0 (1px 2px from 768), radius 6px; "ganando" at 9px is 38.5 px wide in a 40 px card). Its box lies inside its own card's box, so it cannot touch anything the card does not. Colours unchanged (11.07 / 9.37 : 1).
+Rejected: top inner edge (covers the rank corner); above the card (touches the seats or needs band height); a narrower font on one line (still wider than a 40 px card).
+Consequences: the tag covers the centre suit mark of the leading card; rank and suit remain in the corners. Check legibility by eye at 40 px.
