@@ -1,6 +1,6 @@
 # Spec 13 — UI visual redesign
 
-Status: READY (review-spec, 4 passes; ledger in `13-ui-visual-redesign.review.md`)
+Status: Shipped (PR #20, frozen as `specs/13-ui-visual-redesign-frozen.md`)
 Parent: [`specs/09-ui-frozen.md`](./09-ui-frozen.md) (shipped UI; never edited)
 Numbering: this spec uses FR/BR/NFR/VC 1300–1399. Parent requirements it keeps are cited as "per spec 09 FR-9xx".
 
