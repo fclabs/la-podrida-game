@@ -2,7 +2,7 @@
 
 import type { PlayerUpdate } from '@/src/domain/types';
 import Link from 'next/link';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { getUpdate, submitMove } from './api';
 import { BidBar } from './bid-bar';
 import { COPY } from './copy';
@@ -11,6 +11,7 @@ import { applyEvent, emptyTable, eventDelayMs, viewToDisplay, type DisplayModel 
 import { type UpdateSource, captureAction, isAnimated, shouldAdopt } from './game-state';
 import { GameOver } from './game-over';
 import { Hand } from './hand';
+import { LastTrickDialog } from './last-trick-dialog';
 import styles from './game-page.module.css';
 import { takeKeptUpdate } from './kept-update';
 import { getMemorySlot, setMemorySlot } from './memory-slot';
@@ -18,6 +19,7 @@ import { Notice } from './notice';
 import { ScoreSheet } from './score-sheet';
 import { type GameSlot, clearSlot, readSlot, writeSlot } from './slot';
 import { Table } from './table';
+import { ThemeToggle } from './theme-toggle';
 import type { PlayerView } from '@/src/domain/types';
 
 /** How the page loaded; everything but `ready` shows a message instead of the table. */
@@ -179,9 +181,20 @@ const MESSAGES: Record<'no-access' | 'invalid' | 'gone' | 'unsupported', string>
 
 function NewGameLink() {
   return (
-    <Link className={styles.link} href="/">
+    <Link className="btn-primary" href="/">
       {COPY.newGame}
     </Link>
+  );
+}
+
+/** FR-1332: a centred panel for the loading, error and no-access states (`--danger` accent on alerts). */
+function StatePanel({ children }: { children: ReactNode }) {
+  return (
+    <main className={`container-narrow ${styles.stateWrap}`}>
+      <div className={styles.statePanel} data-part="state-panel">
+        {children}
+      </div>
+    </main>
   );
 }
 
@@ -362,18 +375,22 @@ function Game({ id }: { id: string }) {
   const { load } = state;
   if (load === 'init' || load === 'loading') {
     return (
-      <main className={styles.page}>
-        <p role="status">{COPY.loading}</p>
-      </main>
+      <StatePanel>
+        <p role="status" className={styles.stateText}>
+          {COPY.loading}
+        </p>
+      </StatePanel>
     );
   }
   if (load === 'failed') {
     return (
-      <main className={styles.page}>
-        <p role="alert">{COPY.loadFailed}</p>
+      <StatePanel>
+        <p role="alert" className={styles.stateMessage}>
+          {COPY.loadFailed}
+        </p>
         <button
           type="button"
-          className={styles.button}
+          className="btn-primary"
           onClick={() => {
             dispatch({ type: 'load-start' });
             const recovery = recoveryRef.current;
@@ -389,15 +406,17 @@ function Game({ id }: { id: string }) {
         >
           {COPY.retry}
         </button>
-      </main>
+      </StatePanel>
     );
   }
   if (load !== 'ready' || state.adopted === null) {
     return (
-      <main className={styles.page}>
-        <p role="alert">{MESSAGES[load === 'ready' ? 'no-access' : load]}</p>
+      <StatePanel>
+        <p role="alert" className={styles.stateMessage}>
+          {MESSAGES[load === 'ready' ? 'no-access' : load]}
+        </p>
         <NewGameLink />
-      </main>
+      </StatePanel>
     );
   }
 
@@ -411,17 +430,17 @@ function Game({ id }: { id: string }) {
   const legalMoves = state.adopted.legalMoves;
   const requestBusy = state.request !== 'idle';
   return (
-    <main className={styles.page}>
+    <main className={`container ${styles.ready}`}>
       <div className={styles.bar}>
-        <button type="button" className={styles.button} onClick={() => setSheetOpen(true)}>
+        <ThemeToggle />
+        <button type="button" className="btn-secondary" onClick={() => setSheetOpen(true)}>
           {COPY.scoreSheet}
         </button>
+        {model.lastTrick !== null && (
+          <LastTrickDialog lastTrick={model.lastTrick} seats={model.seats} deck={deck} />
+        )}
         {!queueEmpty && (
-          <button
-            type="button"
-            className={styles.button}
-            onClick={() => dispatch({ type: 'skip' })}
-          >
+          <button type="button" className="btn-tertiary" onClick={() => dispatch({ type: 'skip' })}>
             {COPY.skip}
           </button>
         )}
@@ -439,6 +458,18 @@ function Game({ id }: { id: string }) {
         model={model}
         toAct={queueEmpty ? view.toAct : null}
         deck={deck}
+        bidBar={
+          queueEmpty && legalMoves.length > 0 ? (
+            <BidBar
+              legalMoves={legalMoves}
+              handSize={model.yourHand.length}
+              isDealer={model.dealer === model.you}
+              disabled={requestBusy}
+              onBid={act}
+            />
+          ) : undefined
+        }
+        notice={<Notice message={state.notice} />}
         hand={
           <Hand
             cards={model.yourHand}
@@ -453,18 +484,16 @@ function Game({ id }: { id: string }) {
       {shown?.phase === 'game-over' && shown.finalRanking !== undefined && (
         <GameOver ranking={shown.finalRanking} seats={model.seats} />
       )}
-      {queueEmpty && legalMoves.length > 0 && (
-        <BidBar legalMoves={legalMoves} disabled={requestBusy} onBid={act} />
-      )}
       {state.request === 'failed' && (
-        <div>
-          <p role="alert">{COPY.moveFailed}</p>
-          <button type="button" className={styles.button} onClick={retryMove}>
+        <div className={styles.moveFailed}>
+          <p role="alert" className={styles.stateMessage}>
+            {COPY.moveFailed}
+          </p>
+          <button type="button" className="btn-primary" onClick={retryMove}>
             {COPY.retry}
           </button>
         </div>
       )}
-      <Notice message={state.notice} />
     </main>
   );
 }

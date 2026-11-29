@@ -1,5 +1,5 @@
 // NFR-902 (static part of VC-953): the classes of every bid button, clickable card, `Saltar`,
-// `Reintentar`, `Planilla` and `Cerrar` declare min-width and min-height of at least 44px.
+// `Reintentar`, `Planilla` and `Cerrar` (the three global button level classes) declare min-width and min-height of at least 44px.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -22,20 +22,21 @@ function px(decls: string, prop: string): number {
 }
 
 const TARGETS: [label: string, file: string, selector: string][] = [
-  ['bid button', 'bid-bar.module.css', '.bid'],
   ['clickable card', 'card-view.module.css', '.card'],
-  ['Saltar, Reintentar, Planilla', 'game-page.module.css', '.button'],
-  ['Cerrar', 'score-sheet.module.css', '.close'],
-  ['Nueva partida link (game over)', 'game-over.module.css', '.link'],
-  ['new-game submit', 'new-game-page.module.css', '.submit'],
+  [
+    'primary: bid buttons, Reintentar, Empezar partida, Nueva partida',
+    '../globals.css',
+    '.btn-primary',
+  ],
+  ['secondary: Planilla, Cómo se juega, Continuar partida', '../globals.css', '.btn-secondary'],
+  ['tertiary: Saltar, Cerrar', '../globals.css', '.btn-tertiary'],
 ];
 
 describe('tap targets (NFR-902)', () => {
   it.each(TARGETS)('%s is at least 44 x 44px', (_label, file, selector) => {
     const decls = block(fs.readFileSync(path.join(CLIENT, file), 'utf8'), selector);
     expect(px(decls, 'min-height')).toBeGreaterThanOrEqual(44);
-    // The submit button is full width in a column, so only the clickable ones need min-width.
-    if (selector !== '.submit') expect(px(decls, 'min-width')).toBeGreaterThanOrEqual(44);
+    expect(px(decls, 'min-width')).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -47,11 +48,16 @@ describe('phone layout CSS (NFR-901)', () => {
     expect(block(css, '.scroll')).toMatch(/max-width:\s*100%/);
   });
 
-  it('hand, bid buttons and seats wrap', () => {
+  it('the felt is a three-column grid on phones, so at most 3 rivals share a row', () => {
+    const css = fs.readFileSync(path.join(CLIENT, 'table.module.css'), 'utf8');
+    expect(block(css, '.felt')).toMatch(/display:\s*grid/);
+    expect(block(css, '.felt')).toMatch(/grid-template-columns:\s*repeat\(3,/);
+  });
+
+  it('hand and bid buttons wrap', () => {
     for (const [file, sel] of [
       ['hand.module.css', '.cards'],
       ['bid-bar.module.css', '.bar'],
-      ['table.module.css', '.seats'],
     ] as const) {
       const css = fs.readFileSync(path.join(CLIENT, file), 'utf8');
       expect(block(css, sel), `${file} ${sel}`).toMatch(/flex-wrap:\s*wrap/);

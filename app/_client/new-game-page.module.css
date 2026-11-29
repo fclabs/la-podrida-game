@@ -1,7 +1,25 @@
 .page {
-  max-width: 480px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding: 16px;
+}
+
+.header {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.continue {
+  margin: 0;
+}
+
+.card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .form {
@@ -23,34 +41,30 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
+  color: var(--text);
   font: inherit;
+}
+
+.helper {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .submit {
-  min-height: 44px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.submit:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--accent);
-  font-weight: 600;
+  width: 100%;
 }
 
 .error {
   margin: 0;
   color: var(--danger);
+}
+
+.rules {
+  margin: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }

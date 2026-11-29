@@ -1,24 +1,26 @@
+.wrap {
+  margin-top: 12px;
+}
+
+.prompt {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
 }
 
-.bid {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.forbidden {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
 }
 
-.bid:disabled {
-  opacity: 0.5;
-  cursor: default;
+.note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }

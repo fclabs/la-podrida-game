@@ -38,11 +38,19 @@ async function open(update = biddingUpdate(), api = makeInProcessApi()) {
   return { ...result, api };
 }
 
-// The page chrome (`Planilla`, `Saltar`) is not a game control; the tests below count controls only.
+// The page chrome (`Planilla`, `Saltar`, the theme toggle) is not a game control; the tests below count controls only.
 const controls = () =>
   screen
     .queryAllByRole('button')
-    .filter((b) => b.textContent !== COPY.scoreSheet && b.textContent !== COPY.skip);
+    .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
+    .filter(
+      (b) =>
+        b.textContent !== COPY.scoreSheet &&
+        b.textContent !== COPY.lastTrickLabel &&
+        b.textContent !== COPY.skip,
+    )
+    // The disabled `<n>, prohibido` numbers of the bid bar (FR-1320) are not legal controls.
+    .filter((b) => !(b.getAttribute('aria-label') ?? '').endsWith(', prohibido'));
 const bidButtons = () => controls().map((b) => b.textContent);
 const click = (el: HTMLElement) => fireEvent.click(el);
 

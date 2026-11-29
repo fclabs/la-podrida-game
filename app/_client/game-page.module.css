@@ -1,29 +1,70 @@
-.page {
-  max-width: 720px;
-  margin: 0 auto;
+.stateWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
   padding: 16px;
 }
 
-.link,
-.button {
-  display: inline-flex;
+.statePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
+  width: 100%;
+  padding: 24px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 20%);
+  color: var(--text);
+  text-align: center;
+}
+
+.stateMessage {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 4px solid var(--danger);
+  color: var(--danger);
+  font-family: var(--font-display), 'Playfair Display', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.stateText {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.moveFailed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.ready {
+  /* No bottom padding on phones: the sticky hand region then ends flush with the viewport bottom. */
+  padding-block: 0;
+}
+
+@media (min-width: 768px) {
+  .ready {
+    padding-block: 0 16px;
+  }
 }
 
 .bar {
+  /* The bottom margin leaves room for the hand-line chip that straddles the felt's top edge. */
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
   margin-bottom: 12px;
 }
