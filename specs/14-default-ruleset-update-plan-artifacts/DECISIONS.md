@@ -71,3 +71,15 @@ legal moves" (spec 11 FR-1118 says the step then fails). Smoke tests became flak
 **Rejected**: leaving the flake; forcing a dealer-free game (the service creates the seed).
 **Consequences**: spec 11's "fewer than 2 entries fails" no longer holds; the check is still
 meaningful (one winner, one version conflict).
+
+## D-006: `DisplayModel.over` marks game over for the `Sin triunfo` predicate (Iteration 5)
+
+**Context**: I-6 needs "not game over" in the table predicate; the display model had no such field,
+and the table is also rendered from the event reducer state, not only from views.
+**Decision**: add `over: boolean`. `viewToDisplay` sets `view.phase === 'game-over'`; `emptyTable`
+sets false; `applyEvent` sets true on a `game-over` event; other events keep it. Table shows
+`Sin triunfo` iff `trumpCard === null && dealt && !over`.
+**Rejected**: passing `phase` as a Table prop (more plumbing); deriving from `toAct === null`
+(also null between events).
+**Consequences**: the existing display test "game-over changes nothing" now expects `over: true`;
+anything building a `DisplayModel` literal must set `over`.

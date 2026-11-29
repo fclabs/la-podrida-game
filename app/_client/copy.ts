@@ -27,6 +27,7 @@ export const COPY = {
   seatBid: 'Pedido',
   seatTricks: 'Bazas',
   trumpLabel: 'Triunfo',
+  noTrump: 'Sin triunfo',
   currentTrickLabel: 'Baza actual',
   lastTrickLabel: 'Última baza',
   lastTrickWinner: (name: string): string => `Ganó ${name}`,
@@ -69,8 +70,8 @@ export const COPY = {
       heading: 'Reparto y triunfo',
       items: [
         'Se juega con mazo francés de 52 cartas, de 3 a 6 jugadores.',
-        'El repartidor da a cada jugador la cantidad de cartas de la mano. Esa cantidad cambia en cada mano: baja desde el máximo hasta 5, se juegan tantas manos de 4 cartas como jugadores haya, y luego sube de nuevo hasta el máximo.',
-        'Se da vuelta la siguiente carta del mazo: su palo es el triunfo. Si se repartió todo el mazo, el triunfo lo marca la última carta del repartidor.',
+        'El repartidor da a cada jugador la cantidad de cartas de la mano. Esa cantidad cambia en cada mano: sube desde 1 hasta el máximo, se juega una mano más con el máximo, y luego baja de nuevo hasta 1. Así hay tres manos con el máximo de cartas.',
+        'Se da vuelta la siguiente carta del mazo: su palo es el triunfo. Si se repartió todo el mazo, el triunfo lo marca la última carta del repartidor. Las manos con el máximo de cartas se juegan sin triunfo.',
       ],
     },
     {
@@ -85,8 +86,8 @@ export const COPY = {
       items: [
         'El jugador mano sale con la carta que quiera; los demás juegan en orden.',
         'Hay que responder al palo: si tenés una carta del palo de salida, tenés que jugarla. No es obligatorio matar.',
-        'Si no tenés del palo, tenés que jugar un triunfo (fallar). Si tampoco tenés triunfo, jugás cualquier carta.',
-        'La baza la gana el triunfo más alto; si nadie jugó triunfo, la carta más alta del palo de salida. Quien gana la baza sale en la siguiente.',
+        'Si no tenés del palo, podés jugar cualquier carta, incluso un triunfo (no es obligatorio fallar).',
+        'La baza la gana el triunfo más alto; si nadie jugó triunfo (o la mano es sin triunfo), la carta más alta del palo de salida. Quien gana la baza sale en la siguiente.',
       ],
     },
     {

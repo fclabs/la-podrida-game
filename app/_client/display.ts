@@ -27,6 +27,8 @@ export interface DisplayModel {
   highlightSeat: number | null;
   /** False until the first `hand-dealt` of an empty table (header and dealer marker hidden). */
   dealt: boolean;
+  /** True once the game is over (view phase `game-over` or a `game-over` event applied). */
+  over: boolean;
 }
 
 /** The display model that equals `view` (the shown view when no event is playing). */
@@ -47,6 +49,7 @@ export function viewToDisplay(view: PlayerView): DisplayModel {
     banner: null,
     highlightSeat: null,
     dealt: true,
+    over: view.phase === 'game-over',
   };
 }
 
@@ -66,6 +69,7 @@ export function emptyTable(view: PlayerView): DisplayModel {
     banner: null,
     highlightSeat: null,
     dealt: false,
+    over: false,
   };
 }
 
@@ -81,8 +85,9 @@ export function applyEvent(
 ): DisplayModel {
   switch (event.type) {
     case 'game-started':
-    case 'game-over':
       return { ...model, highlightSeat: null };
+    case 'game-over':
+      return { ...model, highlightSeat: null, over: true };
     case 'hand-dealt':
       return {
         ...model,

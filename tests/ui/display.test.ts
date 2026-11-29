@@ -51,9 +51,9 @@ describe('eventDelayMs (VC-931, NFR-903)', () => {
 });
 
 describe('applyEvent (VC-931)', () => {
-  it('game-started and game-over change nothing visible', () => {
+  it('game-started changes nothing; game-over only marks over', () => {
     const m = model();
-    expect(applyEvent(m, { type: 'game-over' }, NO_TARGET)).toEqual(m);
+    expect(applyEvent(m, { type: 'game-over' }, NO_TARGET)).toEqual({ ...m, over: true });
     const started = { type: 'game-started', seats: [], handPlan: [3] } as unknown as GameEvent;
     expect(applyEvent(m, started, NO_TARGET)).toEqual(m);
   });
@@ -211,6 +211,7 @@ describe('hand-dealt and emptyTable (VC-933)', () => {
       banner: null,
       highlightSeat: null,
       dealt: true,
+      over: false,
     });
   });
 });

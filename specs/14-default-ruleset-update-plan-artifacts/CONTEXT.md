@@ -1,4 +1,4 @@
-# CONTEXT (spec 14, default ruleset update) - after Iteration 4
+# CONTEXT (spec 14, default ruleset update) - after Iteration 5
 
 Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-update-plan.md`.
 
@@ -16,7 +16,13 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
 - Default plan table (french-52, 1->max, max, max->1; exactly 3 max hands at indexes max-1..max+1):
   N=3 max 17: 35 hands, 1074 moves; N=4 max 13: 27 hands, 888; N=5 max 10: 21 hands, 705;
   N=6 max 8: 17 hands, 582. Moves = N x hands + N x sum(plan).
-- Still to do: UI (rules dialog copy, `Sin triunfo`, Iteration 5), docs (Iteration 6).
+- Iteration 5 done: UI. `app/_client/copy.ts` rules dialog has the spec 7.5 items (the three removed
+  phrases are gone) and the new key `noTrump: 'Sin triunfo'`. `DisplayModel` has a new field
+  `over: boolean` (true from `viewToDisplay` when `view.phase === 'game-over'`, or after a
+  `game-over` event in `applyEvent`; false in `emptyTable`, `hand-dealt` leaves it untouched).
+  `table.tsx` renders `Sin triunfo` in the `styles.trump` slot when `model.trumpCard === null &&
+  model.dealt && !model.over`; the trump card block is unchanged.
+- Still to do: docs (Iteration 6).
 - Gate at end of Iteration 4: typecheck, lint, test (128 files, 2146 tests) pass; `pnpm test:sim`
   3605 tests pass in ~53 s. Perf medians: engine 53.9 ms (1074 moves), evaluate 17.7 us.
 
@@ -59,8 +65,13 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
   `tests/unit/engine/{engine-apply,engine-create,golden,invariants,view}.test.ts`,
   `tests/unit/service/{player-view,secrets}.test.ts`. No expected value changed.
 
+- Iteration 5: `app/_client/{copy,display}.ts`, `app/_client/table.tsx`; tests `tests/ui/table.test.tsx`
+  (new describes: Sin triunfo VC-1462, Rules dialog VC-1461) and `tests/ui/display.test.ts` (game-over
+  now expects `over: true`; viewToDisplay expects `over: false`).
+
 ## Public interfaces
 
+- `DisplayModel.over: boolean` (app/_client/display.ts): game over marker (D-006). `COPY.noTrump`.
 - `RuleSetSchema.trump`: `z.strictObject({ source: z.literal('next-stock-card-or-dealer-last'),
   noTrumpOnMaxHand: z.boolean().optional() })`.
 - `RuleSetSchema.play.mustTrumpWhenVoid`: `z.boolean()`.
@@ -110,8 +121,6 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
 
 ## Known gaps (planned)
 
-- UI: rules dialog copy and `Sin triunfo` label still old/missing (app/_client, Iteration 5); the
-  display model has no game-over field yet (I-6).
 - Docs still state old figures (Iteration 6): docs/design.md, implementation.md, development.md.
 - `package.json` runtime dependencies include `@vercel/blob` (from spec 11) besides the five of
   NFR-1404; unchanged by this spec.
