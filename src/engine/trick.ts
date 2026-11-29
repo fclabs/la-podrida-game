@@ -10,15 +10,15 @@ import type { TrickPlay } from '@/src/domain/types';
  */
 export function trickWinner(
   plays: readonly TrickPlay[],
-  trumpSuit: Suit,
+  trumpSuit: Suit | null,
   deck: DeckDefinition,
 ): number {
   if (plays.length === 0) throw new RangeError('trickWinner needs at least one play');
   const led = plays[0].card.suit;
   let best = plays[0];
   for (const play of plays.slice(1)) {
-    const bestIsTrump = best.card.suit === trumpSuit;
-    if (play.card.suit === trumpSuit) {
+    const bestIsTrump = trumpSuit !== null && best.card.suit === trumpSuit;
+    if (trumpSuit !== null && play.card.suit === trumpSuit) {
       if (!bestIsTrump || compareRanks(deck, play.card.rank, best.card.rank) > 0) best = play;
     } else if (
       !bestIsTrump &&

@@ -80,7 +80,7 @@ export const HandsRowSchema = z.strictObject({
   hand_index: z.int(),
   cards_dealt: z.int(),
   dealer: z.int(),
-  trump_card: z.string(),
+  trump_card: z.string().nullable(),
   trump_in_dealer_hand: z.boolean(),
   bid_by_seat: perSeatInts,
   tricks_won_by_seat: perSeatInts,

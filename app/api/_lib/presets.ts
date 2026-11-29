@@ -8,7 +8,7 @@ export const PRESET_LABELS: Readonly<Record<PresetId, { name: string; descriptio
     'argentina-fidepo': {
       name: 'Argentina (F.I.DE.PO.)',
       description:
-        'French 52-card deck; hands go down from the maximum to 5 cards, then one 4-card hand per player, then back up.',
+        'French 52-card deck; hands go up from 1 card to the maximum, one more maximum hand, then back down to 1; maximum hands have no trump and a player void in the led suit may play any card.',
     },
     'spain-ludoteka': {
       name: 'Spain (Ludoteka)',

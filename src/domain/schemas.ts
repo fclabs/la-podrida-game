@@ -142,14 +142,17 @@ export const RuleSetSchema = z.strictObject({
       path: ['max'],
     }),
   handSequence: HandSequenceSpecSchema,
-  trump: z.strictObject({ source: z.literal('next-stock-card-or-dealer-last') }),
+  trump: z.strictObject({
+    source: z.literal('next-stock-card-or-dealer-last'),
+    noTrumpOnMaxHand: z.boolean().optional(),
+  }),
   bidding: z.strictObject({
     dealerRestriction: z.boolean(),
     dealerRestrictionExemptCardCounts: z.array(positiveInt),
   }),
   play: z.strictObject({
     mustFollowSuit: z.literal(true),
-    mustTrumpWhenVoid: z.literal(true),
+    mustTrumpWhenVoid: z.boolean(),
     mustBeatLedSuit: z.boolean(),
     beatNotRequiredAfterTrumped: z.boolean(),
     mustOvertrump: z.boolean(),
@@ -186,26 +189,33 @@ export const TrickPlaySchema = z.strictObject({
 });
 
 /** The hand in progress. `bids[i]` is `null` until seat `i` bids; `lastTrick` is optional. */
-export const HandStateSchema = z.strictObject({
-  cardsPerPlayer: positiveInt,
-  dealer: nonNegativeInt,
-  trumpCard: CardSchema,
-  trumpCardInDealerHand: z.boolean(),
-  trumpSuit: knownSuit,
-  hands: z.array(z.array(CardSchema)),
-  bids: z.array(nonNegativeInt.nullable()),
-  tricksWon: z.array(nonNegativeInt),
-  currentTrick: z.strictObject({ leader: nonNegativeInt, plays: z.array(TrickPlaySchema) }),
-  lastTrick: z.strictObject({ winner: nonNegativeInt, plays: z.array(TrickPlaySchema) }).optional(),
-  toAct: nonNegativeInt,
-});
+export const HandStateSchema = z
+  .strictObject({
+    cardsPerPlayer: positiveInt,
+    dealer: nonNegativeInt,
+    trumpCard: CardSchema.nullable(),
+    trumpCardInDealerHand: z.boolean(),
+    trumpSuit: knownSuit.nullable(),
+    hands: z.array(z.array(CardSchema)),
+    bids: z.array(nonNegativeInt.nullable()),
+    tricksWon: z.array(nonNegativeInt),
+    currentTrick: z.strictObject({ leader: nonNegativeInt, plays: z.array(TrickPlaySchema) }),
+    lastTrick: z
+      .strictObject({ winner: nonNegativeInt, plays: z.array(TrickPlaySchema) })
+      .optional(),
+    toAct: nonNegativeInt,
+  })
+  .refine((hand) => (hand.trumpCard === null) === (hand.trumpSuit === null), {
+    message: 'trumpCard and trumpSuit must both be null or both be set',
+    path: ['trumpSuit'],
+  });
 
 /** The outcome of a completed hand: every seat's bid and tricks taken. */
 export const HandResultSchema = z.strictObject({
   handIndex: nonNegativeInt,
   cardsPerPlayer: positiveInt,
   dealer: nonNegativeInt,
-  trumpSuit: knownSuit,
+  trumpSuit: knownSuit.nullable(),
   bids: z.array(nonNegativeInt),
   tricks: z.array(nonNegativeInt),
 });
@@ -242,7 +252,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
     handIndex: nonNegativeInt,
     dealer: nonNegativeInt,
     cardsPerPlayer: positiveInt,
-    trumpCard: CardSchema,
+    trumpCard: CardSchema.nullable(),
     trumpCardInDealerHand: z.boolean(),
   }),
   z.strictObject({ type: z.literal('bid-made'), seat: nonNegativeInt, tricks: nonNegativeInt }),

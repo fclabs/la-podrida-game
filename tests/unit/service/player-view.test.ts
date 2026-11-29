@@ -47,7 +47,7 @@ function collectKeys(value: unknown, out = new Set<string>()): Set<string> {
 /** Ids of view cards held in another seat's hand, other than the trump card (empty = no leak). */
 function leakedCards(state: GameState, view: PlayerView, viewer: number | 'spectator'): string[] {
   if (state.hand === null) return [];
-  const trump = cardId(state.hand.trumpCard);
+  const trump = state.hand.trumpCard === null ? null : cardId(state.hand.trumpCard);
   const others = new Set<string>();
   state.hand.hands.forEach((cards, seat) => {
     if (seat !== viewer) for (const c of cards) if (cardId(c) !== trump) others.add(cardId(c));
@@ -112,10 +112,10 @@ describe('VC-405 no view leaks another hand, the seed, the rules or aiDecisionCo
   );
   const viewers: (number | 'spectator')[] = [0, 1, 2, 3, 'spectator'];
 
-  it('the game covers a stock-trump hand and a whole-deck hand', () => {
+  it('the game covers a stock-trump hand and a no-trump whole-deck hand', () => {
     const hands = game.states.flatMap((s) => (s.hand === null ? [] : [s.hand]));
     expect(hands.some((h) => !h.trumpCardInDealerHand)).toBe(true);
-    expect(hands.some((h) => h.trumpCardInDealerHand && h.cardsPerPlayer === 13)).toBe(true);
+    expect(hands.some((h) => h.trumpCard === null && h.cardsPerPlayer === 13)).toBe(true);
     expect(game.final.phase).toBe('game-over');
   });
 

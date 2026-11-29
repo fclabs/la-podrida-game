@@ -15,7 +15,7 @@ import type {
 import { legalBids } from './bidding';
 import { legalPlays } from './play';
 import { deriveRng } from './rng';
-import { expandHandSequence } from './sequence';
+import { expandHandSequence, maxCardsPerPlayer } from './sequence';
 import { trickWinner } from './trick';
 
 /**
@@ -123,7 +123,9 @@ function nextSeat(seat: number, seatCount: number): number {
  * Uses the deal stream `deriveRng(seed, 'deal', handIndex)`: for hand 0 (`previousDealer` `null`)
  * the dealer is `int(0, N − 1)` drawn before the shuffle; otherwise it is `next(previousDealer)`.
  * Card `k` of the shuffled `buildDeck(rules.deck, N)` goes to seat `(dealer + 1 + k) mod N`; the
- * trump card is the next stock card, or the dealer's last card when the whole deck is dealt.
+ * trump card is the next stock card, or the dealer's last card when the whole deck is dealt. A max
+ * hand (`cardsPerPlayer === maxCardsPerPlayer`) under `trump.noTrumpOnMaxHand` has no trump (null
+ * card and suit, `trumpCardInDealerHand` false); the shuffle and the deal are unchanged.
  * Hands are sorted by suit (`rules.deck.suits` order), then rank high→low. Reads only `seed`,
  * `rules`, `seats.length` and `handPlan` from `state`; never mutates it.
  */
@@ -141,8 +143,11 @@ function dealHand(state: GameState, handIndex: number, previousDealer: number | 
   for (let k = 0; k < dealt; k++) {
     hands[(dealer + 1 + k) % seatCount].push(shuffled[k]);
   }
-  const trumpCardInDealerHand = dealt === shuffled.length;
-  const trumpCard = { ...shuffled[trumpCardInDealerHand ? dealt - 1 : dealt] };
+  const noTrump =
+    rules.trump.noTrumpOnMaxHand === true &&
+    cardsPerPlayer === maxCardsPerPlayer(rules.deck, seatCount);
+  const trumpCardInDealerHand = !noTrump && dealt === shuffled.length;
+  const trumpCard = noTrump ? null : { ...shuffled[trumpCardInDealerHand ? dealt - 1 : dealt] };
 
   const suitOrder = rules.deck.suits;
   for (const hand of hands) {
@@ -159,7 +164,7 @@ function dealHand(state: GameState, handIndex: number, previousDealer: number | 
     dealer,
     trumpCard,
     trumpCardInDealerHand,
-    trumpSuit: trumpCard.suit,
+    trumpSuit: trumpCard === null ? null : trumpCard.suit,
     hands,
     bids: Array.from({ length: seatCount }, () => null),
     tricksWon: Array.from({ length: seatCount }, () => 0),
@@ -175,7 +180,7 @@ function handDealtEvent(handIndex: number, hand: HandState): GameEvent {
     handIndex,
     dealer: hand.dealer,
     cardsPerPlayer: hand.cardsPerPlayer,
-    trumpCard: { ...hand.trumpCard },
+    trumpCard: hand.trumpCard === null ? null : { ...hand.trumpCard },
     trumpCardInDealerHand: hand.trumpCardInDealerHand,
   };
 }

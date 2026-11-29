@@ -91,11 +91,11 @@ type ExpRuleSet = {
   deck: ExpDeckDefinition;
   players: { min: number; max: number };
   handSequence: ExpHandSequenceSpec;
-  trump: { source: 'next-stock-card-or-dealer-last' };
+  trump: { source: 'next-stock-card-or-dealer-last'; noTrumpOnMaxHand?: boolean };
   bidding: { dealerRestriction: boolean; dealerRestrictionExemptCardCounts: number[] };
   play: {
     mustFollowSuit: true;
-    mustTrumpWhenVoid: true;
+    mustTrumpWhenVoid: boolean;
     mustBeatLedSuit: boolean;
     beatNotRequiredAfterTrumped: boolean;
     mustOvertrump: boolean;
@@ -120,9 +120,9 @@ type ExpTrickPlay = { seat: number; card: ExpCard };
 type ExpHandState = {
   cardsPerPlayer: number;
   dealer: number;
-  trumpCard: ExpCard;
+  trumpCard: ExpCard | null;
   trumpCardInDealerHand: boolean;
-  trumpSuit: string;
+  trumpSuit: string | null;
   hands: ExpCard[][];
   bids: (number | null)[];
   tricksWon: number[];
@@ -135,7 +135,7 @@ type ExpHandResult = {
   handIndex: number;
   cardsPerPlayer: number;
   dealer: number;
-  trumpSuit: string;
+  trumpSuit: string | null;
   bids: number[];
   tricks: number[];
 };
@@ -162,7 +162,7 @@ type ExpGameEvent =
       handIndex: number;
       dealer: number;
       cardsPerPlayer: number;
-      trumpCard: ExpCard;
+      trumpCard: ExpCard | null;
       trumpCardInDealerHand: boolean;
     }
   | { type: 'bid-made'; seat: number; tricks: number }

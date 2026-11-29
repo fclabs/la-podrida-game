@@ -166,14 +166,16 @@ describe('hidden columns', () => {
           ...row.cards_played_this_hand,
           ...row.hidden_stock_left,
         ];
-        if (!row.trump_in_dealer_hand) all.push(row.trump_card as string);
+        // A no-trump hand (argentina-fidepo max hands) has no trump card to account for.
+        if (row.trump_card !== null && !row.trump_in_dealer_hand) all.push(row.trump_card);
         expect(new Set(all).size).toBe(all.length);
         expect([...all].sort()).toEqual([...deck].sort());
         // Stock is in deck order.
         const positions = row.hidden_stock_left.map((id) => deck.indexOf(id));
         expect([...positions].sort((a, b) => a - b)).toEqual(positions);
         expect(row.hidden_stock_left).not.toContain(row.trump_card);
-        const expected = deck.length - n * row.cards_dealt - (row.trump_in_dealer_hand ? 0 : 1);
+        const hasStockTrump = row.trump_card !== null && !row.trump_in_dealer_hand;
+        const expected = deck.length - n * row.cards_dealt - (hasStockTrump ? 1 : 0);
         expect(row.hidden_stock_left.length).toBe(expected);
         if (row.trump_in_dealer_hand) sawInDealer = true;
         else sawStock = true;

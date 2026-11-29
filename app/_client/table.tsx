@@ -72,6 +72,11 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
               {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
             </div>
           )}
+          {model.trumpCard === null && model.dealt && !model.over && (
+            <div className={styles.trump} data-part="trump">
+              <span>{COPY.noTrump}</span>
+            </div>
+          )}
 
           <div className={styles.pile} data-part="trick-pile">
             <TrickPile

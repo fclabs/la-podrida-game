@@ -60,14 +60,14 @@ export function buildTables(input: BuildTablesInput): GameTables {
   // Deal columns of every hand, by hand index.
   const deals = new Map<
     number,
-    { cards: number; dealer: number; trump: string; inHand: boolean }
+    { cards: number; dealer: number; trump: string | null; inHand: boolean }
   >();
   if (initial.hand !== null) {
     const h = initial.hand;
     deals.set(initial.handIndex, {
       cards: h.cardsPerPlayer,
       dealer: h.dealer,
-      trump: cardId(h.trumpCard),
+      trump: h.trumpCard === null ? null : cardId(h.trumpCard),
       inHand: h.trumpCardInDealerHand,
     });
   }
@@ -76,7 +76,7 @@ export function buildTables(input: BuildTablesInput): GameTables {
       deals.set(e.handIndex, {
         cards: e.cardsPerPlayer,
         dealer: e.dealer,
-        trump: cardId(e.trumpCard),
+        trump: e.trumpCard === null ? null : cardId(e.trumpCard),
         inHand: e.trumpCardInDealerHand,
       });
     }

@@ -20,7 +20,7 @@ import {
 } from '@/src/engine/engine';
 import { deriveRng } from '@/src/engine/rng';
 import { expandHandSequence } from '@/src/engine/sequence';
-import { cards, makeSeats, newGame, rulesWith, trick, withHand } from './helpers';
+import { cards, legacyRules, makeSeats, newGame, rulesWith, trick, withHand } from './helpers';
 
 const RAW = 2 ** 32 - 1;
 
@@ -31,7 +31,7 @@ function rawOutputs(rng: Rng, count: number): number[] {
 function validInput(overrides: Partial<CreateGameInput> = {}): CreateGameInput {
   return {
     gameId: 'game-1',
-    rules: getPreset('argentina-fidepo'),
+    rules: legacyRules('argentina-fidepo'),
     seats: makeSeats(4),
     seed: 'seed-1',
     ...overrides,
@@ -174,7 +174,7 @@ describe('VC-212 createGame builds the initial state and events', () => {
     });
     expect(state.handPlan).toHaveLength(22);
     expect(state.handPlan).toEqual(expandHandSequence(input.rules, 4));
-    expect(state.rules).toEqual(getPreset('argentina-fidepo'));
+    expect(state.rules).toEqual(legacyRules('argentina-fidepo'));
     expect(state.seats).toEqual(makeSeats(4));
     expect(state.hand).not.toBeNull();
 
@@ -276,7 +276,7 @@ describe('VC-214 hand 0 deal (independent recomputation)', () => {
     expect(hand.bids).toEqual(Array(players).fill(null));
     expect(hand.tricksWon).toEqual(Array(players).fill(0));
     expect('lastTrick' in hand).toBe(false);
-    expect(hand.trumpSuit).toBe(hand.trumpCard.suit);
+    expect(hand.trumpSuit).toBe(hand.trumpCard!.suit);
   });
 });
 
@@ -287,9 +287,9 @@ describe('VC-215 trump card from the stock', () => {
       const hand = state.hand!;
       expect(hand.cardsPerPlayer).toBe(17);
       expect(hand.trumpCardInDealerHand).toBe(false);
-      const trumpId = cardId(hand.trumpCard);
+      const trumpId = cardId(hand.trumpCard!);
       for (const h of hand.hands) expect(h.map(cardId)).not.toContain(trumpId);
-      expect(hand.trumpSuit).toBe(hand.trumpCard.suit);
+      expect(hand.trumpSuit).toBe(hand.trumpCard!.suit);
 
       // The trump is shuffled card N·c (the next stock card).
       const rng = deriveRng(seed, 'deal', 0);

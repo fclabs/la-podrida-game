@@ -27,6 +27,7 @@ export const COPY = {
   seatBid: 'Pedido',
   seatTricks: 'Bazas',
   trumpLabel: 'Triunfo',
+  noTrump: 'Sin triunfo',
   currentTrickLabel: 'Baza actual',
   lastTrickLabel: 'Última baza',
   lastTrickWinner: (name: string): string => `Ganó ${name}`,
@@ -90,10 +91,10 @@ export const COPY = {
   rulesTitle: 'Cómo se juega',
   nameHelper: 'Escribí tu nombre para empezar.',
   rulesParagraphs: [
-    'Se reparten cartas y se da vuelta una: su palo es el triunfo.',
+    'Se reparten cartas y se da vuelta una: su palo es el triunfo. Las manos suben de 1 carta hasta el máximo, hay una mano más con el máximo y luego bajan hasta 1: tres manos con el máximo de cartas, que se juegan sin triunfo.',
     'Cada jugador pide cuántas bazas cree que va a ganar, empezando por el de al lado del repartidor. El repartidor pide último.',
     'El repartidor no puede pedir un número que haga que los pedidos sumen exactamente las bazas de la mano: así siempre alguien se pasa. Ese número aparece tachado.',
-    'Hay que seguir el palo; si no tenés, jugás triunfo, y si no, cualquier carta. Gana la baza la carta más alta del palo o el triunfo más alto.',
+    'Hay que seguir el palo; si no tenés, jugás la carta que quieras, triunfo o no. Gana la baza el triunfo más alto o, si no hay triunfo, la carta más alta del palo.',
     'Cumplir exactamente tu pedido suma puntos; la Planilla muestra cada mano.',
   ],
   liveStatus: {

@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CardView } from '@/app/_client/card-view';
 import { COPY } from '@/app/_client/copy';
-import { viewToDisplay } from '@/app/_client/display';
+import { applyEvent, emptyTable, viewToDisplay } from '@/app/_client/display';
 import { Table } from '@/app/_client/table';
 import { card, makeView } from './support/fixtures';
 
@@ -153,5 +153,63 @@ describe('CardView (VC-944, render part)', () => {
     render(<CardView card={card('R', 'C')} deck="spanish-40" />);
     expect(screen.getByRole('img', { name: 'Rey de copas' })).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('Sin triunfo (VC-1462, FR-1452)', () => {
+  const noTrump = () => screen.queryByText(COPY.noTrump);
+  const trump = () => screen.queryByText(COPY.trumpLabel);
+
+  it('shows Sin triunfo and no trump card for a dealt hand with null trump', () => {
+    const view = makeView({ trumpCard: null, trumpCardInDealerHand: false });
+    render(<Table model={viewToDisplay(view)} toAct={0} deck="french-52" />);
+    expect(COPY.noTrump).toBe('Sin triunfo');
+    expect(noTrump()).toBeTruthy();
+    expect(trump()).toBeNull();
+    expect(screen.queryByRole('img', { name: '9 de corazones' })).toBeNull();
+  });
+
+  it('shows Triunfo and no Sin triunfo with a trump card', () => {
+    render(<Table model={viewToDisplay(makeView())} toAct={0} deck="french-52" />);
+    expect(trump()).toBeTruthy();
+    expect(noTrump()).toBeNull();
+  });
+
+  it('shows neither before the first deal', () => {
+    const view = makeView({ trumpCard: null });
+    render(<Table model={emptyTable(view)} toAct={null} deck="french-52" />);
+    expect(trump()).toBeNull();
+    expect(noTrump()).toBeNull();
+  });
+
+  it('shows neither at game over (view phase and game-over event)', () => {
+    const over = makeView({ phase: 'game-over', trumpCard: null, toAct: null });
+    const { unmount } = render(<Table model={viewToDisplay(over)} toAct={null} deck="french-52" />);
+    expect(viewToDisplay(over).over).toBe(true);
+    expect(trump()).toBeNull();
+    expect(noTrump()).toBeNull();
+    unmount();
+
+    const playing = makeView({ trumpCard: null });
+    const model = applyEvent(viewToDisplay(playing), { type: 'game-over' } as never, over);
+    expect(model.over).toBe(true);
+    render(<Table model={model} toAct={null} deck="french-52" />);
+    expect(noTrump()).toBeNull();
+  });
+});
+
+describe('Rules text (VC-1461, FR-1451)', () => {
+  it('describes the new sequence, no-trump max hands and free void play, and none of the old rules', () => {
+    const text = COPY.rulesParagraphs.join(' ');
+    expect(text).toContain('tres manos con el máximo de cartas');
+    expect(text).toContain('sin triunfo');
+    expect(text).toContain('la carta que quieras, triunfo o no');
+    for (const gone of [
+      'baja desde el máximo hasta 5',
+      'manos de 4 cartas',
+      'tenés que jugar un triunfo',
+      'si no tenés, jugás triunfo',
+    ])
+      expect(text).not.toContain(gone);
   });
 });

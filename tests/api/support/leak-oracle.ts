@@ -28,6 +28,8 @@ export interface LeakCheckResult {
   stockTrump: boolean;
   /** The update's hand dealt the whole deck (`trumpCardInDealerHand`). */
   fullDeal: boolean;
+  /** The update's hand is a no-trump hand (`trumpCard` null, spec 14). */
+  noTrump: boolean;
 }
 
 /** Keys that must not appear at any depth of any body. */
@@ -160,7 +162,7 @@ export async function assertNoLeak(body: Json, ctx: LeakContext): Promise<LeakCh
   expect(serialized.includes(ctx.seatToken), 'the seat token').toBe(ctx.allowToken);
 
   const raw = updateOf(body);
-  if (raw === null) return { kind: 'none', stockTrump: false, fullDeal: false };
+  if (raw === null) return { kind: 'none', stockTrump: false, fullDeal: false, noTrump: false };
 
   // The update's shape and freshness.
   expect(isPlainObject(raw), 'the update is an object').toBe(true);
@@ -176,7 +178,8 @@ export async function assertNoLeak(body: Json, ctx: LeakContext): Promise<LeakCh
     for (const [key, value] of Object.entries(event)) {
       const path = `events[${i}](${event.type}).${key}`;
       if (key === allowed) {
-        expect(isCardObject(value), `${path} is a card`).toBe(true);
+        // A no-trump hand's `hand-dealt` carries `trumpCard: null` (spec 14).
+        if (value !== null) expect(isCardObject(value), `${path} is a card`).toBe(true);
       } else {
         expect(cardPaths(value, path)).toEqual([]);
       }
@@ -194,7 +197,7 @@ export async function assertNoLeak(body: Json, ctx: LeakContext): Promise<LeakCh
   if (hand === null) {
     expect(view.trumpCard).toBeNull();
     expect(view.yourHand).toEqual([]);
-    return { kind: 'game-over', stockTrump: false, fullDeal: false };
+    return { kind: 'game-over', stockTrump: false, fullDeal: false, noTrump: false };
   }
 
   expect(view.yourHand).toEqual(hand.hands[ctx.seat]);
@@ -217,9 +220,14 @@ export async function assertNoLeak(body: Json, ctx: LeakContext): Promise<LeakCh
     buildDeck(state.rules.deck, state.seats.length).length -
       state.seats.length * hand.cardsPerPlayer,
   );
-  expect(forbidden.has(cardKey(hand.trumpCard)), 'trump in stock').toBe(
-    !hand.trumpCardInDealerHand,
-  );
+  if (hand.trumpCard === null) {
+    // A no-trump hand (spec 14): no card is turned up, so the stock is entirely hidden.
+    expect(hand.trumpCardInDealerHand, 'no trump card in the dealer hand').toBe(false);
+  } else {
+    expect(forbidden.has(cardKey(hand.trumpCard)), 'trump in stock').toBe(
+      !hand.trumpCardInDealerHand,
+    );
+  }
   hand.hands.forEach((cards, seat) => {
     if (seat !== ctx.seat) for (const card of cards) forbidden.add(cardKey(card));
   });
@@ -233,7 +241,8 @@ export async function assertNoLeak(body: Json, ctx: LeakContext): Promise<LeakCh
 
   return {
     kind: 'in-progress',
-    stockTrump: !hand.trumpCardInDealerHand,
+    stockTrump: hand.trumpCard !== null && !hand.trumpCardInDealerHand,
     fullDeal: hand.trumpCardInDealerHand,
+    noTrump: hand.trumpCard === null,
   };
 }

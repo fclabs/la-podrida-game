@@ -58,7 +58,7 @@ const viewers = (n: number): (number | 'spectator')[] => [
  */
 function leakedCards(state: GameState, view: TableView, viewer: number | 'spectator'): string[] {
   if (state.hand === null) return [];
-  const trump = cardId(state.hand.trumpCard);
+  const trump = cardId(state.hand.trumpCard!);
   const others = new Set<string>();
   state.hand.hands.forEach((cards, seat) => {
     if (seat !== viewer) for (const id of ids(cards)) if (id !== trump) others.add(id);
@@ -106,7 +106,7 @@ describe('VC-216 whole-deck hand: the dealer’s trump is shown, nothing else of
     const hand = state.hand!;
     expect(hand.cardsPerPlayer).toBe(13);
     expect(hand.trumpCardInDealerHand).toBe(true);
-    const trump = cardId(hand.trumpCard);
+    const trump = cardId(hand.trumpCard!);
     const dealerCards = new Set(ids(hand.hands[hand.dealer]));
     expect(dealerCards.has(trump)).toBe(true);
 
@@ -318,7 +318,7 @@ describe('VC-230 no view of any state leaks hidden cards, the seed, the rules or
             ...ids(viewer === 'spectator' ? [] : state.hand.hands[viewer]),
             ...ids(state.hand.currentTrick.plays.map((p) => p.card)),
             ...ids((state.hand.lastTrick?.plays ?? []).map((p) => p.card)),
-            cardId(state.hand.trumpCard),
+            cardId(state.hand.trumpCard!),
           ]);
           for (const id of ids(collectCards(view))) expect(allowed.has(id)).toBe(true);
         } else {

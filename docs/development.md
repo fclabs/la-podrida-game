@@ -276,7 +276,8 @@ A `RuleSet` is plain JSON data (no functions, classes or `undefined`) because ea
 
 - **Getting a preset.** `getPreset(id)` returns a fresh deep copy every time, so callers may change the result without affecting anyone else. `PRESET_IDS` lists the four ids in canonical order (`argentina-fidepo`, `spain-ludoteka`, `gamerules`, `mexico-bazas`) and `DEFAULT_PRESET_ID` is `argentina-fidepo`. Any other string, including `'__proto__'` or `'toString'`, throws `UnknownPresetError`.
 - **Reading a preset.** Every field of every preset is set explicitly; nothing falls back to a default. Some flags only matter when another flag is on: `beatNotRequiredAfterTrumped` qualifies `mustBeatLedSuit`, and `whenCannotOvertrump` qualifies `mustOvertrump`. When the qualified flag is `false` the engine ignores the dependent one, but it still carries a fixed value (marked `// unused` in `presets.ts`) so that presets stay comparable side by side. The values and their sources are in [`design.md`](./design.md) §4.2.
-- **Hand sequences** are short lists of `range` and `repeat` segments whose bounds may be a number, `'max'` (cards per player when the whole deck is dealt), `{ min: [n, 'max'] }` (= min(n, max)) or `{ offset: ['max', n] }` (= max + n, with n ≤ 0). The offset bound is how `spain-ludoteka` stops its ramps at `max − 1`, so it plays exactly N hands at `max`. [`design.md`](./design.md) §4.3 lists all four sequences and the number of hands each one gives per player count. Turning a sequence into a list of card counts is the engine's job (`expandHandSequence`, §10.1).
+- **Hand sequences** are short lists of `range` and `repeat` segments whose bounds may be a number, `'max'` (cards per player when the whole deck is dealt), `{ min: [n, 'max'] }` (= min(n, max)) or `{ offset: ['max', n] }` (= max + n, with n ≤ 0). The offset bound is how `spain-ludoteka` stops its ramps at `max − 1`, so it plays exactly N hands at `max`; the default `argentina-fidepo` is `range 1→'max'`, `repeat 'max' × 1`, `range 'max'→1`, which gives exactly three `max` hands. [`design.md`](./design.md) §4.3 lists all four sequences and the number of hands each one gives per player count. Turning a sequence into a list of card counts is the engine's job (`expandHandSequence`, §10.1).
+- **Two flags change how a hand is played.** `play.mustTrumpWhenVoid` is a boolean: `true` (every preset but the default) forces a seat void in the led suit to trump, `false` lets it play any card, trumps included. `trump.noTrumpOnMaxHand` is optional: when `true`, a hand whose card count equals `maxCardsPerPlayer(deck, N)` is played without trump. Only `argentina-fidepo` sets either (`false` and `true`); the other three presets have no `noTrumpOnMaxHand` key at all, because every field is set explicitly and the absent key means "false" only for old stored rule sets. Details and reasons: §10.9.
 - **Adding or changing a preset** is a design change first: update the preset table in `design.md` §4.2–4.3, then:
   1. add the id to `PresetIdSchema` in `schemas.ts`; that single list feeds the `PresetId` type, `PRESET_IDS` and `RuleSet.id` validation;
   2. add a constant in `presets.ts` with **every** `RuleSet` field spelled out (mark ignored flags `// unused`), using `structuredClone(FRENCH_52)` or `structuredClone(SPANISH_40)` for the deck, and register it in the `PRESETS` map (its `Record<PresetId, RuleSet>` type rejects a missing preset);
@@ -291,6 +292,7 @@ How the schemas behave:
 
 - **Strict at every level.** Every object, including each variant of a union, is a `z.strictObject`, so unknown keys are rejected. Every field is required except `SeatInfo.strategy` and `HandState.lastTrick`; `GameState.hand` must be present but may be `null`.
 - **Cards are validated as strings, not enums.** `CardSchema` refines `z.string()` to the union of both decks' suits (`KNOWN_SUITS`: `S H D C O E B`) and ranks (`KNOWN_RANKS`: `A K Q J 10 … 2 R C S`). Using `z.enum` would turn `Suit` and `Rank` into literal unions; with refined strings they stay `string`, because decks are data, not types. The same check applies to `trumpSuit`.
+- **The trump can be absent.** `HandState.trumpCard` and `trumpSuit` are nullable, with a refinement that both are `null` or both are set (a hand with a trump card but no suit, or the reverse, does not parse). `HandResult.trumpSuit` and the `hand-dealt` event's `trumpCard` are nullable too. `HandStateSchema` therefore carries a `.refine`; `GameStateSchema` still embeds it through `.nullable()`.
 - **Shape, not game consistency.** `GameStateSchema` checks that a card is a card of *some* deck, that counts and indexes are non-negative integers (`cardsPerPlayer`, `handPlan` entries and `trickNumber` are ≥ 1), that `gameId` and `seed` are non-empty and that `schemaVersion` is `1`. Whether a card belongs to *this* game's deck, whether array lengths match the seat count, or whether the phase agrees with the hand are engine invariants (`checkInvariants`, §10.4).
 - **`removeRanksForPlayers` keys** must match `^[1-9][0-9]*$` and are kept as strings (`"03"` and `"0"` are rejected), and every removed rank must be in the same deck.
 - **`Phase` is `GameState['phase']`**, so the phase list exists only once, in `GameStateSchema`.
@@ -341,7 +343,7 @@ Import from each module directly (`import { createGame } from '@/src/engine/engi
 | `@/src/engine/sequence` | `maxCardsPerPlayer(deck, players)`, `expandHandSequence(rules, players)` | Turns a rule set's hand sequence into the game's `handPlan` (cards per hand). Throws `RangeError` naming the offending value for a player count outside `rules.players` or a count `< 1` or `> max`. |
 | `@/src/engine/bidding` | `legalBids(hand, seat, rules)` | Bids `0 … cardsPerPlayer` ascending, minus the dealer's forbidden value (*sucias*) when the restriction applies ([`design.md`](./design.md) §5.3). |
 | `@/src/engine/play` | `legalPlays(hand, seat, rules, deck)` | The cards a seat may play, in hand order, for every combination of the play flags ([`design.md`](./design.md) §5.4). |
-| `@/src/engine/trick` | `trickWinner(plays, trumpSuit, deck)` | The seat (not the play index) of the highest trump, else of the highest card of the led suit. |
+| `@/src/engine/trick` | `trickWinner(plays, trumpSuit, deck)` | The seat (not the play index) of the highest trump, else of the highest card of the led suit. `trumpSuit` may be `null` (a no-trump hand): then only the led suit can win. |
 | `@/src/engine/engine` | `ENGINE_VERSION`, `IllegalMoveError`, `IllegalMoveReason`, `InvalidGameSetupError`, `CreateGameInput`, `createGame`, `currentActor`, `legalMoves`, `applyMove`, `aiRng` | The engine proper: creation and validation, dealing, turn order, legal moves with their ids, applying moves, transitions and events. |
 | `@/src/engine/view` | `tableViewFor(state, seat \| 'spectator')` | The per-seat `TableView`: everything a seat may see, nothing it may not. |
 | `@/src/engine/invariants` | `checkInvariants(state)` | Returns one message per violated game-state rule (`[]` when valid). |
@@ -399,7 +401,7 @@ const view = tableViewFor(state, 0); // what seat 0 may see; 'spectator' for a s
 
 **AI randomness.** `aiRng(state, seat)` returns the AI stream for that seat's next decision, `deriveRng(state.seed, 'ai', seat, state.aiDecisionCount)`. The engine itself never draws from it; it is for the AI player deciding the move. Because `aiDecisionCount` increases with every AI move, each decision gets a fresh stream, and replaying the same moves recreates the same streams.
 
-**Building a view.** `tableViewFor(state, seat)` (or `'spectator'`) returns the viewer's own hand, every seat's card count, bid and tricks won, the current and last trick, the dealer, the trump card and whose turn it is. It never contains another seat's cards, except the trump card when the whole deck was dealt (shown to everyone, still in the dealer's hand), and never the seed, the rules, `aiDecisionCount` or any undealt card. At game over (`hand` is `null`) it has no trump, trick or hand, every seat shows `cardCount 0`, `bid null`, `tricksWon 0`, and `dealer` is the dealer of the last completed hand. Every array and card in a view is a fresh copy (cards are copied field by field as `{ suit, rank }`), so a caller may mutate or extend a view (for example into a `PlayerView` with the scoreboard) without cloning it and without corrupting the state.
+**Building a view.** `tableViewFor(state, seat)` (or `'spectator'`) returns the viewer's own hand, every seat's card count, bid and tricks won, the current and last trick, the dealer, the trump card (`null` during a no-trump hand, with `trumpCardInDealerHand` `false`) and whose turn it is. It never contains another seat's cards, except the trump card when the whole deck was dealt (shown to everyone, still in the dealer's hand), and never the seed, the rules, `aiDecisionCount` or any undealt card. At game over (`hand` is `null`) it has no trump, trick or hand, every seat shows `cardCount 0`, `bid null`, `tricksWon 0`, and `dealer` is the dealer of the last completed hand. Every array and card in a view is a fresh copy (cards are copied field by field as `{ suit, rank }`), so a caller may mutate or extend a view (for example into a `PlayerView` with the scoreboard) without cloning it and without corrupting the state.
 
 ### 10.3 Determinism rules
 
@@ -442,9 +444,11 @@ Some checks are skipped so that no check runs on data it cannot handle, and so t
 
 `ENGINE_VERSION` (exported from `@/src/engine/engine`, currently `1`) identifies the engine's behaviour. A stored game can only be replayed by the engine version that created it, so the version is saved with each game's metadata ([`architecture.md`](./architecture.md) §6.2).
 
+`ENGINE_VERSION` stays `1` although the engine learned two new behaviours (`mustTrumpWhenVoid: false` and `noTrumpOnMaxHand`). It works this way because the new code paths run only when `mustTrumpWhenVoid` is `false` or `noTrumpOnMaxHand` is `true`, and no rule set stored before them has either value: every old game, including one created with the old `argentina-fidepo`, deals and plays exactly as before and replays to the same states. A new default preset changes only the rules a *new* game stores; it is not an engine change.
+
 **Bump it by 1 with any change that alters the deals or move outcomes for an existing seed and move sequence.** For example: the RNG, the stream derivation or its labels; the deck order or `buildDeck`; the dealing order, trump choice or hand sorting; the legal bids or plays; trick resolution; hand-sequence expansion; any transition. Refactors, new exports, error messages and view changes that leave every state and event the same do not need a bump.
 
-**The tripwire.** `tests/unit/engine/golden.test.ts` pins, as literals that are never recomputed, the hand-0 dealer, trump card and hands, and the full `completedHands` of an `argentina-fidepo` 4-seat game with seed `golden-seed` played by first legal move. If a change makes it fail, that change alters behaviour: either it is a bug, or you must bump `ENGINE_VERSION` (and `GOLDEN_ENGINE_VERSION` in the test) and only then update the literals. The fixture covers dealing, sorting and French-deck trick resolution on that path; other paths (Spanish deck, other play flags, other presets) are covered by the tests that recompute expected values and by code review, so a green golden test does not prove a change is behaviour-neutral.
+**The tripwire.** `tests/unit/engine/golden.test.ts` pins, as literals that are never recomputed, the hand-0 dealer, trump card and hands, and the full `completedHands` of an `argentina-fidepo` 4-seat game with seed `golden-seed` played by first legal move. The game is built from the pinned legacy rules (`LEGACY_PRESETS['argentina-fidepo']`, see §10.9), not from `getPreset`, so the literals keep guarding the forced-trump path of the old rule set after the shipped default changed; they were not edited when the default changed. If a change makes it fail, that change alters behaviour: either it is a bug, or you must bump `ENGINE_VERSION` (and `GOLDEN_ENGINE_VERSION` in the test) and only then update the literals. The fixture covers dealing, sorting and French-deck trick resolution on that path; other paths (Spanish deck, other play flags, other presets, no-trump hands and the free void rule) are covered by the tests that recompute expected values and by code review, so a green golden test does not prove a change is behaviour-neutral.
 
 ### 10.6 The `@noble/hashes` dependency
 
@@ -461,12 +465,13 @@ Engine tests live in `tests/unit/engine/<topic>.test.ts`; each file names the re
 | `rng.test.ts`, `sequence.test.ts`, `bidding.test.ts`, `play.test.ts`, `trick.test.ts` | The building blocks. `sequence.test.ts` holds every preset's hand plan as a literal array; `play.test.ts` runs each case under every combination of the play flags. |
 | `engine-create.test.ts`, `engine-apply.test.ts` | Creation and validation, dealing, legal moves and ids, move errors, transitions, events, immutability. |
 | `determinism.test.ts` | Two runs give identical states and events; replaying the move events reproduces the game; deals do not depend on the moves chosen. |
-| `golden.test.ts` | The `ENGINE_VERSION` tripwire (§10.5). |
+| `golden.test.ts` | The `ENGINE_VERSION` tripwire (§10.5), on the pinned legacy `argentina-fidepo` rules. |
+| `void-and-no-trump.test.ts` | The two newer rule features with synthetic rule sets: free play when void (also under `mustTrumpWhenVoid: true`, which must stay forced), follow-suit unaffected, the no-trump deal for N = 3 to 6 (same cards with and without the flag), legal plays and trick winner without trump, null trump in events, results and views. |
 | `view.test.ts` | View contents, the game-over view, and a leak sweep over every state of a full game for every viewer. |
 | `invariants.test.ts` | Valid sweeps over full games for every preset, and one mutation per rule. |
-| `perf.test.ts` | One full `argentina-fidepo` 3-player game (29 hands, 981 moves) by first legal move, median of 5 timed runs after a warm-up, must take < 250 ms (it takes about 45 ms locally). Run it with `--silent=false` to see the timings. |
+| `perf.test.ts` | One full `argentina-fidepo` 3-player game (35 hands, 1074 moves) by first legal move, median of 5 timed runs after a warm-up, must take < 250 ms (it takes about 54 ms locally). Run it with `--silent=false` to see the timings. |
 
-Shared helpers live in `tests/unit/engine/helpers.ts` (not a `*.test.ts`, so not collected): card builders (`card('10S')`, `cards('KS AH 3H')`, `trick(leader, ids)`), `rulesWith(presetId, overrides)`, `makeHand`, `makeSeats(n, kinds)`, `newGame(presetId, players, seed)`, `withHand(state, overrides, phase)` for hand-built positions, and the game driver `playGame(start, policy = firstMove)`. `playGame` returns `{ states, events, moves, final }`, where `states[0]` is the start state, `moves[i]` (`{ seat, moveId, events }`) turned `states[i]` into `states[i + 1]`, and `final` is the game-over state; it throws if an actor has no legal move or a move cap is exceeded. Sweep tests iterate `game.states`; per-move checks use `game.moves`. Policies `firstMove` and `lastMove` pick the first or last legal move.
+Shared helpers live in `tests/unit/engine/helpers.ts` (not a `*.test.ts`, so not collected): card builders (`card('10S')`, `cards('KS AH 3H')`, `trick(leader, ids)`), `legacyRules(presetId)`, `rulesWith(presetId, overrides)`, `makeHand`, `makeSeats(n, kinds)`, `newGame(presetId, players, seed)`, `newShippedGame(presetId, players, seed)`, `withHand(state, overrides, phase)` for hand-built positions, and the game driver `playGame(start, policy = firstMove)`. `playGame` returns `{ states, events, moves, final }`, where `states[0]` is the start state, `moves[i]` (`{ seat, moveId, events }`) turned `states[i]` into `states[i + 1]`, and `final` is the game-over state; it throws if an actor has no legal move or a move cap is exceeded. Sweep tests iterate `game.states`; per-move checks use `game.moves`. Policies `firstMove` and `lastMove` pick the first or last legal move. `legacyRules`, `rulesWith` and `newGame` are **pinned to the legacy rules** (§10.9) so the many tests written around the old `argentina-fidepo` keep testing it; `newShippedGame` builds a game from `getPreset`, i.e. from the rules the app ships today, and is what the perf tests use.
 
 ### 10.8 Gotchas and limitations
 
@@ -475,12 +480,31 @@ Shared helpers live in `tests/unit/engine/helpers.ts` (not a `*.test.ts`, so not
 - **`helpers.ts` imports the engine**, so a broken `engine.ts` breaks every engine test file, not just the engine's own.
 - **`hand === null` means game over everywhere.** `currentActor` returns `null`, `applyMove` throws `'game-over'` and `tableViewFor` returns the game-over shape for a `null` hand even if `phase` says otherwise (and the game-over view's `dealer` falls back to 0 if `completedHands` is empty). Such malformed states are reported by `checkInvariants` (`(g)`, `(i)`), not by these functions.
 - **The seat-range check exists twice.** `view.ts` has a private copy of `engine.ts`'s private `assertSeatInRange` (same condition, same message), because exporting it would widen the engine's public API. Keep the two in sync, or export one and remove the other.
+- **A null trump means "no trump on the table" everywhere.** `legalPlays` treats a `null` `hand.trumpSuit` as having no trumps even when `mustTrumpWhenVoid` is `true`: a void seat gets its whole hand. No rule set stored before no-trump hands existed can reach that branch.
 - **`legalPlays` returns the hand's own card objects** (a new array, but not copied cards); never mutate them. `legalMoves` copies them into its moves.
 - **`legalPlays` and `trickWinner` assume the cards belong to `deck`**: `compareRanks` throws `InvalidCardError` otherwise. `trickWinner([])` throws `RangeError` (a trick has at least one play; the engine only calls it with a full trick).
 - **`rngFromSource` reads each draw as `next() >>> 0`**, the identity for valid uint32 values, so a stub that returns `-1` is read as `2^32 − 1` instead of producing out-of-range results. Stubs should still return uint32 values.
 - **`rng.int(0, 2 ** 32 − 1)` returns raw generator outputs** (nothing is rejected at that range); use it to compare streams in tests. `int` accepts any integer bounds, including unsafe integers beyond 2^53 where results are imprecise; the engine only uses small ranges.
 - **`checkInvariants` does not bound `cardsPerPlayer` by the deck.** A state with an oversized `cardsPerPlayer` that still passes `(c)` and `(h)` reports nothing (and `(f)` is skipped for it). It also does not check the `trumpCard` itself in `(a)`/`(b)`; when the trump is in the dealer's hand it is checked as one of the dealer's cards.
 - **Not in the engine:** scoring and `live` hand status (Score Engine, §11); `PlayerView`, players, strategies, the AI loop and the simulator (§12); seed generation and setting `version` (`GameService`, §15; the Game State Manager checks it, §14.7). Bid changes, revokes, target-score endings, tie-break hands and special hands are out of scope by design ([`design.md`](./design.md) §1.2, §4.2).
+
+### 10.9 No-trump hands and the void rule
+
+The default preset plays three hands without trump and lets a void seat play any card. These are the decisions behind it, each as "X works this way because Y".
+
+- **Both features are flags on the `RuleSet`, not special cases for a preset.** `trump.noTrumpOnMaxHand` and `play.mustTrumpWhenVoid` are read by `dealHand` and `legalPlays` from the rules stored in the game, because the engine is parameterized by rules (§9.3) and a game keeps the rules it was created with. Changing a preset therefore never alters a game already stored; only new games get the new values.
+- **A max hand is defined by card count.** `dealHand` treats a hand as a max hand when `handPlan[handIndex] === maxCardsPerPlayer(deck, N)`, whichever segment of the sequence produced it, so the flag needs no hand indexes. With 4 players and the French deck the max hand deals all 52 cards; it has no trump card, so the dealer's-last-card rule does not apply to it.
+- **The deal ignores the flag.** On a no-trump hand the shuffle, the dealer and every seat's cards are the same as without the flag; the stock cards are simply unused. It works this way so the same seed deals the same cards under both settings and only the trump differs.
+- **A no-trump hand turns no card up.** `trumpCard` and `trumpSuit` are `null` and `trumpCardInDealerHand` is `false` in the state, the `hand-dealt` event, the `hand-completed` result and every view. The views never reveal the stock: with 3 players a max hand leaves one card undealt, and it must not appear anywhere.
+- **Void play, with and without trump.** A seat with a card of the led suit follows suit, independent of `mustTrumpWhenVoid`. A void seat gets its whole hand when `mustTrumpWhenVoid` is `false` or the hand has no trump; otherwise the older path (trumps only, overtrump rules) runs unchanged. On a no-trump hand the trick goes to the highest card of the led suit; a card of another suit never wins.
+- **Schema changes only widen.** `mustTrumpWhenVoid` went from the literal `true` to a boolean, `trump` gained an optional `noTrumpOnMaxHand`, and the trump fields of the hand state, the hand result and the `hand-dealt` event accept `null`. Every JSON value valid before still parses, because stored games must still load and replay. The new `noTrumpOnMaxHand` key is optional (and absent from the three other presets) because a default of `false` would change the stored shape of old rule sets.
+- **`ENGINE_VERSION` stays `1`** (§10.5): no old rule set can reach the new paths, so no deal or move outcome changed for stored games.
+- **Legacy literals pin old behaviour.** `tests/unit/support/legacy-presets.ts` exports `LEGACY_PRESETS`, verbatim copies of the four presets as they were before the default changed; it is a plain module, not collected as a test, and must never be edited. The golden tripwire, the replay test of a game stored with the old rules, the engine helpers `newGame` and `rulesWith`, and the old-rule void tests use it, because after the switch `getPreset('argentina-fidepo')` no longer gives the old rules and those tests would otherwise stop covering the old path. Tests about the shipped default use `getPreset` (through `newShippedGame`) and list its plans as full literal arrays.
+- **The dealer restriction applies to 1-card hands.** The default has `dealerRestrictionExemptCardCounts: []`, and the hand sequence now starts and ends with a 1-card hand. A dealer whose predecessors bid a total `s` may bid `{0}` when `s = 0`, `{1}` when `s = 1` and `{0, 1}` when `s ≥ 2`.
+- **Hands per game** with the French deck are 35, 27, 21 and 17 for 3, 4, 5 and 6 players (`2·max + 1`, with `max` 17, 13, 10 and 8). A 3-player game takes 1074 moves (`N × hands + N × Σ cards`), which is why the `runAiLoop` default `maxMoves` is `1200` (§12.8) and the simulation suite takes longer than it used to (§12.5).
+- **Effect on the deploy smoke test.** The human's first decision is now a 1-card bid, and when the human is also the dealer the restriction can leave a single legal bid. The `conflict` step of `pnpm smoke` (§20) needs two different legal moves to provoke a version conflict, so when only one exists it sends that same move twice at once (different request ids, same version): one answers 200 and the other 409 with an update, which still proves one winner and one conflict.
+- **Display.** The table shows `Sin triunfo` where the trump card sits for a hand in progress with `trumpCard === null` (§17.6), and the Spanish rules dialog states the sequence, the free void play and the no-trump max hands. Presets keep the display name `Argentina (F.I.DE.PO.)` although the rules are no longer the F.I.DE.PO. table.
+- **Data generation** records the new hands (null `trump_card`, `GENERATOR_VERSION` `2`; §19) and the simulation ledger accepts a null trump (§12.6).
 
 ---
 
@@ -607,9 +631,9 @@ Score tests live in `tests/unit/score/<topic>.test.ts`; each file names the requ
 | `score-hand.test.ts` | One exact `HandScore`, one row per malformed-input check, and that the input is not mutated. |
 | `evaluate.test.ts` | Hand-built boards (score sheet, totals, counts, ranking tie on misses, the empty board), `live` in bidding, playing and game over, and every `evaluate` error prefix. |
 | `full-game.test.ts` | Engine-played games: for every state, `evaluate` does not mutate it, repeats exactly and shares nothing with it; for each preset, `evaluate` after every move never throws, `live` is present exactly while a hand is in progress, and totals and counts agree with the score sheet. |
-| `perf.test.ts` | `evaluate` on the final state of an `argentina-fidepo` 3-player game (29 hands): median of 101 calls after 10 warm-up calls must be < 1 ms (it takes about 15 µs locally). The bound is a safety ceiling against an accidentally super-linear `evaluate`, not a target. Run it with `--silent=false` to see the median. |
+| `perf.test.ts` | `evaluate` on the final state of an `argentina-fidepo` 3-player game (35 hands): median of 101 calls after 10 warm-up calls must be < 1 ms (it takes about 18 µs locally). The bound is a safety ceiling against an accidentally super-linear `evaluate`, not a target. Run it with `--silent=false` to see the median. |
 
-Score-only builders live in `tests/unit/score/helpers.ts` (not collected): `makeState({ players, completedHands, handIndex, hand, phase })` builds a schema-valid `argentina-fidepo` state (3 seats by default) whose current hand is a fresh bidding hand you can partially override, or `hand: null` for game over; `result(handIndex, cardsPerPlayer, bids, tricks)` builds a `HandResult`; `argentinaPlan(players)` gives the hand plan for 3–6 players. Engine-played states come from the engine helpers (`newGame`, `playGame`, `firstMove`, `lastMove`, §10.7), imported as `../engine/helpers`.
+Score-only builders live in `tests/unit/score/helpers.ts` (not collected): `makeState({ players, completedHands, handIndex, hand, phase })` builds a schema-valid `argentina-fidepo` state (3 seats by default) whose current hand is a fresh bidding hand you can partially override, or `hand: null` for game over; `result(handIndex, cardsPerPlayer, bids, tricks)` builds a `HandResult`; `argentinaPlan(players)` gives a hand plan for 3–6 players (the bracketed `max→5, N×4, 5→max` shape, kept as a plausible plan for hand-built states; scoring never reads the plan, so it is not the shipped default's plan). `no-trump.test.ts` checks that a `HandResult` with `trumpSuit: null` scores exactly like the same bids and tricks with any trump suit. Engine-played states come from the engine helpers (`newGame`, `playGame`, `firstMove`, `lastMove`, §10.7), imported as `../engine/helpers`.
 
 ### 11.7 Gotchas and limitations
 
@@ -751,7 +775,7 @@ try {
 2. **Register it**: add `[cautiousStrategy.name, cautiousStrategy]` to the `STRATEGIES` map in `registry.ts`. `STRATEGY_NAMES` is built from the map, so it follows. A seat then picks it with `strategy: 'cautious'` in its `SeatInfo`.
 3. **Test it** in `tests/unit/players/<name>.test.ts`, and update the `STRATEGY_NAMES` expectation in `registry.test.ts` (it deep-equals the list).
 
-Changing or adding a strategy never changes a deal (the deal streams do not depend on AI choices), so strategies can be compared on the same seeds. The simulator and the simulation suite play `random` on every seat; the random AI's made-bid rate (about 11 % for `argentina-fidepo` with 3 players, §12.4) is the baseline a new strategy should beat.
+Changing or adding a strategy never changes a deal (the deal streams do not depend on AI choices), so strategies can be compared on the same seeds. The simulator and the simulation suite play `random` on every seat; the random AI's made-bid rate (about 14 % for `argentina-fidepo` with 3 players, §12.4) is the baseline a new strategy should beat.
 
 ### 12.4 The simulator: `pnpm simulate`
 
@@ -782,7 +806,7 @@ duration: 0.2 s
 - `duration` is the wall-clock time of the games only (not start-up or argument parsing), in seconds.
 - Every number has one decimal (never `-0.0`). The same flags always print the same lines except `duration`, so two runs can be diffed.
 
-The default run (`argentina-fidepo`, 3 players, 100 games) takes about 6 seconds locally and prints a made-bid rate of about 11 %.
+The default run (`argentina-fidepo`, 3 players, 100 games) takes about 7 seconds locally and prints, for its 35 hands, a made-bid rate of about 14 % (14.0 % measured with `pnpm simulate`).
 
 **Errors.** Arguments are parsed with Node's `util.parseArgs` in strict mode, so an unknown flag, a flag without a value and any positional argument are rejected. Then the values are checked in the order preset → players → games → seed, and the first problem is reported. `--players` and `--games` must be written as plain decimal digits (`2.5`, `abc`, `0`, `+3` and `1e2` are rejected). A repeated flag keeps its last value. Any problem prints exactly one line to stderr, nothing to stdout, plays nothing and exits 1:
 
@@ -816,7 +840,7 @@ A game that throws (for example `AiLoopLimitError`) or stops before game over pr
 The value is validated when `tests/sim/harness.ts` is loaded, which every sim file does, so a typo can never silently run 200 seeds (vitest prints the load error once per file).
 
 ```sh
-pnpm test:sim                                   # 18 × 200 games + the ledger tests: 3,605 tests, about 46 s locally
+pnpm test:sim                                   # 18 × 200 games + the ledger tests: 3,605 tests, about 53 s locally
 SIM_SEEDS=3 pnpm test:sim                       # quick smoke run: 59 tests, about 2 s
 SIM_SEEDS=2000 pnpm test:sim                    # the long run, before a release or after an engine change
 SIM_SEEDS=3 pnpm exec vitest run --config vitest.sim.config.ts --reporter verbose tests/sim/mexico-bazas.sim.test.ts
@@ -844,13 +868,13 @@ There is one test per player count and seed, named exactly `<presetId> <players>
 
 A failure throws out of the loop with the move number: `move 312: invariants: …`, `move 312: scoreboard: …` or `move 312: ledger: hand 9: …`. At the end the game must be at `game-over` and its last event must be `game-over`. For the first `min(S, 10)` seeds of each combination the same test also checks **determinism** (a second run of the same seed gives a deep-equal event log, `createGame`'s events included) and **replay** (§12.6).
 
-**CI and time budget.** CI runs `pnpm test:sim` with the default 200 seeds as the step "Simulation tests", right after "Test" (§7). The budget for that step is **10 minutes**. A local default run takes about 46 seconds (the `argentina-fidepo` file dominates: its 3-player games have 981 moves). If a change makes the local default run take more than about 5 minutes, the CI budget is at risk: make the checks cheaper before pushing. The `SIM_SEEDS=2000` run is local only; there is no nightly workflow.
+**CI and time budget.** CI runs `pnpm test:sim` with the default 200 seeds as the step "Simulation tests", right after "Test" (§7). The budget for that step is **10 minutes**. A local default run takes about 53 seconds (the `argentina-fidepo` file dominates: its 3-player games have 1074 moves). If a change makes the local default run take more than about 5 minutes, the CI budget is at risk: make the checks cheaper before pushing. The `SIM_SEEDS=2000` run is local only; there is no nightly workflow.
 
 ### 12.6 How the ledger and replay checks work
 
 **The card-conservation ledger** (`tests/sim/ledger.ts`) checks what no single state can show: that every card dealt in a hand is accounted for until the hand ends. It is fed the `createGame` state, then every transition in order:
 
-- **Opening a hand.** Hand 0 is opened from the `createGame` state; each later hand from the state of the transition whose events contain `hand-dealt`. The *dealt set* is every seat's hand right after the deal. It must hold `N × cardsPerPlayer` distinct cards, all from `buildDeck(rules.deck, N)`; the trump card must be in the deck, and in the dealt set exactly when `trumpCardInDealerHand` is true. The ledger also records which seat each card was dealt to.
+- **Opening a hand.** Hand 0 is opened from the `createGame` state; each later hand from the state of the transition whose events contain `hand-dealt`. The *dealt set* is every seat's hand right after the deal. It must hold `N × cardsPerPlayer` distinct cards, all from `buildDeck(rules.deck, N)`; a trump card, when there is one, must be in the deck, and in the dealt set exactly when `trumpCardInDealerHand` is true; a `null` trump card (a no-trump hand) skips that check and requires `trumpCardInDealerHand` to be `false`. The ledger also records which seat each card was dealt to.
 - **Events, in order.** `card-played`: the card was dealt in this hand, **to the seat that plays it**, and has not been played yet. `hand-completed`: it names the open hand and every dealt card was played exactly once; the hand is closed. `hand-dealt`: no hand is open; the next hand is opened from `transition.state`. `game-over`: no hand is open; nothing is checked after it.
 - **After each transition** that has a hand and no `hand-dealt` event: (cards still in hands) ∪ (cards played in the open hand) equals the dealt set, with no card counted twice.
 
@@ -870,7 +894,7 @@ Unit tests live in `tests/unit/players/` and `tests/unit/service/` and run with 
 | `players/random.test.ts` | `randomStrategy` returns `moves[rng.int(0, n − 1)]` over 20 seeds, is uniform over 6,000 draws from one stream, and works with a view whose every property access throws. |
 | `players/registry.test.ts` | `getStrategy` defaults and errors (including inherited names such as `'constructor'`), `STRATEGY_NAMES`, `createPlayers` kinds, seats and names. |
 | `service/player-view.test.ts` | The view equals the table view plus the scoreboard, `finalRanking` only at game over, spectators, and a leak sweep over every state of a 4-player game for every viewer (no other seat's card except the trump card, no seed, rules or `aiDecisionCount`). |
-| `service/ai-loop.test.ts` | Stops for the human and resumes, `onTransition` order and errors, the player checks, the cap, illegal moves, and every preset at its minimum and maximum player count played to game over in one call (`argentina-fidepo` with 3 players in exactly 981 moves). |
+| `service/ai-loop.test.ts` | Stops for the human and resumes, `onTransition` order and errors, the player checks, the cap, illegal moves, and every preset at its minimum and maximum player count played to game over in one call (`argentina-fidepo` with 3 players in exactly 1074 moves with no `maxMoves` option, and `AiLoopLimitError` with `maxMoves: 1000`). |
 
 Test helpers: a stub view needs `{ … } as unknown as PlayerView`; wrap a stub strategy with `createAiPlayer` and count its `choose` calls to prove the loop asked (or did not ask) it. All-AI games use the same seat recipe as the simulator (§12.4). The engine helpers (`newGame`, `makeSeats`, `playGame`, §10.7) can be imported as `../engine/helpers`.
 
@@ -878,12 +902,12 @@ Test helpers: a stub view needs `{ … } as unknown as PlayerView`; wrap a stub 
 
 - **`result.events` holds only the moves the loop applied**, not `createGame`'s `game-started` and first `hand-dealt`. A full event log is `[...start.events, ...result.events]`.
 - **`prev` in `onTransition` is the loop's own state object** (for the first move, the state you passed in), not a copy. The engine never mutates states, so keeping it is safe.
-- **The cap is checked before each decision, and only for AI seats.** A human to act at the cap is still asked (and answers `await`), and a game that ends on exactly the `maxMoves`-th move returns normally. `AiLoopLimitError.state` is the state after `maxMoves` moves, with an AI to act. `maxMoves` itself is not validated; pass the default or a positive integer.
+- **The cap is checked before each decision, and only for AI seats.** A human to act at the cap is still asked (and answers `await`), and a game that ends on exactly the `maxMoves`-th move returns normally. `AiLoopLimitError.state` is the state after `maxMoves` moves, with an AI to act. `maxMoves` itself is not validated; pass the default or a positive integer. The default is `1200`: it works this way because the longest game of any preset, `argentina-fidepo` with 3 players, takes 1074 moves, and an all-AI game must finish in one call without every caller passing a cap.
 - **`createPlayers` does not validate.** It maps `seats` in array order and trusts their seat numbers; `runAiLoop` reports a mismatch with `RangeError`. A game's `state.seats` is always in seat order.
 - **`randomStrategy` with no moves** throws the RNG's `RangeError`. The loop never asks a player with no legal moves (invariant `(f)`, §10.4).
 - **`scripts/` never imports `tests/`.** The simulator re-creates the all-AI seat recipe instead of importing `simSeats`; keep the two identical, or simulator runs stop matching test seeds (§12.4).
 - **The simulator has no `--help` and no `--strategy`**, so every seat plays `random`. Its failing-game path (`game <seed> failed`) has no automated test.
-- **Memory.** A simulated game keeps every intermediate state for replay (about a thousand for `argentina-fidepo` with 3 players). Fine at today's sizes; stream the comparison if games grow much longer.
+- **Memory.** A simulated game keeps every intermediate state for replay (about a thousand for `argentina-fidepo` with 3 players: 1074). Fine at today's sizes; stream the comparison if games grow much longer.
 - **In `tests/sim/ledger.ts`, failure helpers are function declarations returning `never`**, so TypeScript narrows after them; an arrow function assigned to a `const` does not narrow. Inside callbacks, copy a narrowed `let` into a `const` first.
 - **Not here:** seed generation, seat tokens, `PlayerUpdate` assembly and versions are `GameService`'s job (§15), and persistence is the Game State Manager's (§14). Only the `random` strategy exists.
 
@@ -1992,7 +2016,7 @@ How to reach each status: 403 needs a `wrapService` override (the service only a
 
 ### 16.9 The no-leak check
 
-`tests/api/no-leak.test.ts` plays two full games over the handlers to game over — `argentina-fidepo` with 4 seats (whose first hand deals the whole deck) and `spain-ludoteka` with 3 — and checks every body: the 201, every move response, a GET with and without `?since=0` after every move, a provoked 409 and a provoked 422 (about 1,200 bodies). The oracle, `assertNoLeak` in `tests/api/support/leak-oracle.ts`, reads the real state from the store and checks:
+`tests/api/no-leak.test.ts` plays two full games over the handlers to game over — `argentina-fidepo` with 4 seats (whose three max hands deal the whole deck and have no trump) and `spain-ludoteka` with 3 — and checks every body: the 201, every move response, a GET with and without `?since=0` after every move, a provoked 409 and a provoked 422 (about 1,200 bodies). The oracle, `assertNoLeak` in `tests/api/support/leak-oracle.ts`, reads the real state from the store and checks:
 
 - `view` contains no card of another seat's current hand and no card of the stock (the deck minus every card dealt in the current hand), outside the public fields below; `view.yourHand` equals the seat's hand and `view.trumpCard` the hand's trump card.
 - `events` carry cards only in `card-played.card` and `hand-dealt.trumpCard`; `legalMoves` only cards in the player's own hand.
@@ -2000,7 +2024,7 @@ How to reach each status: 403 needs a `wrapService` override (the service only a
 
 **Allowed on purpose**, so do not "fix" them:
 
-- `view.trumpCard` is public. It is the turned-up stock card, or, when a hand deals the whole deck (`trumpCardInDealerHand: true`, e.g. 4 × 13 French or 3 × 12 Spanish cards), the dealer's last card, which then stays in the dealer's hand.
+- `view.trumpCard` is public. It is `null` during a no-trump hand (nothing is turned up, and the stock stays hidden: in a 3-seat max hand one card is undealt and never appears). Otherwise it is the turned-up stock card, or, when a hand deals the whole deck (`trumpCardInDealerHand: true`, e.g. 4 × 13 French or 3 × 12 Spanish cards), the dealer's last card, which then stays in the dealer's hand.
 - `currentTrick`, `lastTrick`, `card-played.card` and `hand-dealt.trumpCard` are cards everyone has seen.
 - A `?since=` GET replays earlier hands' events, so a card shown in an earlier hand can appear while the same card is now in another seat's hand or the stock. The oracle compares against the current hand only.
 
@@ -2172,7 +2196,7 @@ If the recovery GET itself fails in transport or with 5xx, the page shows the lo
 
 ### 17.5 The event display model
 
-Events are replayed one at a time on a **display model** (`DisplayModel` in `display.ts`: the table-view fields the table renders plus the hand banner, the highlighted seat and a `dealt` flag). `applyEvent(model, event, target)` is pure and returns a new model; `target` is the adopted view and is used only to take the human's hand at a deal. The model starts from the view that was shown before the adoption (200) or from an **empty table** (201: the seats with 0 cards, no bids, no tricks, no trump, empty tricks and hand).
+Events are replayed one at a time on a **display model** (`DisplayModel` in `display.ts`: the table-view fields the table renders plus the hand banner, the highlighted seat, a `dealt` flag and an `over` flag that marks game over: `viewToDisplay` sets it from the view's phase, `applyEvent` sets it on a `game-over` event, and an empty table has it `false`). `applyEvent(model, event, target)` is pure and returns a new model; `target` is the adopted view and is used only to take the human's hand at a deal. The model starts from the view that was shown before the adoption (200) or from an **empty table** (201: the seats with 0 cards, no bids, no tricks, no trump, empty tricks and hand).
 
 Each event's effect is applied when it starts, then held for its delay; the next event starts when the delay ends:
 
@@ -2194,7 +2218,7 @@ The queue lives in the game page's reducer: `queue` holds the events not yet fin
 - **Table.** The table region is a green **felt** (a rounded, oval-looking surface) that holds the seats, the trump card and the trick pile. Below it, outside the felt, is the **hand region**: the bid bar (when the server offers a bid) and the human's hand. Nothing else is rendered between the felt and the hand region, so the hand never moves because of a banner, a notice or a dialog. On a phone (below 768 px) the hand region sticks to the bottom of the viewport.
 - **Seats.** Each seat card shows an avatar (the first letter of the name on one of six colours chosen by seat index), the name (`(vos)` for the human), a face-down card stack with the card count, an indicator `tricksWon / bid` (`0 / —` before the seat has bid) and `Repartidor` / `Turno` badges. The accessible name of the seat card is `<name>, Pedido: n, Bazas: m, Cartas: k` plus `Repartidor` / `Turno`; tests read that `aria-label`, not the visible text. The seat that produced the event being replayed gets a highlight ring.
 - **Where seats sit.** `seatSlots` puts the human at the bottom and the rivals clockwise in seat order: one rival `top`; two `top-left`, `top-right`; three `left`, `top`, `right`; four `left`, `top-left`, `top-right`, `right`; five `left`, `top-left`, `top`, `top-right`, `right`. At 768 px and wider the slots are the areas of a CSS grid around the felt's centre. Below 768 px the same markup becomes a grid of at most three rivals per row, with the human as a compact bar at the bottom of the felt. The markup is identical at every width (§17.7).
-- **Trump and trick pile.** The trump card is labelled `Triunfo` (plus `En mano del repartidor` when it is in the dealer's hand). Each card of the current trick sits in the pile offset towards the seat that played it and tilted by `playRotationDeg`; its accessible name is `<player>: <card>`. An empty trick shows a dashed placeholder named `Baza actual`. When a trick is won the pile clears at once; there is deliberately no fly-to-winner animation, so the display model needs no extra state.
+- **Trump and trick pile.** The trump card is labelled `Triunfo` (plus `En mano del repartidor` when it is in the dealer's hand). On a no-trump hand a `Sin triunfo` label takes its place; it shows only when the model has a dealt hand, `trumpCard` is `null` and the game is not over, so never before the first deal or at game over. Each card of the current trick sits in the pile offset towards the seat that played it and tilted by `playRotationDeg`; its accessible name is `<player>: <card>`. An empty trick shows a dashed placeholder named `Baza actual`. When a trick is won the pile clears at once; there is deliberately no fly-to-winner animation, so the display model needs no extra state.
 - **Banner, notice, hand line.** The `Fin de la mano <n>` banner, the notice (`role="status"`, 4 s) and the `Mano <n> de <total> · <cards> cartas` line are overlays positioned inside the felt, so they cover part of the felt for their duration and move nothing.
 - **Bid bar.** One button for **every** number `0..K`, where `K` is the length of the human's hand. A number the server offers as a legal bid is an enabled primary button. A number it does not offer is struck through and disabled, with the accessible name `<n>, prohibido`, and a note explains it: `Prohibido pedir <n>: las apuestas no pueden sumar las bazas de la mano.` when the human is the dealer, `No disponible: <n>.` otherwise (several numbers are listed separated by `, `). The UI never works out which bid is forbidden: it only notices a number missing from `legalMoves` and states the fixed dealer rule. With an empty hand only the legal bids are shown. With no bid in `legalMoves` there is no bid bar.
 - **Last trick and rules.** `Última baza` (shown next to `Planilla` once there is a last trick) opens a modal dialog with `Ganó <name>` and the plays in order. On `/`, `Cómo se juega` opens a modal dialog with five short rules paragraphs. Both are native `<dialog>` elements opened with `showModal()`: the browser provides `Escape` and the focus trap, and the component returns focus to the opening button when the dialog's `close` event fires. They are the only dialogs in the app; no other element has `role="dialog"`.
@@ -2529,14 +2553,14 @@ A dataset is one **run**. A run is split into **shards** of a fixed number of ga
 | Table | One row per | Rows for 5 players, `argentina-fidepo` |
 |---|---|---|
 | `games` | game | 1 |
-| `hands` | hand of a game | 17 per game |
-| `decisions` | bid or card play | 635 per game (85 bids and 550 plays) |
+| `hands` | hand of a game | 21 per game |
+| `decisions` | bid or card play | 705 per game (105 bids and 600 plays) |
 
-Rows for fewer players have the same columns; 3 players give 981 decisions per game. Rows per game are always `n_players × (n_hands + Σ cards dealt per hand)`.
+Rows for fewer players have the same columns; 3 players give 1074 decisions per game (35 hands). Rows per game are always `n_players × (n_hands + Σ cards dealt per hand)`.
 
 **`games`:** `game_id`, `run_id`, `shard`, `seed`, `preset`, `n_players`, `n_hands`, `strategy_by_seat` (strategy name per seat), `final_total_by_seat`, `final_place_by_seat` (from `evaluate`, ties share a place), `generator_version`.
 
-**`hands`:** `game_id`, `hand_index`, `cards_dealt` (cards each seat was dealt), `dealer`, `trump_card`, `trump_in_dealer_hand`, and one array of length `n_players` each for `bid_by_seat`, `tricks_won_by_seat`, `made_by_seat` and `points_by_seat`.
+**`hands`:** `game_id`, `hand_index`, `cards_dealt` (cards each seat was dealt), `dealer`, `trump_card` (`null` on a no-trump hand), `trump_in_dealer_hand` (`false` then), and one array of length `n_players` each for `bid_by_seat`, `tricks_won_by_seat`, `made_by_seat` and `points_by_seat`.
 
 **`decisions`:** the columns come in groups.
 
@@ -2546,7 +2570,7 @@ Rows for fewer players have the same columns; 3 players give 981 decisions per g
 | Player view | `cards_dealt`, `dealer`, `trump_card`, `trump_in_dealer_hand`, `your_hand`, `bids_so_far` (`null` for a seat that has not bid), `tricks_won_so_far`, `current_trick` (`[{seat, card}]`, empty while bidding), `cards_played_this_hand` (every card played earlier in the hand, in order), `score_totals`, `trick_number` (tricks already completed in the hand) |
 | Action | `legal_move_ids`, `chosen_move_id`, `chosen_index` (position of the chosen id in `legal_move_ids`) |
 | Policy | `strategy`, `policy_probs` (always `null` for now), `explore` (always `false` for now) |
-| Oracle | `hidden_hands` (every seat's remaining cards at decision time, before the move), `hidden_stock_left` (deck cards in no seat's dealt hand and not the trump card) |
+| Oracle | `hidden_hands` (every seat's remaining cards at decision time, before the move), `hidden_stock_left` (deck cards in no seat's dealt hand and not the trump card; on a no-trump hand nothing is excluded, so it lists every undealt card: one card for 3 players on a max hand, none for 4) |
 | Outcome labels | `hand_bid`, `hand_tricks_won`, `hand_made`, `hand_points` (all for `seat` in this hand); `won_this_trick` (for a `play`: whether `seat` won the trick the card went into; `null` for a bid); `final_place`, `final_total` (for `seat` at game over) |
 
 Cards and moves are the engine's string ids (`QH`, `bid:3`, `play:QH`), so a row can be fed back into `applyMove`. Arrays indexed by seat have `n_players` entries and the index is the seat number. Dense numeric encodings (one-hot planes and the like) are deliberately not stored: they belong in the training code so they can change without regenerating data.
@@ -2580,8 +2604,8 @@ When every shard is done, `run` prints four lines to stdout (the numbers are fro
 ```
 run: doc-check  preset: argentina-fidepo  players: 3  games: 20  shards: 2
 shards: 2 complete (0 skipped, 0 failed)
-rows: games 20  hands 580  decisions 19620
-size: 0.8 MB  duration: 1.1 s
+rows: games 20  hands 700  decisions 21480
+size: 0.9 MB  duration: 2.0 s
 ```
 
 `skipped` counts shards a resume left untouched (§19.4). `rows` and `size` cover every complete shard, skipped ones included, and are read from the manifest; `size` is the total bytes of the shard files divided by 1,000,000. `duration` is the wall-clock time of this invocation.
@@ -2600,13 +2624,13 @@ pnpm generate-data validate --run-id <id> [--out <dir>]
 
 ```
 validate: doc-check  status: OK
-games: 20  hands: 580  decisions: 19620
-decisions per game: mean 981.0  min 981  max 981
-made-bid rate: 10.2%
-average final total by seat: 0: 127.7  1: 131.1  2: 128.2
-average final total by strategy: random: 129.0
-bid histogram, 4: 0:24 1:40 2:35 3:44 4:37
-bid histogram, 5: 0:31 1:20 2:13 3:16 4:25 5:15
+games: 20  hands: 700  decisions: 21480
+decisions per game: mean 1074.0  min 1074  max 1074
+made-bid rate: 14.9%
+average final total by seat: 0: 154.8  1: 164.2  2: 160.6
+average final total by strategy: random: 159.8
+bid histogram, 1: 0:60 1:60
+bid histogram, 2: 0:35 1:47 2:38
 …                                  (one line per distinct number of cards dealt, ascending)
 ```
 
@@ -2619,7 +2643,7 @@ It checks, in this order:
 3. Every row of every file parses against its row schema.
 4. Every `hands` and `decisions` row belongs to a game in `games`, and every game has `n_hands` `hands` rows.
 5. Every game has the expected number of decisions.
-6. The labels are consistent: every hand's bids, tricks, `made` and points equal what the score engine gives for that hand, the tricks of a hand add up to the cards dealt, each decision's `hand_*` and `final_*` labels equal its `hands` and `games` rows, and each seat's hand points add up to its final total.
+6. The labels are consistent: every hand's bids, tricks, `made` and points equal what the score engine gives for that hand, the tricks of a hand add up to the cards dealt, each decision's `hand_*` and `final_*` labels equal its `hands` and `games` rows, and each seat's hand points add up to its final total. A `hands` row with `trump_card: null` (a no-trump hand) is scored with a null trump suit, which gives the same points as any suit because scoring never reads the trump; rows without a null trump validate as before.
 7. The replay check: the sampled games (those whose index is a multiple of the manifest's `replay_every`) are replayed from their seeds without recording, and every chosen move and the final totals must equal the recorded ones.
 
 **Exit codes and errors.** `validate` exits 0 when every check passes. When one fails it prints one line to stderr and exits 1, with nothing on stdout:
@@ -2657,7 +2681,7 @@ Resuming works as follows, and it works this way because the shard is the unit o
 generate-data: run "doc-check" has a different shard-size
 ```
 
-`--workers` and `--out` may change freely between runs. If the run directory exists, is not empty and has no manifest, `run` refuses with `generate-data: run directory "<out>/<id>" exists without a manifest` and changes nothing. An empty existing directory is fine.
+`--workers` and `--out` may change freely between runs. The code's `GENERATOR_VERSION` is `2` (and `SCHEMA_VERSION` `1`), so a run whose manifest says `generator_version: 1` is refused with `generate-data: run "<id>" has a different generator_version`. It works this way because the version marks the rules the games were played under: a resumed run must not mix games from the old and the new default `argentina-fidepo` in one dataset. `SCHEMA_VERSION` did not change because the only table change, `hands.trump_card` becoming nullable, widens a column. If the run directory exists, is not empty and has no manifest, `run` refuses with `generate-data: run directory "<out>/<id>" exists without a manifest` and changes nothing. An empty existing directory is fine.
 
 To start over, delete the run directory or choose another `--run-id`. Resuming a finished run skips every shard and rewrites `manifest.json` with the same content.
 
@@ -2688,7 +2712,7 @@ Option names in the manifest use underscores (`shard_size`); the command line us
 
 ### 19.6 Where the data lives
 
-Datasets are written under `--out`, by default `.data/datasets/<run-id>/`. `.data/` is git-ignored, and **datasets are never committed**: a full one is about 2.6 GB. They are not stored in the production Blob store either; the data is entirely synthetic and the generator never touches production game data. Only a manifest (a few KB) may be copied into git by hand, as a record of how a dataset was made. Delete a dataset by deleting its directory.
+Datasets are written under `--out`, by default `.data/datasets/<run-id>/`. `.data/` is git-ignored, and **datasets are never committed**: a full one is about 2.9 GB. They are not stored in the production Blob store either; the data is entirely synthetic and the generator never touches production game data. Only a manifest (a few KB) may be copied into git by hand, as a record of how a dataset was made. Delete a dataset by deleting its directory.
 
 ```
 <out>/<run-id>/
@@ -2766,12 +2790,12 @@ All timings were measured on a 10-core macOS laptop and **will differ on other h
 
 | Case (`argentina-fidepo`, 1,000 games, one shard, one worker busy) | Decisions per game | Compressed bytes per game | Time per game |
 |---|---|---|---|
-| 3 players (the default) | 981 | 41,942 | 72.1 ms |
-| 5 players | 635 | 26,224 | 44.0 ms |
+| 3 players (the default) | 1074 | 45,800 | 85.7 ms |
+| 5 players | 705 | 29,200 | 52.1 ms |
 
-For comparison, `pnpm simulate` takes 55.5 ms per game with 3 players and 33.0 ms with 5, so recording, writing and the replay checks cost about 1.3 times a plain simulation. Of the size, the `decisions` table is about 98 %: about 25.8 MB of a 26.2 MB 5-player shard of 1,000 games, with 349 KB for `hands` and 19 KB for `games`.
+For comparison, `pnpm simulate` takes 66.3 ms per game with 3 players and 39.3 ms with 5, so recording, writing and the replay checks cost about 1.3 times a plain simulation. Of the size, the `decisions` table is about 98 %: about 28.7 MB of a 29.2 MB 5-player shard of 1,000 games, with 425 KB for `hands` and 19 KB for `games`.
 
-**The full run:** 100,000 games with 5 players and five `random` seats, in 100 shards of 1,000.
+**The full run:** 100,000 games with 5 players and five `random` seats, in 100 shards of 1,000. It was measured before the hand sequence of the default preset changed (17 hands and 635 decisions per 5-player game, 26.2 MB per 1,000 games); the current default has 21 hands and 705 decisions, about 11 % more decisions, so expect proportionally larger sizes and times. The figures below are kept as a record of that run, not re-measured.
 
 | | |
 |---|---|
@@ -2781,7 +2805,7 @@ For comparison, `pnpm simulate` takes 55.5 ms per game with 3 players and 33.0 m
 | `validate` | about 11.5 minutes, single-threaded; exit 0, `status: OK` |
 | Resume | killed with 40 shards complete: the rerun skipped those 40 and finished in 396 s |
 
-On N cores, a 5-player run of 100,000 games takes roughly 44 s × 100 / N. Disk use is about 26.2 MB per 1,000 games for 5 players and 41.9 MB for 3 players.
+On N cores, a 5-player run of 100,000 games takes roughly 52 s × 100 / N with the current default. Disk use is about 29.2 MB per 1,000 games for 5 players and 45.8 MB for 3 players (the 100,000-game dataset would be about 2.9 GB).
 
 ### 19.10 Testing
 
@@ -2812,6 +2836,7 @@ A hook that must act on one game identifies it by `state.seed` (or `tables.games
 - **A resume rewrites `manifest.json` before it plays anything**, even when nothing is left to do (same content), and the files of a shard that fails verification stay on disk until the re-run's files replace them or its failure cleanup deletes them.
 - **`--strategies` cannot differ from a manifest through the command line today**: with one strategy registered, the parameter guard on `strategies` can only be exercised by editing a manifest.
 - **A resume checks every complete shard's SHA-256 first**, which takes time proportional to the dataset's size.
+- **`validate` rebuilds the rules with `getPreset(game.preset)`** (expected hand plan, decision count, replay), so it can only judge games played under the current preset values. A dataset recorded by an earlier `generator_version` (for example `argentina-fidepo` under the earlier default: a different hand sequence and a forced trump when void) is refused right after the manifest is read, before any file, shard or replay check, with one line on stderr naming the run, its `generator_version` and the current one (exit 1, nothing on stdout). Such a dataset also cannot be resumed (§19.4), and nothing migrates it: regenerate it.
 - **Numbers are hardware-bound.** Timings in §19.9 are from one machine; sizes are not.
 - **The proposal's later stages are not built:** a heuristic strategy, mixed tables, Monte Carlo rollout labels, Parquet output and separate `shard` and `merge` subcommands (`run` creates shards and resume re-runs one).
 

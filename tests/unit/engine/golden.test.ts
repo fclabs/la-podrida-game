@@ -7,13 +7,13 @@
 import { describe, expect, it } from 'vitest';
 import { cardId, type Card } from '@/src/domain/cards';
 import { buildDeck } from '@/src/domain/decks';
-import { getPreset } from '@/src/domain/presets';
 import type { HandResult } from '@/src/domain/types';
-import { ENGINE_VERSION } from '@/src/engine/engine';
+import { createGame, ENGINE_VERSION } from '@/src/engine/engine';
 import { deriveRng } from '@/src/engine/rng';
-import { firstMove, newGame, playGame } from './helpers';
+import { LEGACY_PRESETS } from '../support/legacy-presets';
+import { firstMove, makeSeats, playGame } from './helpers';
 
-// argentina-fidepo, 4 seats (`makeSeats(4)`), gameId 'game-1', seed 'golden-seed'.
+// Pre-spec-14 argentina-fidepo rules (LEGACY_PRESETS), 4 seats (`makeSeats(4)`), gameId 'game-1', seed 'golden-seed'.
 const SEED = 'golden-seed';
 const GOLDEN_ENGINE_VERSION = 1;
 const HAND0_DEALER = 0;
@@ -53,7 +53,13 @@ const COMPLETED_HANDS: HandResult[] = [
 ];
 
 describe('VC-237 golden fixture (argentina-fidepo, 4 seats, seed golden-seed)', () => {
-  const start = newGame('argentina-fidepo', 4, SEED);
+  const legacyRules = () => structuredClone(LEGACY_PRESETS['argentina-fidepo']);
+  const start = createGame({
+    gameId: 'game-1',
+    rules: legacyRules(),
+    seats: makeSeats(4),
+    seed: SEED,
+  });
 
   it('was recorded with the current ENGINE_VERSION (bump both together)', () => {
     expect(ENGINE_VERSION).toBe(GOLDEN_ENGINE_VERSION);
@@ -62,13 +68,13 @@ describe('VC-237 golden fixture (argentina-fidepo, 4 seats, seed golden-seed)', 
   it('hand 0: dealer, trump card and every seat’s cards', () => {
     const hand = start.state.hand!;
     expect(hand.dealer).toBe(HAND0_DEALER);
-    expect(cardId(hand.trumpCard)).toBe(HAND0_TRUMP);
+    expect(cardId(hand.trumpCard!)).toBe(HAND0_TRUMP);
     expect(hand.trumpCardInDealerHand).toBe(true);
     expect(hand.hands.map((h) => h.map(cardId).join(' '))).toEqual(HAND0_HANDS);
   });
 
   it('the literals agree with an independent recomputation of the hand-0 deal', () => {
-    const rules = getPreset('argentina-fidepo');
+    const rules = legacyRules();
     const rng = deriveRng(SEED, 'deal', 0);
     const dealer = rng.int(0, 3);
     const shuffled = rng.shuffle(buildDeck(rules.deck, 4));

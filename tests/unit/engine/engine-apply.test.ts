@@ -100,11 +100,11 @@ describe('VC-214 hands 1 and 2 (independent recomputation)', () => {
         const keys = h.map(sortKey);
         expect(keys).toEqual([...keys].sort((a, b) => a - b));
       }
-      expect(cardId(hand.trumpCard)).toBe(
+      expect(cardId(hand.trumpCard!)).toBe(
         cardId(shuffled[wholeDeck ? players * c - 1 : players * c]),
       );
       expect(hand.trumpCardInDealerHand).toBe(wholeDeck);
-      expect(hand.trumpSuit).toBe(hand.trumpCard.suit);
+      expect(hand.trumpSuit).toBe(hand.trumpCard!.suit);
       const mano = (dealer + 1) % players;
       expect(hand.toAct).toBe(mano);
       expect(hand.currentTrick).toEqual({ leader: mano, plays: [] });
@@ -123,9 +123,9 @@ describe('VC-216 whole-deck hands (dealing part)', () => {
       const hand = game.states[dealtStateIndex(game, handIndex)].hand!;
       expect(hand.cardsPerPlayer).toBe(13);
       expect(hand.trumpCardInDealerHand).toBe(true);
-      expect(hand.hands[hand.dealer].map(cardId)).toContain(cardId(hand.trumpCard));
+      expect(hand.hands[hand.dealer].map(cardId)).toContain(cardId(hand.trumpCard!));
       hand.hands.forEach((h, seat) => {
-        if (seat !== hand.dealer) expect(h.map(cardId)).not.toContain(cardId(hand.trumpCard));
+        if (seat !== hand.dealer) expect(h.map(cardId)).not.toContain(cardId(hand.trumpCard!));
       });
       const event = game.events.find((e) => e.type === 'hand-dealt' && e.handIndex === handIndex);
       expect(event).toMatchObject({ trumpCardInDealerHand: true, trumpCard: hand.trumpCard });
@@ -270,7 +270,7 @@ describe('VC-223 applyMove never mutates its input', () => {
         e.result.bids[0] = 99;
         e.result.tricks[0] = 99;
       }
-      if (e.type === 'hand-dealt') e.trumpCard.rank = 'A';
+      if (e.type === 'hand-dealt') e.trumpCard!.rank = 'A';
     }
     expect(replay.state).toEqual(snapshot);
   });

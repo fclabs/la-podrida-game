@@ -65,14 +65,20 @@ export function createLedger(): Ledger {
     if (dealtTo.size !== expected) {
       fail(`dealt ${dealtTo.size} cards, expected ${n} × ${hand.cardsPerPlayer}`, handIndex);
     }
-    const trump = cardId(hand.trumpCard);
-    if (!deckIds.has(trump)) fail(`trump card ${trump} is not in the deck`, handIndex);
-    if (dealtTo.has(trump) !== hand.trumpCardInDealerHand) {
-      fail(
-        `trump card ${trump} is ${dealtTo.has(trump) ? '' : 'not '}dealt, but ` +
-          `trumpCardInDealerHand is ${hand.trumpCardInDealerHand}`,
-        handIndex,
-      );
+    if (hand.trumpCard === null) {
+      if (hand.trumpCardInDealerHand) {
+        fail('no-trump hand has trumpCardInDealerHand true', handIndex);
+      }
+    } else {
+      const trump = cardId(hand.trumpCard);
+      if (!deckIds.has(trump)) fail(`trump card ${trump} is not in the deck`, handIndex);
+      if (dealtTo.has(trump) !== hand.trumpCardInDealerHand) {
+        fail(
+          `trump card ${trump} is ${dealtTo.has(trump) ? '' : 'not '}dealt, but ` +
+            `trumpCardInDealerHand is ${hand.trumpCardInDealerHand}`,
+          handIndex,
+        );
+      }
     }
     open = { handIndex, dealtTo, played: new Set() };
   }

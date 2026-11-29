@@ -37,6 +37,25 @@ describe('VC-825: GET presets', () => {
     expect(api.store.callsOf()).toHaveLength(0);
   });
 
+  it('VC-1447: the three other entries keep their descriptions; argentina has the new one', async () => {
+    const res = await presetsHandler(getReq('/api/presets'), makeApi().deps);
+    const byId = new Map(
+      PresetsResponseSchema.parse(await readJson(res)).presets.map((p) => [p.id, p.description]),
+    );
+    expect(byId.get('spain-ludoteka')).toBe(
+      'Spanish 40-card deck; hands go up from 1 card to one below the maximum, then one maximum hand per player, then back down to 1.',
+    );
+    expect(byId.get('gamerules')).toBe(
+      'French 52-card deck; hands go down from 10 cards (or the maximum, if lower) to 1, then back up.',
+    );
+    expect(byId.get('mexico-bazas')).toBe(
+      'French 52-card deck; hands go up from 3 to 6 cards, then one 7-card hand per player, then back down to 3.',
+    );
+    expect(byId.get('argentina-fidepo')).toBe(
+      'French 52-card deck; hands go up from 1 card to the maximum, one more maximum hand, then back down to 1; maximum hands have no trump and a player void in the led suit may play any card.',
+    );
+  });
+
   it('defaults to argentina-fidepo when DEFAULT_RULES_PRESET is unset', async () => {
     const res = await presetsHandler(getReq('/api/presets'), makeApi().deps);
     expect(PresetsResponseSchema.parse(await readJson(res)).defaultPresetId).toBe(

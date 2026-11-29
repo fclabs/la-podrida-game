@@ -242,10 +242,18 @@ describe('VC-410 an all-AI game plays to game over in one call', () => {
     expect(result.events[result.events.length - 1]).toEqual({ type: 'game-over' });
   });
 
-  it('argentina-fidepo with 3 players takes exactly 981 moves', () => {
+  it('argentina-fidepo with 3 players takes exactly 1074 moves', () => {
     const seats = seatsFor(3);
     const result = runAiLoop(startGame('argentina-fidepo', seats), createPlayers(seats));
     expect(result.state.phase).toBe('game-over');
-    expect(result.moves).toBe(981);
+    expect(result.moves).toBe(1074);
+  });
+
+  it('VC-1445: the default cap is 1200; an explicit maxMoves of 1000 throws AiLoopLimitError', () => {
+    const seats = seatsFor(3);
+    const players = createPlayers(seats);
+    expect(() =>
+      runAiLoop(startGame('argentina-fidepo', seats), players, { maxMoves: 1000 }),
+    ).toThrow(AiLoopLimitError);
   });
 });

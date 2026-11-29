@@ -46,9 +46,10 @@ describe('New-game page branding and rules dialog (VC-1328, VC-1355)', () => {
     // A <dialog> inside a <p> is invalid HTML and causes a hydration error.
     expect(container.querySelector('p dialog')).toBeNull();
     expect(COPY.rulesParagraphs).toHaveLength(5);
-    expect(COPY.rulesParagraphs[0]).toBe(
-      'Se reparten cartas y se da vuelta una: su palo es el triunfo.',
+    expect(COPY.rulesParagraphs[0]).toMatch(
+      /^Se reparten cartas y se da vuelta una: su palo es el triunfo\./,
     );
+    expect(COPY.rulesParagraphs[0]).toContain('sin triunfo');
     for (const text of COPY.rulesParagraphs) {
       expect(within(el).getByText(text).tagName).toBe('P');
     }
