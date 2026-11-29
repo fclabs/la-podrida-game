@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 6 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). The Python project `ml/bid-model/` exists with `features.py`, `io.py`, `extract.py`, `train.py`, `export.py`, `cli.py` and the commands `extract`, `train`, `export` (Iterations 4-5); the smoke model pair is committed under `tests/fixtures/smoke/`. The TypeScript model loader, tree walk and `createTreeBidStrategy(model)` exist (Iteration 6) but are not registered; `eval-bids` does not exist yet. `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
+After Iteration 7 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). The Python project `ml/bid-model/` exists with `features.py`, `io.py`, `extract.py`, `train.py`, `export.py`, `cli.py` and the commands `extract`, `train`, `export` (Iterations 4-5); the smoke model pair is committed under `tests/fixtures/smoke/`. The TypeScript model loader, tree walk and `createTreeBidStrategy(model)` exist (Iteration 6) but are not registered. `pnpm eval-bids` (with `--model`) and the gated end-to-end smoke test exist (Iteration 7). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
 
 Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 
@@ -44,6 +44,9 @@ Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 | `src/players/strategies/tree-bid.ts` | `createTreeBidStrategy(model): AIStrategy` named `tree-bid-v1` |
 | `tests/unit/players/bid-tree-model.test.ts` | VC-1550 (exports `MODEL_FIXTURE_PAIRS`, the (model, fixture) list), VC-1554 |
 | `tests/unit/players/tree-bid.test.ts` | VC-1551/1552/1553 (tree), VC-1558 tree half, FR-1554, 20-game smoke per player count |
+| `scripts/eval-bids.ts` | `pnpm eval-bids`: `runCli(args, io)`, `playTable`, `pairedDifference`, `evalBlock`, `DEFAULT_MODEL_PATH`; builds seats with `createAiPlayer` and the injected tree strategy |
+| `tests/unit/scripts/eval-bids.test.ts` | VC-1560/1562/1564, FR-1563 (in process, smoke model, 20 games) |
+| `tests/unit/pipeline/bid-model-smoke.test.ts` | VC-1563 e2e; skipped unless `BID_MODEL_E2E=1`; spawns `pnpm generate-data` and `uv run bid-model ...` (about 10 s) |
 | `specs/15-bid-model-plan-artifacts/` | this directory |
 
 ## Public interfaces
@@ -128,10 +131,12 @@ uv run bid-model export --model <dir> --out <path> [--fixture <path>] [--smoke]
 
 ## Commands
 
+`pnpm eval-bids [--players 3..6] [--games g=5000] [--seed-prefix p=eval-bids] [--model <path>]`: per player count plays seeds `<prefix>-<i>` three times (all `random`, `baseline-v1-tobid`, `tree-bid-v1`) and prints the spec 7.8 block (blocks separated by a blank line; stdout only after all games). Errors: `eval-bids: --players must be 3..6`, `eval-bids: model not found: <path as given>` (also when the default committed model is absent), exit 1. `BID_MODEL_E2E=1 pnpm vitest run tests/unit/pipeline` runs the e2e smoke (CI has no `uv`, so it is skipped by default; D-017).
+
 `pnpm tsx scripts/make-bid-fixtures.ts` (rewrites the fixture; deterministic); `pnpm generate-data run|validate` (see above); `pnpm vitest run tests/unit/datagen` (about 40 s); `pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11; about 55 s).
 
 Python gate (from `ml/bid-model`): `uv sync` then `uv run ruff check && uv run ruff format --check && uv run ty check && uv run pytest` (about 6 s; `tiny_run` calls `pnpm generate-data`, so run from a checkout with `node_modules`). `uv run ruff format .` fixes formatting.
 
 ## Known gaps
 
-Everything from Iteration 7 on (eval-bids, dataset, model, registry and seating). `docs/` not yet updated (Iteration 11).
+Everything from Iteration 8 on (dataset, model, registry and seating); the default model of `eval-bids` does not exist until Iteration 10. `docs/` not yet updated (Iteration 11).

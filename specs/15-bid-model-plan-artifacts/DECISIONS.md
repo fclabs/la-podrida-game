@@ -95,3 +95,15 @@
 **Decision**: The test builds `PlayerView`s from the 200 `BidInput` rows of `tests/fixtures/bid-features.json` and computes pred as `walkTree(model.tree, row.features)` (parity with scikit-learn proven by VC-1550); the expected bid is an independent argmin written in the test. `MODEL_FIXTURE_PAIRS` is exported from `bid-tree-model.test.ts`.
 **Rejected**: Matching views to prediction-fixture rows (no shared keys).
 **Consequences**: Iteration 10 appends the real pair to `MODEL_FIXTURE_PAIRS`.
+
+## D-017: e2e smoke gated behind `BID_MODEL_E2E=1`  (Iteration 7)
+**Context**: `.github/workflows/ci.yml` runs `pnpm test` on ubuntu-latest with only pnpm and Node; there is no `uv`/Python. `vitest.config.ts` includes `tests/unit/**`, so the Python-spawning test would run in CI.
+**Decision**: `tests/unit/pipeline/bid-model-smoke.test.ts` uses `describe.skipIf(process.env.BID_MODEL_E2E !== '1')`. When enabled and `uv` is missing it fails with an install hint. 120 s timeout; args passed as arrays via `spawnSync`.
+**Rejected**: Running it plainly (breaks CI); installing uv in CI (out of scope, BR-1509 says Python is developer-run).
+**Consequences**: The Iteration 10/11 gates must run it explicitly with `BID_MODEL_E2E=1`.
+
+## D-018: eval-bids paired statistic and model path  (Iteration 7)
+**Context**: spec 7.8 leaves the interval details and default-model handling open.
+**Decision**: Per game made-bid rate = total made / (hands x players); the interval is the mean of per-game differences +- 1.96 x sample sd / sqrt(g) (n-1 divisor; zero width for one game). Without `--model` the path is `<repo>/src/players/models/bid-tree-v1.json` (resolved from the script location); if absent the error is `eval-bids: model not found: <absolute path>`. `--model` is resolved against the cwd and echoed as typed.
+**Rejected**: Falling back to a smoke model when the default is absent (silent wrong numbers).
+**Consequences**: Until Iteration 10 commits the model, only `--model` works.
