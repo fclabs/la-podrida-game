@@ -112,6 +112,7 @@ const PlayerViewSchema = z.strictObject({
   trumpCardInDealerHand: z.boolean(),
   yourHand: z.array(CardSchema),
   currentTrick: z.array(TrickPlaySchema),
+  currentTrickLeader: nonNegativeInt.nullable().optional(),
   lastTrick: z.strictObject({ winner: nonNegativeInt, plays: z.array(TrickPlaySchema) }).nullable(),
   scoreboard: ScoreBoardSchema,
   finalRanking: rankingSchema.optional(),

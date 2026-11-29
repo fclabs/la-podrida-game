@@ -299,7 +299,12 @@ export function applyMove(state: GameState, seat: number, moveId: string): Trans
     1,
   );
   hand.currentTrick.plays.push({ seat, card: played });
-  events.push({ type: 'card-played', seat, card: { ...played } });
+  events.push({
+    type: 'card-played',
+    seat,
+    card: { ...played },
+    leader: trickWinner(hand.currentTrick.plays, hand.trumpSuit, next.rules.deck),
+  });
   if (hand.currentTrick.plays.length < seatCount) {
     hand.toAct = nextSeat(seat, seatCount);
     return { state: next, events };

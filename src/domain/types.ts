@@ -38,6 +38,11 @@ export type GameState = z.infer<typeof GameStateSchema>;
 export type Phase = GameState['phase'];
 
 /** A game event, discriminated by `type`. */
+/**
+ * A game event. A `card-played` event may carry `leader`: the seat currently winning the trick
+ * after that card (spec 15), not `GameState.currentTrick.leader` (the opener). Absent on events
+ * re-read from storage.
+ */
 export type GameEvent = z.infer<typeof GameEventSchema>;
 
 /** A move a seat can make: a bid of `tricks`, or playing `card`. */
@@ -109,6 +114,12 @@ export interface TableView {
   trumpCardInDealerHand: boolean;
   yourHand: Card[];
   currentTrick: TrickPlay[];
+  /**
+   * The seat currently winning the trick (`trickWinner` over `currentTrick`); `null` with no plays.
+   * Not `GameState.currentTrick.leader`, the seat that opened the trick. Optional so a client
+   * tolerates a server that does not send it; views the engine builds always set it (spec 15).
+   */
+  currentTrickLeader?: number | null;
   lastTrick: { winner: number; plays: TrickPlay[] } | null;
 }
 
