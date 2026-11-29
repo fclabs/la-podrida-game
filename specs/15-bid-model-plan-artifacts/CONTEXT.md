@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 5 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). The Python project `ml/bid-model/` exists with `features.py`, `io.py`, `extract.py`, `train.py`, `export.py`, `cli.py` and the commands `extract`, `train`, `export` (Iterations 4-5); the smoke model pair is committed under `tests/fixtures/smoke/`. Nothing else of spec 15 exists yet (no tree strategy, no `eval-bids`). `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
+After Iteration 6 of 11. The heuristic strategies `baseline-v1` and `baseline-v1-tobid` exist and are registered next to `random`, and the generator (`pnpm generate-data`) has the `--record bids` mode, the `play_mode` column, the `record` manifest param and versions schema 2 / generator 3. The 29 TypeScript bid features and their parity fixture exist (Iteration 3). The Python project `ml/bid-model/` exists with `features.py`, `io.py`, `extract.py`, `train.py`, `export.py`, `cli.py` and the commands `extract`, `train`, `export` (Iterations 4-5); the smoke model pair is committed under `tests/fixtures/smoke/`. The TypeScript model loader, tree walk and `createTreeBidStrategy(model)` exist (Iteration 6) but are not registered; `eval-bids` does not exist yet. `STRATEGY_NAMES` is `['random', 'baseline-v1', 'baseline-v1-tobid']`; `tree-bid-v1` is added only in Iteration 10. `game-service` still seats `random` everywhere.
 
 Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 
@@ -40,6 +40,10 @@ Branch: `fedecasta-ai/ai-bid` (do not switch; never push).
 | `ml/bid-model/src/bid_model/cli.py` | `main(argv) -> int`, `build_parser`; subcommands `extract`, `train`, `export` |
 | `tests/fixtures/smoke/bid-tree-smoke.json`, `bid-tree-predictions.json` | committed smoke model + 200-row prediction fixture (in `.prettierignore`); recipe in `iterations/05-train-export.md` |
 | `ml/bid-model/tests/` | `helpers.py` (`write_run` synthetic run, `bid_row`, `REPO_ROOT`), `conftest.py` (`tiny_run` real generator run), `test_features.py`, `test_extract.py`, `test_train.py`, `test_export.py`; `helpers.write_features(out, n_games, rows_per_game, noise)` writes a synthetic `natural/` set (`y = n_trumps`, or noise) |
+| `src/players/models/bid-tree-model.ts` | `BidTreeModelSchema` (zod, §7.6), `BidTreeModel`, `BidTree`, `parseBidTreeModel`, `walkTree` |
+| `src/players/strategies/tree-bid.ts` | `createTreeBidStrategy(model): AIStrategy` named `tree-bid-v1` |
+| `tests/unit/players/bid-tree-model.test.ts` | VC-1550 (exports `MODEL_FIXTURE_PAIRS`, the (model, fixture) list), VC-1554 |
+| `tests/unit/players/tree-bid.test.ts` | VC-1551/1552/1553 (tree), VC-1558 tree half, FR-1554, 20-game smoke per player count |
 | `specs/15-bid-model-plan-artifacts/` | this directory |
 
 ## Public interfaces
@@ -62,6 +66,19 @@ export const baselineToBidStrategy: AIStrategy;              // name 'baseline-v
 ```
 
 How the strategies read the view: `view.yourHand` (also `cardsDealt` = its length at bid time), `view.trumpCard` (null = no trump), `view.gameId`, `view.handIndex`, `view.you`, `view.seats[view.you].bid/tricksWon`, `view.currentTrick` (led suit = `currentTrick[0].card.suit`). A decision is a bid iff `moves[0].move.type === 'bid'`. Both strategies call `rankValue` on every card of `yourHand` first (any non-french-52 card throws).
+
+Tree strategy:
+
+```ts
+// src/players/models/bid-tree-model.ts
+export const BidTreeModelSchema; export type BidTreeModel; export type BidTree;
+export function parseBidTreeModel(json: unknown): BidTreeModel;  // throws Error('bid-tree-model: ...')
+export function walkTree(tree: BidTree, x: readonly number[]): number; // Math.fround(x[f]) <= threshold
+// src/players/strategies/tree-bid.ts
+export function createTreeBidStrategy(model: BidTreeModel): AIStrategy; // name 'tree-bid-v1'
+```
+
+Inject a model by parsing it (`parseBidTreeModel(JSON.parse(text))`) and calling the factory; no registry involvement yet. Bid: features -> `walkTree` -> `clamp(pred + (calibration[String(D)] ?? 0), 0, D)` -> nearest legal bid, ties to the HIGHER tricks; no rng call. Play: `chooseToBidPlay`. Every decision first runs `rankValue` over `yourHand` (UnsupportedDeckError). `parseBidTreeModel` also checks `features_version === FEATURES_VERSION`, `feature_names === FEATURE_NAMES`, equal tree array lengths, child indices > parent and in range. The model module uses `zod` (allowed for `players` by the layer matrix); it does no file I/O, callers read the JSON (tests use `node:fs`).
 
 Features (`src/players/features/bid-features.ts`):
 
@@ -111,10 +128,10 @@ uv run bid-model export --model <dir> --out <path> [--fixture <path>] [--smoke]
 
 ## Commands
 
-`pnpm tsx scripts/make-bid-fixtures.ts` (rewrites the fixture; deterministic); `pnpm generate-data run|validate` (see above); `pnpm vitest run tests/unit/datagen` (about 40 s); `pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11).
+`pnpm tsx scripts/make-bid-fixtures.ts` (rewrites the fixture; deterministic); `pnpm generate-data run|validate` (see above); `pnpm vitest run tests/unit/datagen` (about 40 s); `pnpm typecheck && pnpm lint && pnpm test` (gate; `pnpm format` fixes prettier); `pnpm vitest run tests/unit/players/baseline.test.ts` (about 45 s, 1,000 games); `pnpm test:sim` (Iterations 6, 10, 11; about 55 s).
 
 Python gate (from `ml/bid-model`): `uv sync` then `uv run ruff check && uv run ruff format --check && uv run ty check && uv run pytest` (about 6 s; `tiny_run` calls `pnpm generate-data`, so run from a checkout with `node_modules`). `uv run ruff format .` fixes formatting.
 
 ## Known gaps
 
-Everything from Iteration 6 on (TS tree walker and strategy, eval-bids, dataset, model, seating). `docs/` not yet updated (Iteration 11).
+Everything from Iteration 7 on (eval-bids, dataset, model, registry and seating). `docs/` not yet updated (Iteration 11).
