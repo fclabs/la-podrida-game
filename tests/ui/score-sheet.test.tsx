@@ -28,7 +28,7 @@ async function open(update: PlayerUpdate) {
   renderWithDeps(<GamePage id="game-1" />, { api });
   await flush();
   fireEvent.click(screen.getByRole('button', { name: COPY.scoreSheet }));
-  return within(screen.getByRole('dialog'));
+  return within(screen.getByRole('region', { name: COPY.scoreSheet }));
 }
 
 const rows = () => [...document.querySelectorAll('tbody tr')] as HTMLElement[];
@@ -48,9 +48,11 @@ describe('VC-942: score sheet rows and totals', () => {
 
   it('opens with Planilla and closes with Cerrar', async () => {
     await open(update);
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('region', { name: COPY.scoreSheet })).toBeTruthy();
+    // FR-1330 / BR-1309: a full-screen panel, not a dialog.
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: COPY.close }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: COPY.scoreSheet })).toBeNull();
   });
 
   it('has one row per handPlan entry, 2 filled, running totals and the totals row', async () => {

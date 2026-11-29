@@ -31,6 +31,23 @@ export const COPY = {
   lastTrickLabel: 'Última baza',
   lastTrickWinner: (name: string): string => `Ganó ${name}`,
   yourHandLabel: 'Tu mano',
+  playAria: (name: string, card: string): string => `${name}: ${card}`,
+  seatIndicator: (tricksWon: number, bid: number | null): string =>
+    `${tricksWon} / ${bid === null ? '—' : bid}`,
+  seatAria: (
+    name: string,
+    bid: number | null,
+    tricksWon: number,
+    cards: number,
+    flags: string[],
+  ): string =>
+    [
+      name,
+      `Pedido: ${bid === null ? '—' : bid}`,
+      `Bazas: ${tricksWon}`,
+      `Cartas: ${cards}`,
+      ...flags,
+    ].join(', '),
   seatFallback: (seat: number): string => `Asiento ${seat + 1}`,
 
   // Moves (FR-917, FR-918)
@@ -50,53 +67,34 @@ export const COPY = {
   handLine: (handIndex: number, handCount: number, cards: number): string =>
     `Mano ${handIndex + 1} de ${handCount} · ${cards} cartas`,
 
+  // Bid bar (FR-1320)
+  bidPrompt: 'Tu pedido',
+  bidForbidden: (n: string): string =>
+    `Prohibido pedir ${n}: las apuestas no pueden sumar las bazas de la mano.`,
+  bidUnavailable: (n: string): string => `No disponible: ${n}.`,
+  bidForbiddenAria: (n: string): string => `${n}, prohibido`,
+
+  // Theme (FR-1353)
+  themeLabel: 'Tema',
+  themeLight: 'Claro',
+  themeDark: 'Oscuro',
+  themeSystem: 'Sistema',
+
   // Score sheet (FR-927, FR-928)
   scoreSheet: 'Planilla',
   close: 'Cerrar',
 
-  // Rules dialog
-  rules: 'Reglas',
-  rulesTitle: 'Reglas de La Podrida',
-  rulesSections: [
-    {
-      heading: 'Objetivo',
-      items: [
-        'Es un juego de bazas en el que tenés que acertar exactamente cuántas bazas vas a ganar en cada mano.',
-        'Si ganás más o menos bazas de las que pediste, no cumplís.',
-      ],
-    },
-    {
-      heading: 'Reparto y triunfo',
-      items: [
-        'Se juega con mazo francés de 52 cartas, de 3 a 6 jugadores.',
-        'El repartidor da a cada jugador la cantidad de cartas de la mano. Esa cantidad cambia en cada mano: baja desde el máximo hasta 5, se juegan tantas manos de 4 cartas como jugadores haya, y luego sube de nuevo hasta el máximo.',
-        'Se da vuelta la siguiente carta del mazo: su palo es el triunfo. Si se repartió todo el mazo, el triunfo lo marca la última carta del repartidor.',
-      ],
-    },
-    {
-      heading: 'Pedir',
-      items: [
-        'Empezando por el jugador a la derecha del repartidor, cada uno dice cuántas bazas cree que va a ganar. Se puede pedir cero.',
-        'El repartidor pide último y no puede pedir un número que haga que la suma de los pedidos sea igual a la cantidad de bazas de la mano (así siempre hay al menos un jugador que no cumple).',
-      ],
-    },
-    {
-      heading: 'Jugar',
-      items: [
-        'El jugador mano sale con la carta que quiera; los demás juegan en orden.',
-        'Hay que responder al palo: si tenés una carta del palo de salida, tenés que jugarla. No es obligatorio matar.',
-        'Si no tenés del palo, tenés que jugar un triunfo (fallar). Si tampoco tenés triunfo, jugás cualquier carta.',
-        'La baza la gana el triunfo más alto; si nadie jugó triunfo, la carta más alta del palo de salida. Quien gana la baza sale en la siguiente.',
-      ],
-    },
-    {
-      heading: 'Puntaje',
-      items: [
-        'Si cumplís tu pedido: 10 puntos de bonificación más 1 punto por baza ganada.',
-        'Si no cumplís: solo 1 punto por baza ganada, sin bonificación.',
-        'Al final de todas las manos gana quien tenga más puntos. En caso de empate, gana quien haya fallado menos pedidos.',
-      ],
-    },
+  // Rules dialog and new-game branding (FR-1340, FR-1341, FR-1342; spec 13 section 6.3)
+  tagline: 'El juego de cartas donde cada baza cuenta.',
+  rulesButton: 'Cómo se juega',
+  rulesTitle: 'Cómo se juega',
+  nameHelper: 'Escribí tu nombre para empezar.',
+  rulesParagraphs: [
+    'Se reparten cartas y se da vuelta una: su palo es el triunfo.',
+    'Cada jugador pide cuántas bazas cree que va a ganar, empezando por el de al lado del repartidor. El repartidor pide último.',
+    'El repartidor no puede pedir un número que haga que los pedidos sumen exactamente las bazas de la mano: así siempre alguien se pasa. Ese número aparece tachado.',
+    'Hay que seguir el palo; si no tenés, jugás triunfo, y si no, cualquier carta. Gana la baza la carta más alta del palo o el triunfo más alto.',
+    'Cumplir exactamente tu pedido suma puntos; la Planilla muestra cada mano.',
   ],
   liveStatus: {
     'on-track': 'En camino',

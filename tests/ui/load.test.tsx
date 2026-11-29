@@ -33,6 +33,13 @@ describe('no slot (VC-910, FR-905)', () => {
     const { api } = renderWithDeps(<GamePage id="X" />);
     expect(screen.getByText(COPY.noAccess)).toBeTruthy();
     expect(screen.getByRole('link', { name: COPY.newGame }).getAttribute('href')).toBe('/');
+    // VC-1325: the message and its primary action sit in one centred state panel.
+    const panel = document.querySelector('[data-part="state-panel"]')!;
+    expect(panel.contains(screen.getByRole('alert'))).toBe(true);
+    expect(panel.contains(screen.getByRole('link', { name: COPY.newGame }))).toBe(true);
+    expect(screen.getByRole('link', { name: COPY.newGame }).classList.contains('btn-primary')).toBe(
+      true,
+    );
     expect(api.calls).toHaveLength(0);
   });
 });
@@ -110,6 +117,9 @@ describe('denied loads (VC-912, FR-907, FR-938)', () => {
     renderWithDeps(<GamePage id={game.gameId} />, { api });
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.getByRole('link', { name: COPY.newGame }).getAttribute('href')).toBe('/');
+    expect(
+      document.querySelector('[data-part="state-panel"]')!.contains(screen.getByText(text)),
+    ).toBe(true);
     expect(window.localStorage.getItem(SLOT_KEY)).toBeNull();
   });
 
@@ -134,6 +144,11 @@ describe('transport failures (VC-913, FR-908)', () => {
     api.failNext('reject-before');
     renderWithDeps(<GamePage id={game.gameId} />, { api });
     expect(await screen.findByText(COPY.loadFailed)).toBeTruthy();
+    const retry = screen.getByRole('button', { name: COPY.retry });
+    expect(retry.classList.contains('btn-primary')).toBe(true);
+    expect(
+      document.querySelector('[data-part="state-panel"]')!.contains(screen.getByRole('alert')),
+    ).toBe(true);
     expect(readSlot(window.localStorage)).toEqual(game.slot);
 
     api.failNext({ status: 500, body: errorBody('internal') });

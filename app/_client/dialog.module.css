@@ -1,0 +1,26 @@
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 40%);
+  overflow-y: auto;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display), 'Playfair Display', Georgia, serif;
+  font-size: 1.25rem;
+}
+
+.close {
+  display: block;
+  margin: 12px 0 0 auto;
+}

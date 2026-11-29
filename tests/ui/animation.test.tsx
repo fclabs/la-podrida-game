@@ -24,9 +24,20 @@ const click = (el: HTMLElement) => fireEvent.click(el);
 const controls = () =>
   screen
     .queryAllByRole('button')
-    .filter((b) => b.textContent !== COPY.scoreSheet && b.textContent !== COPY.skip);
-const seatText = (seat: number) =>
-  document.querySelector(`[data-seat="${seat}"]`)?.textContent ?? '';
+    .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
+    .filter(
+      (b) =>
+        b.textContent !== COPY.scoreSheet &&
+        b.textContent !== COPY.lastTrickLabel &&
+        b.textContent !== COPY.skip,
+    )
+    // The disabled `<n>, prohibido` numbers of the bid bar (FR-1320) are not legal controls.
+    .filter((b) => !(b.getAttribute('aria-label') ?? '').endsWith(', prohibido'));
+// A seat's counts live in its accessible name (`<name>, Pedido: n, Bazas: m, Cartas: k`) plus its text.
+const seatText = (seat: number) => {
+  const el = document.querySelector(`[data-seat="${seat}"]`);
+  return `${el?.getAttribute('aria-label') ?? ''} ${el?.textContent ?? ''}`;
+};
 const tableHtml = () => screen.getByText(COPY.yourHandLabel).closest('section')?.innerHTML;
 const section = (label: string) => screen.getByText(label).parentElement as HTMLElement;
 const skipButton = () => screen.queryByRole('button', { name: COPY.skip });
@@ -120,20 +131,27 @@ describe('VC-932: the 7-event queue on a 200', () => {
     const response = adopted(events7);
     await playOne(before(), response);
     click(screen.getByRole('button', { name: COPY.scoreSheet }));
-    const sheet = within(screen.getByRole('dialog'));
+    const sheet = within(screen.getByRole('region', { name: COPY.scoreSheet }));
     const noTurnNoInput = () => {
       expect(screen.queryByText(COPY.turnMarker)).toBeNull();
-      expect(controls().filter((b) => b.closest('[role="dialog"]') === null)).toHaveLength(0);
+      expect(
+        controls().filter((b) => b.closest('[data-part="score-sheet"]') === null),
+      ).toHaveLength(0);
       // Pre-move scoreboard: no completed row yet.
       expect(sheet.getAllByRole('row').length).toBeGreaterThan(0);
       expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(0);
     };
-    const trickCards = () => within(section(COPY.currentTrickLabel)).queryAllByRole('img');
+    const trickCards = () =>
+      within(section(COPY.currentTrickLabel))
+        .queryAllByRole('img')
+        .filter((e) => e.getAttribute('aria-label') !== COPY.currentTrickLabel);
 
     // t = 0: the human's card is played.
     expect(seatText(0)).toContain(`${COPY.seatCards}: 2`);
     expect(trickCards()).toHaveLength(1);
-    expect(screen.getAllByRole('img', { name: '2 de picas' })).toHaveLength(1);
+    expect(screen.getAllByRole('img', { name: COPY.playAria('Ana', '2 de picas') })).toHaveLength(
+      1,
+    );
     noTurnNoInput();
 
     await flush(600); // t = 600
@@ -148,7 +166,7 @@ describe('VC-932: the 7-event queue on a 200', () => {
     await flush(600); // t = 1800: trick won by seat 1
     expect(seatText(1)).toContain(`${COPY.seatTricks}: 1`);
     expect(trickCards()).toHaveLength(0);
-    expect(screen.getByText(COPY.lastTrickWinner('Bot 1'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: COPY.lastTrickLabel })).toBeTruthy();
     expect(screen.queryByText(COPY.handCompleted(0))).toBeNull();
     noTurnNoInput();
 
@@ -174,7 +192,9 @@ describe('VC-932: the 7-event queue on a 200', () => {
 
     await flush(600); // t = 5400: queue empty
     expect(skipButton()).toBeNull();
-    expect(controls().filter((b) => b.closest('[role="dialog"]') === null)).toHaveLength(3);
+    expect(controls().filter((b) => b.closest('[data-part="score-sheet"]') === null)).toHaveLength(
+      3,
+    );
     expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(1);
     expect(screen.getByText(COPY.turnMarker)).toBeTruthy();
     const animated = tableHtml();
@@ -219,7 +239,10 @@ describe('VC-933 / VC-934 / VC-935', () => {
     for (const s of game.update.view.seats)
       expect(seatText(s.seat)).toContain(`${COPY.seatCards}: 0`);
     expect(screen.queryByText(COPY.trumpLabel)).toBeNull();
-    expect(screen.queryAllByRole('img')).toHaveLength(0);
+    // No card yet: only the empty pile placeholder is an image.
+    expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([
+      COPY.currentTrickLabel,
+    ]);
     expect(controls()).toHaveLength(0);
     expect(skipButton()).toBeTruthy();
     expect(api.calls.filter((c) => c.method === 'GET')).toHaveLength(0);

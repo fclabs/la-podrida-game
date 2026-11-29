@@ -1,0 +1,17 @@
+/* Face-down card (FR-1314): diagonal weave in --card-back over a light inner frame. */
+.back {
+  display: inline-block;
+  flex: none;
+  width: var(--card-w);
+  height: var(--card-h);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 6px, rgb(255 255 255 / 22%) 6px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 6px, rgb(255 255 255 / 22%) 6px 8px),
+    var(--card-back);
+  box-shadow:
+    inset 0 0 0 3px var(--card-face),
+    inset 0 0 0 4px var(--card-back),
+    var(--shadow);
+}

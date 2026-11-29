@@ -2,7 +2,7 @@
 
 La Podrida is a trick-taking card game, the Hispanic version of _Oh Hell!_, in which each player must predict exactly how many tricks they will take. This project lets you play it in the browser: one human against 2–5 AI players. The backend is authoritative: it holds the game state, computes each player's legal moves and accepts the player's choice, while the browser only renders the view it gets and sends back the chosen move. Every state change is persisted, so a game can be resumed, audited and replayed.
 
-The repository currently holds the project foundation (Next.js app, test runner, lint-enforced architecture rules, validated configuration and CI), the game core (rules engine, scoring, AI players and simulator), persistence, the game service that ties them together, and the HTTP API in front of it. A full game can already be played over HTTP with `curl` against `pnpm dev` (see [HTTP API](docs/development.md#16-http-api) in the development guide). The browser UI is built on top of it in a later phase.
+The repository currently holds the project foundation (Next.js app, test runner, lint-enforced architecture rules, validated configuration and CI), the game core (rules engine, scoring, AI players and simulator), persistence, the game service that ties them together, and the HTTP API in front of it. A full game can already be played over HTTP with `curl` against `pnpm dev` (see [HTTP API](docs/development.md#16-http-api) in the development guide). The browser UI is built on top of it: a green felt table with the players seated around it, a central trick pile, redrawn cards, a hint of the forbidden bid, a branded new-game page with a short rules dialog, and light and dark themes (system default, with a manual toggle). See [UI](docs/development.md#17-ui).
 
 ## Prerequisites
 
@@ -16,26 +16,27 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Then open <http://localhost:3000/>. You should see a page titled **La Podrida**.
+Then open <http://localhost:3000/>. You should see the **La Podrida** new-game page; enter a name and press `Empezar partida` to play.
 
 No environment variables are needed for local development; every setting has a default (see [Configuration](docs/development.md#5-configuration)).
 
 ## Commands
 
-| Command              | What it does                                                                                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`           | Start the Next.js development server on <http://localhost:3000/>.                                                                                                      |
-| `pnpm build`         | Production build (`next build`).                                                                                                                                       |
-| `pnpm typecheck`     | Type-check the whole project (`app/`, `src/`, `tests/`, `scripts/`) with TypeScript `strict`.                                                                          |
-| `pnpm lint`          | Run ESLint (zero warnings allowed) and check formatting with Prettier. Also enforces the layer rules.                                                                  |
-| `pnpm format`        | Rewrite files to the project format with Prettier.                                                                                                                     |
-| `pnpm test`          | Run the tests in `tests/unit`, `tests/contract` and `tests/api` with Vitest.                                                                                           |
-| `pnpm test:sim`      | Run the long-running simulation tests in `tests/sim` (not part of `pnpm test`).                                                                                        |
-| `pnpm simulate`      | Play batches of all-AI games and print average scores and the made-bid rate (see the development guide).                                                               |
-| `pnpm blob-checks`   | Check a real Vercel Blob store: exclusive create-only writes, consistent reads, ascending listing, delete (needs `BLOB_READ_WRITE_TOKEN`; see the deployment runbook). |
-| `pnpm bench-moves`   | Measure move latency (p95) over HTTP on a deployed URL: `--base-url`, `--scenario warm\|stale\|cold`.                                                                  |
-| `pnpm smoke`         | Play a whole game over HTTP on a deployed URL and call the cron route (`--base-url`, needs `CRON_SECRET`).                                                             |
-| `pnpm generate-data` | Play seeded all-AI games and record every decision to gzip JSONL shards; `run` and `validate` (see the development guide).                                             |
+| Command               | What it does                                                                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`            | Start the Next.js development server on <http://localhost:3000/>.                                                                                                      |
+| `pnpm build`          | Production build (`next build`).                                                                                                                                       |
+| `pnpm typecheck`      | Type-check the whole project (`app/`, `src/`, `tests/`, `scripts/`) with TypeScript `strict`.                                                                          |
+| `pnpm lint`           | Run ESLint (zero warnings allowed) and check formatting with Prettier. Also enforces the layer rules.                                                                  |
+| `pnpm format`         | Rewrite files to the project format with Prettier.                                                                                                                     |
+| `pnpm test`           | Run the tests in `tests/unit`, `tests/contract` and `tests/api` with Vitest.                                                                                           |
+| `pnpm test:sim`       | Run the long-running simulation tests in `tests/sim` (not part of `pnpm test`).                                                                                        |
+| `pnpm simulate`       | Play batches of all-AI games and print average scores and the made-bid rate (see the development guide).                                                               |
+| `pnpm blob-checks`    | Check a real Vercel Blob store: exclusive create-only writes, consistent reads, ascending listing, delete (needs `BLOB_READ_WRITE_TOKEN`; see the deployment runbook). |
+| `pnpm bench-moves`    | Measure move latency (p95) over HTTP on a deployed URL: `--base-url`, `--scenario warm\|stale\|cold`.                                                                  |
+| `pnpm smoke`          | Play a whole game over HTTP on a deployed URL and call the cron route (`--base-url`, needs `CRON_SECRET`).                                                             |
+| `pnpm measure:bundle` | After `pnpm build`, print the gzip size of the JavaScript chunks and the total size of the `woff2` fonts (budgets in the development guide, UI chapter).               |
+| `pnpm generate-data`  | Play seeded all-AI games and record every decision to gzip JSONL shards; `run` and `validate` (see the development guide).                                             |
 
 Before pushing, run the same checks CI runs:
 

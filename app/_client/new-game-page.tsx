@@ -1,15 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { createGame, getPresets } from './api';
 import { COPY } from './copy';
 import { useClientDeps, WithClientDeps } from './deps';
 import { keepUpdate } from './kept-update';
 import { setMemorySlot } from './memory-slot';
 import styles from './new-game-page.module.css';
-import { RulesButton } from './rules-button';
+import { Logo } from './logo';
+import { RulesDialog } from './rules-dialog';
 import { type GameSlot, readSlot, writeSlot } from './slot';
+import { ThemeToggle } from './theme-toggle';
 
 const AI_COUNTS = [2, 3, 4, 5] as const;
 
@@ -28,6 +30,8 @@ function NewGameForm() {
   }, [deps]);
 
   const trimmed = name.trim();
+  const showHelper = trimmed === '' && !busy;
+  const helperId = useId();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -64,26 +68,36 @@ function NewGameForm() {
   }
 
   return (
-    <main className={styles.page}>
-      <h1>{COPY.title}</h1>
+    <main className={`container-narrow ${styles.page}`}>
+      <header className={styles.header}>
+        <ThemeToggle />
+      </header>
+      <Logo />
       {continueSlot !== null && !continueSlot.finished && (
-        <p>
-          <Link className={styles.link} href={`/game/${continueSlot.gameId}`}>
+        <div className={styles.continue}>
+          <Link className="btn-secondary" href={`/game/${continueSlot.gameId}`}>
             {COPY.continueGame}
           </Link>
-        </p>
+        </div>
       )}
-      <form className={styles.form} onSubmit={(e) => void submit(e)}>
-        <label className={styles.field}>
-          <span>{COPY.nameLabel}</span>
-          <input
-            type="text"
-            maxLength={40}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="off"
-          />
-        </label>
+      <form className={`${styles.form} ${styles.card}`} onSubmit={(e) => void submit(e)}>
+        <div className={styles.group}>
+          <label className={styles.field}>
+            <span>{COPY.nameLabel}</span>
+            <input
+              type="text"
+              maxLength={40}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="off"
+            />
+          </label>
+          {showHelper && (
+            <span id={helperId} className={styles.helper}>
+              {COPY.nameHelper}
+            </span>
+          )}
+        </div>
         <label className={styles.field}>
           <span>{COPY.aiCountLabel}</span>
           <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))}>
@@ -94,7 +108,12 @@ function NewGameForm() {
             ))}
           </select>
         </label>
-        <button type="submit" className={styles.submit} disabled={trimmed === '' || busy}>
+        <button
+          type="submit"
+          className={`btn-primary ${styles.submit}`}
+          disabled={trimmed === '' || busy}
+          aria-describedby={showHelper ? helperId : undefined}
+        >
           {COPY.startGame}
         </button>
         {message !== null && (
@@ -103,9 +122,9 @@ function NewGameForm() {
           </p>
         )}
       </form>
-      <p>
-        <RulesButton />
-      </p>
+      <div className={styles.rules}>
+        <RulesDialog />
+      </div>
     </main>
   );
 }

@@ -1,16 +1,59 @@
 .table {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 
 .handLine {
+  /* Overlay chip straddling the felt's top edge (FR-1334): out of flow, centred. */
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
   margin: 0;
-  font-size: 1.1rem;
+  padding: 1px 12px;
+  border: 1px solid var(--felt-edge);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-display), 'Playfair Display', Georgia, serif;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 
-.seats,
-.plays,
+.felt {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border: 3px solid var(--felt-edge);
+  border-radius: 24px;
+  background: var(--felt);
+  box-shadow: inset 0 0 36px rgb(0 0 0 / 35%);
+}
+
+.seats {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.center {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+  order: 50;
+  min-width: 0;
+  color: #ffffff;
+}
+
 .cards {
   display: flex;
   flex-wrap: wrap;
@@ -20,61 +63,73 @@
   list-style: none;
 }
 
-.seat {
-  display: flex;
-  flex-direction: column;
-  min-width: 96px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  font-size: 0.9rem;
-}
-
-.highlight {
-  background: var(--highlight);
-}
-
-.name {
-  font-weight: 700;
-}
-
-.marker {
-  align-self: flex-start;
-  margin-top: 2px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 0.75rem;
-}
-
 .trump {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+  --card-w: 48px;
+  --card-h: 69px;
 
-.trick h3,
-.hand h3 {
-  margin: 0 0 4px;
-  font-size: 1rem;
-}
-
-.trick p {
-  margin: 0 0 4px;
-}
-
-.play {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  font-size: 0.8rem;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.pile {
+  min-width: 0;
+}
+
+.handRegion {
+  /* The hand region (FR-1307): bid bar and hand, after the felt. Nothing above it can overlay or
+     resize it. Phone: stuck to the bottom of the viewport (sticky inside the table section). */
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: 0 -6px 12px -8px rgb(0 0 0 / 35%);
+}
+
+.handTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (min-width: 768px) {
-  .seat {
-    min-width: 128px;
+  .felt {
+    grid-template-columns: 1fr minmax(0, 1.6fr) 1fr;
+    grid-template-areas:
+      'top-left top top-right'
+      'left center right'
+      '. bottom .';
+    gap: 4px 16px;
+    padding: 10px 40px;
+    border-radius: 160px;
+  }
+
+  .center {
+    grid-area: center;
+    order: 0;
+  }
+
+  .trump {
+    --card-w: 58px;
+    --card-h: 84px;
+  }
+
+  .handRegion {
+    position: static;
+    padding: 0;
+    border-top: 0;
+    background: transparent;
+    box-shadow: none;
   }
 }

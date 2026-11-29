@@ -41,11 +41,25 @@ describe('VC-941: game-over screen with a tie for first', () => {
     const rows = [...document.querySelectorAll('[data-seat]')].filter(
       (e) => e.tagName === 'LI' && e.closest('ol') !== null,
     );
-    expect(rows.map((r) => r.textContent)).toEqual(['1Bot 230', '1Ana30', '3Bot 120', '4Bot 310']);
+    expect(rows.map((r) => r.textContent)).toEqual([
+      '1BBot 230',
+      '1AAna30',
+      '3BBot 120',
+      '4BBot 310',
+    ]);
     const link = screen.getByRole('link', { name: COPY.newGame });
     expect(link.getAttribute('href')).toBe('/');
+    expect(link.classList.contains('btn-primary')).toBe(true);
+    // VC-1324: both seats of place 1 are highlighted, the others are not.
+    expect(rows.map((r) => r.getAttribute('data-highlight'))).toEqual(['true', 'true', null, null]);
+    expect(rows.map((r) => r.getAttribute('data-place'))).toEqual(['1', '1', '3', '4']);
     // Only the page chrome is a button: no bid buttons, no clickable cards.
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([COPY.scoreSheet]);
+    expect(
+      screen
+        .getAllByRole('button')
+        .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
+        .map((b) => b.textContent),
+    ).toEqual([COPY.scoreSheet]);
     expect(readSlot(window.localStorage)?.finished).toBe(true);
   });
 });
