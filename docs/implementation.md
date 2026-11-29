@@ -11,7 +11,7 @@ This plan breaks the MVP into phases that each end in something runnable and tes
 
 - **Inside out.** Each layer is finished and tested before the layer that depends on it starts. The pure core never waits on I/O work.
 - **Every phase ends green.** `pnpm typecheck && pnpm lint && pnpm test` passes at the end of every phase, and CI enforces it from Phase 0.
-- **Tests carry the design.** Worked examples in the docs (scoring examples, the *montar* example, hand counts 29/22/17/14) become tests in the phase that implements them.
+- **Tests carry the design.** Worked examples in the docs (scoring examples, the *montar* example, hand counts 35/27/21/17) become tests in the phase that implements them.
 - **One preset ships, four are tested.** `argentina-fidepo` is the only preset exposed in the MVP UI. `spain-ludoteka`, `gamerules` and `mexico-bazas` are defined and covered by engine/score/simulation tests (design §4.2).
 - **No speculative features.** Non-goals in design §1.2 stay out (special hands, bid changes, revokes, push, accounts).
 - **Measure cloud risks early.** Blob exclusivity and consistency are checked right after the storage layer exists (Phase 5b), not only at launch. Move latency needs a deployed API on a preview: its benchmark was planned for Phase 8 and moved to the preview work of Phase 5b/11, where it is designed next to the preview run that uses it.
@@ -95,7 +95,7 @@ Each phase lists its **tasks**, the **files** it creates (paths from architectur
 **Tasks**
 1. `engine/rng.ts`: seeded PRNG (`xoshiro128**`) implementing `Rng` with `int(min, max)` and Fisher–Yates `shuffle`. Stream derivation `deriveRng(seed, ...labels)` uses a **pure-TS hash** (`@noble/hashes` SHA-256) so the core stays free of `node:crypto` and runs anywhere. Streams: `('deal', handIndex)` and `('ai', seat, aiDecisionCount)` (design §4.5).
 2. `engine/sequence.ts`: expand `HandSequenceSpec` into `handPlan` with `max = floor(deckSize / players)`, including the `{ min: [...] }` bound. Down-then-up sequences contain the turning hand once (e.g. `gamerules` = `range start→1`, then `range 2→start`).
-3. Dealing (in `engine.ts`): shuffle with the deal RNG for hand `i`, deal one at a time from `next(dealer)`, turn the next stock card for trump, or use the dealer's last card and set `trumpCardInDealerHand` when the deck is exhausted. Hand 0 also picks the first dealer from the deal RNG.
+3. Dealing (in `engine.ts`): shuffle with the deal RNG for hand `i`, deal one at a time from `next(dealer)`, turn the next stock card for trump, or use the dealer's last card and set `trumpCardInDealerHand` when the deck is exhausted. On a max hand of a rule set with `trump.noTrumpOnMaxHand` the same deal is made but no trump is turned (`trumpCard` and `trumpSuit` are `null`). Hand 0 also picks the first dealer from the deal RNG.
 4. `engine/bidding.ts`: legal bids with the dealer restriction and `dealerRestrictionExemptCardCounts` (design §5.3).
 5. `engine/play.ts`: legal plays exactly as in the design §5.4 pseudocode (all play flags).
 6. `engine/trick.ts`: trick winner (highest trump, else highest of led suit).
@@ -105,7 +105,8 @@ Each phase lists its **tasks**, the **files** it creates (paths from architectur
 9. `engine/invariants.ts`: `checkInvariants(state)` for every rule in design §5.6 (used by tests and the simulator, not in production paths).
 
 **Done when** unit tests cover:
-- Hand plans: **fixtures list the full expanded `handPlan` for every preset × valid player count** (e.g. `argentina-fidepo` = 29/22/17/14 hands for 3/4/5/6 players; `gamerules` with 3, 6 and 7 players starting at 10, 8 and 7), each with exactly one turning hand where it applies.
+- Hand plans: **fixtures list the full expanded `handPlan` for every preset × valid player count** (e.g. `argentina-fidepo` = 35/27/21/17 hands for 3/4/5/6 players, with exactly three `max` hands; `gamerules` with 3, 6 and 7 players starting at 10, 8 and 7), each with exactly one turning hand where it applies.
+- No-trump hands and the void rule: a max hand under `noTrumpOnMaxHand` has no trump and deals the same cards as without the flag; with `mustTrumpWhenVoid: false` a void seat may play any card; the old rule sets still behave as before (a pinned legacy copy of the old `argentina-fidepo` keeps exercising the forced-trump path).
 - Dealer restriction: forbidden "sucias" value removed; not removed when outside the range; Ludoteka 1-card exemption.
 - Legal plays for every flag combination, including the *montar* example (9H led, 2S trumped, holding AH + 3H) under both values of `beatNotRequiredAfterTrumped`, trump led, and cannot-overtrump (`any-trump` vs `any-card`).
 - Trick winner cases; trick winner leads next; dealer rotation; *mano* = `next(dealer)`.

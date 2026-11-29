@@ -391,7 +391,7 @@ Parsed and validated once in `src/config.ts`.
 
 | Layer | What it checks |
 |---|---|
-| Engine unit tests | Legal bids (dealer restriction and exemptions), legal plays for every play-flag combination, trick winner, hand sequence expansion (29/22/17/14 hands), trump when the whole deck is dealt (4 players × 13 cards: `trumpCard` shown, nothing else of the dealer's hand leaks). *Montar* example from design §5.4 (9H led, 2S trumped, holding AH + 3H) under both values of `beatNotRequiredAfterTrumped`, plus trump-led and cannot-overtrump cases. |
+| Engine unit tests | Legal bids (dealer restriction and exemptions), legal plays for every play-flag combination, trick winner, hand sequence expansion (35/27/21/17 hands for the default preset), no-trump max hands and free play when void, trump when the whole deck is dealt (4 players × 13 cards: `trumpCard` shown, nothing else of the dealer's hand leaks). *Montar* example from design §5.4 (9H led, 2S trumped, holding AH + 3H) under both values of `beatNotRequiredAfterTrumped`, plus trump-led and cannot-overtrump cases. |
 | Score unit tests | Worked examples from `game_rules.md` §3.7 for each formula; tie-breaks. |
 | Simulation tests | Thousands of seeded all-random-AI games per preset and player count. Check the invariants (design §5.6) after every move, that every game ends, and that the same seed gives the same game. Replay test: rebuild each game from seed + logged moves without the AI and compare every commit's state. |
 | Storage contract tests | Same suite against memory, file, and (if Blob credentials are set) Blob. |

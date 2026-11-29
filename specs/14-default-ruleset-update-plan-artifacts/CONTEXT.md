@@ -1,127 +1,100 @@
-# CONTEXT (spec 14, default ruleset update) - after Iteration 5
+# CONTEXT (spec 14, default ruleset update) - shipped system
 
 Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-update-plan.md`.
+All six iterations are done; the next step is `verify-spec` (run by the orchestrator).
 
 ## Current state
 
-- Iterations 1 to 3 done: schemas widened, engine honors `trump.noTrumpOnMaxHand` (dealHand) and
-  `play.mustTrumpWhenVoid` (legalPlays), data generator null-safe, `GENERATOR_VERSION` 2.
-- Iteration 4 done: the NEW rules are the shipped default. `src/domain/presets.ts`
-  `ARGENTINA_FIDEPO` is the spec 7.1 literal: `handSequence` `[range 1->'max', repeat 'max' x1,
-  range 'max'->1]`, `trump: { source, noTrumpOnMaxHand: true }`, `play.mustTrumpWhenVoid: false`,
-  everything else as before. The other three presets are untouched (equal to `LEGACY_PRESETS`).
-- `PRESET_LABELS['argentina-fidepo'].description` (app/api/_lib/presets.ts) is the spec 7.5 sentence;
-  name unchanged. `runAiLoop` default `maxMoves` is `1200` (src/service/ai-loop.ts).
-- `ENGINE_VERSION` is `1`; `SCHEMA_VERSION` of datagen 1; `GENERATOR_VERSION` 2.
-- Default plan table (french-52, 1->max, max, max->1; exactly 3 max hands at indexes max-1..max+1):
-  N=3 max 17: 35 hands, 1074 moves; N=4 max 13: 27 hands, 888; N=5 max 10: 21 hands, 705;
-  N=6 max 8: 17 hands, 582. Moves = N x hands + N x sum(plan).
-- Iteration 5 done: UI. `app/_client/copy.ts` rules dialog has the spec 7.5 items (the three removed
-  phrases are gone) and the new key `noTrump: 'Sin triunfo'`. `DisplayModel` has a new field
-  `over: boolean` (true from `viewToDisplay` when `view.phase === 'game-over'`, or after a
-  `game-over` event in `applyEvent`; false in `emptyTable`, `hand-dealt` leaves it untouched).
-  `table.tsx` renders `Sin triunfo` in the `styles.trump` slot when `model.trumpCard === null &&
-  model.dealt && !model.over`; the trump card block is unchanged.
-- Still to do: docs (Iteration 6).
-- Gate at end of Iteration 4: typecheck, lint, test (128 files, 2146 tests) pass; `pnpm test:sim`
-  3605 tests pass in ~53 s. Perf medians: engine 53.9 ms (1074 moves), evaluate 17.7 us.
+- The default preset `argentina-fidepo` (src/domain/presets.ts `ARGENTINA_FIDEPO`) is: `handSequence`
+  `[range 1->'max', repeat 'max' x1, range 'max'->1]`, `trump: { source, noTrumpOnMaxHand: true }`,
+  `play.mustTrumpWhenVoid: false`, dealer restriction on with no exempt counts, scoring
+  `bonus-plus-tricks`. The other three presets are unchanged and equal `LEGACY_PRESETS`.
+- Plan table (french-52; exactly 3 max hands at indexes max-1..max+1):
+  N=3 max 17: 35 hands, 1074 moves; N=4 max 13: 27, 888; N=5 max 10: 21, 705; N=6 max 8: 17, 582.
+  Moves = N x hands + N x sum(plan).
+- Engine: `dealHand` makes a hand no-trump when `rules.trump.noTrumpOnMaxHand === true` and
+  `cardsPerPlayer === maxCardsPerPlayer(deck, N)`; `trumpCard`/`trumpSuit` null,
+  `trumpCardInDealerHand` false; shuffle/dealer/cards unchanged. `legalPlays`: a void seat gets the
+  whole hand when `hand.trumpSuit === null || !rules.play.mustTrumpWhenVoid`, else the old path.
+  `trickWinner(plays, trumpSuit: Suit | null, deck)`.
+- Versions: `ENGINE_VERSION` 1 (no old rule set reaches the new paths), datagen `SCHEMA_VERSION` 1,
+  `GENERATOR_VERSION` 2.
+- `runAiLoop` default `maxMoves` is `1200` (src/service/ai-loop.ts).
+- `PRESET_LABELS['argentina-fidepo']` (app/api/_lib/presets.ts): name unchanged, description is the
+  spec 7.5 sentence.
+- UI: Spanish rules dialog copy per spec 7.5 (`app/_client/copy.ts`), `COPY.noTrump = 'Sin triunfo'`,
+  `DisplayModel.over` (display.ts), table shows `Sin triunfo` iff
+  `trumpCard === null && dealt && !over` (D-006).
+- Docs (Iteration 6): docs/design.md, implementation.md, development.md (new section 10.9 "No-trump
+  hands and the void rule", plus figures in 9-12, 16-17, 19), architecture.md section 11 updated.
+- Gate at the end: typecheck, lint pass; `pnpm test` 128 files, 2151 tests (30 skipped, 1 file
+  skipped); `pnpm test:sim` 3605 tests in 53 s. Perf medians: engine 53.9 ms (1074 moves),
+  evaluate 17.7 us. `pnpm simulate` (default, 100 games): made-bid rate 14.0 %.
 
-## File map (files touched or created in Iterations 1 to 4)
+## File map
 
-- `src/domain/schemas.ts`: widened `RuleSetSchema.trump`, `play.mustTrumpWhenVoid`,
-  `HandStateSchema`, `HandResultSchema.trumpSuit`, `hand-dealt` event `trumpCard`.
-- `src/engine/trick.ts`: `trickWinner(plays, trumpSuit: Suit | null, deck)`.
-- `src/engine/play.ts`: `legalPlays`: after the follow-suit branch, a void seat gets
-  `[...cards]` when `hand.trumpSuit === null || !rules.play.mustTrumpWhenVoid` (I-4); otherwise the
-  old trump/overtrump code. A null trump is "no trump on the table" in the follow-suit branch.
-- `src/engine/engine.ts`: `dealHand` sets `noTrump = rules.trump.noTrumpOnMaxHand === true &&
-  cardsPerPlayer === maxCardsPerPlayer(rules.deck, seatCount)` (I-3); then `trumpCard`/`trumpSuit`
-  null and `trumpCardInDealerHand` false; shuffle, dealer and deal unchanged. `handDealtEvent`
-  copies a nullable `trumpCard`; the hand-completed result copies `hand.trumpSuit` (null flows).
-- `src/engine/view.ts`: `tableViewFor`/player view copy a nullable `trumpCard`.
-- `src/score/**`: unchanged (it never reads the trump; `HandResult.trumpSuit` type is now nullable).
+- `src/domain/schemas.ts`: widened `RuleSetSchema.trump` (optional `noTrumpOnMaxHand`),
+  `play.mustTrumpWhenVoid` boolean, `HandStateSchema` nullable trump pair (+ refine, issue path
+  `['trumpSuit']`), `HandResultSchema.trumpSuit`, `hand-dealt` event `trumpCard` nullable.
+- `src/engine/{engine,play,trick,view}.ts`: behavior above; view copies a nullable trump.
+- `src/score/**`: unchanged (never reads the trump).
+- `src/domain/presets.ts`, `app/api/_lib/presets.ts`, `src/service/ai-loop.ts`: new default values.
+- `scripts/datagen/{cards,labels,schema,validate,constants}.ts`: null-safe trump,
+  `HandsRowSchema.trump_card: string | null`, `hiddenStockLeft(..., trumpCard: Card | null)`,
+  `validate` passes `trumpSuit: null` for a null `trump_card`, `GENERATOR_VERSION = 2`.
+- `scripts/smoke.ts`: `conflict` step sends the same move twice when only one legal move exists (D-005).
+- `app/_client/{copy,display}.ts`, `app/_client/table.tsx`: dialog copy, `over`, `Sin triunfo`.
+- Tests added: `tests/unit/support/legacy-presets.ts` (`LEGACY_PRESETS`),
+  `tests/unit/domain/{no-trump-schemas,default-preset}.test.ts`,
+  `tests/unit/engine/void-and-no-trump.test.ts`, `tests/unit/score/no-trump.test.ts`,
+  `tests/unit/datagen/no-trump.test.ts`, `tests/unit/service/default-ruleset.test.ts`; VC-1445 in
+  `tests/unit/service/ai-loop.test.ts`; VC-1447 in `tests/api/presets.test.ts`; VC-1461/1462 in
+  `tests/ui/table.test.tsx`.
+- Existing tests edited (no expected old-rule value changed): engine helpers (D-004), `sequence`,
+  perf tests, `presets`, `ai-loop`, service/no-leak oracles (null trump), datagen recorder, ui display.
 - `tests/sim/ledger.ts`: null `trumpCard` skips the deck-membership check and requires
   `trumpCardInDealerHand === false`.
-- `scripts/datagen/{cards,labels,schema,validate}.ts`: minimal null guards (see Public interfaces).
-  `recorder.ts` needed no change (it already passes `hand.trumpCard` to the now-nullable
-  `hiddenStockLeft`).
-- Iteration 3: `scripts/datagen/constants.ts` (`GENERATOR_VERSION = 2`), `scripts/datagen/cards.ts`
-  (doc comment only); `tests/unit/datagen/no-trump.test.ts` (new: versions, recorder/`buildTables`
-  rows on max hands for N = 3 and 4, `validate` on a pre-spec and a null-trump dataset, resume
-  guard with `generator_version: 1`); `tests/unit/datagen/manifest.test.ts` (expects 2).
-  `labels.ts`, `recorder.ts`, `schema.ts`, `validate.ts` already had the I-8 null handling from
-  Iteration 1 and needed no change.
-- Iteration 4: `src/domain/presets.ts`, `app/api/_lib/presets.ts`, `src/service/ai-loop.ts`,
-  `scripts/smoke.ts` (conflict step); new tests `tests/unit/domain/default-preset.test.ts`
-  (VC-1400/1401/1403/1447/1460) and `tests/unit/service/default-ruleset.test.ts`
-  (VC-1430/1443/1444/1448); VC-1445 in `tests/unit/service/ai-loop.test.ts`; VC-1470 in
-  `tests/unit/datagen/no-trump.test.ts`; VC-1447 api entries in `tests/api/presets.test.ts`.
-  Fixture options: `rules?` on `buildStoredChain` and `storeHandmadeGame`.
-- `tests/unit/support/legacy-presets.ts` (new): `LEGACY_PRESETS`.
-- `tests/unit/domain/no-trump-schemas.test.ts` (new): VC-1440, VC-1441, VC-1442.
-- Existing tests edited only with `!` non-null assertions or widened expected types:
-  `tests/api/no-leak.test.ts`, `tests/api/support/leak-oracle.ts`,
-  `tests/sim/ledger.sim.test.ts`, `tests/unit/domain/types.test.ts` (expected types widened),
-  `tests/unit/engine/{engine-apply,engine-create,golden,invariants,view}.test.ts`,
-  `tests/unit/service/{player-view,secrets}.test.ts`. No expected value changed.
-
-- Iteration 5: `app/_client/{copy,display}.ts`, `app/_client/table.tsx`; tests `tests/ui/table.test.tsx`
-  (new describes: Sin triunfo VC-1462, Rules dialog VC-1461) and `tests/ui/display.test.ts` (game-over
-  now expects `over: true`; viewToDisplay expects `over: false`).
 
 ## Public interfaces
 
-- `DisplayModel.over: boolean` (app/_client/display.ts): game over marker (D-006). `COPY.noTrump`.
 - `RuleSetSchema.trump`: `z.strictObject({ source: z.literal('next-stock-card-or-dealer-last'),
-  noTrumpOnMaxHand: z.boolean().optional() })`.
-- `RuleSetSchema.play.mustTrumpWhenVoid`: `z.boolean()`.
-- `HandStateSchema`: `trumpCard: CardSchema.nullable()`, `trumpSuit: knownSuit.nullable()`, plus a
-  `.refine` (both null or both set; issue path `['trumpSuit']`). Because of the refine,
-  `HandStateSchema` is a ZodEffects-like schema; `GameStateSchema` still embeds it via `.nullable()`.
-- `HandResultSchema.trumpSuit`: `knownSuit.nullable()`. `hand-dealt` event `trumpCard`:
-  `CardSchema.nullable()`.
-- Inferred types: `HandState.trumpCard: Card | null`, `trumpSuit: string | null`,
-  `HandResult.trumpSuit: string | null`, `RuleSet.trump.noTrumpOnMaxHand?: boolean`,
-  `RuleSet.play.mustTrumpWhenVoid: boolean`.
-- `trickWinner(plays, trumpSuit: Suit | null, deck)`; `legalPlays(hand, seat, rules, deck)` unchanged
-  signature.
-- Datagen: `HandsRowSchema.trump_card: string | null`; `hiddenStockLeft(..., trumpCard: Card | null)`
-  (null adds nothing to the dealt set); `labels.ts` deal map `trump: string | null`;
-  `validate.ts` passes `trumpSuit: null` for a null `trump_card`.
-- `tests/unit/engine/void-and-no-trump.test.ts` (new): VC-1410, 1411, 1412, 1420 to 1426 using a
-  local `synthetic({ noTrump, freeVoid, newSequence })` builder over `LEGACY_PRESETS`.
-  `tests/unit/score/no-trump.test.ts` (new): VC-1427.
-- `LEGACY_PRESETS: Record<PresetId, RuleSet>` in `tests/unit/support/legacy-presets.ts`, verbatim
-  copies of the pre-spec presets (not deep-frozen; clone before mutating).
+  noTrumpOnMaxHand: z.boolean().optional() })`; `play.mustTrumpWhenVoid`: `z.boolean()`.
+- Inferred: `HandState.trumpCard: Card | null`, `trumpSuit: string | null`,
+  `HandResult.trumpSuit: string | null`.
+- `LEGACY_PRESETS: Record<PresetId, RuleSet>`: verbatim pre-spec presets, never edited, not frozen
+  (clone before mutating).
+- `tests/unit/engine/helpers.ts`: `legacyRules(id)`, `newGame`, `rulesWith` pinned to legacy;
+  `newShippedGame(id, players, seed)` uses `getPreset`.
+- `DisplayModel.over: boolean`; `COPY.noTrump`.
 
 ## Conventions and invariants
 
 - BR-1403: schema changes are widenings only; every pre-spec value still parses.
-- Tests that need the OLD rules use `LEGACY_PRESETS` (tests/unit/support/legacy-presets.ts), never
-  `getPreset('argentina-fidepo')`. `tests/unit/engine/helpers.ts`: `legacyRules(id)`, `newGame` and
-  `rulesWith` are PINNED to legacy rules; `newShippedGame(id, players, seed)` uses `getPreset`.
-- `tests/unit/engine/golden.test.ts` builds its game from `LEGACY_PRESETS['argentina-fidepo']`;
-  its expected literals are untouched since Iteration 1 (tripwire, ENGINE_VERSION 1).
-- Oracles that walk views/events (tests/api/support/leak-oracle.ts, service secrets/player-view
-  tests) accept a null trump card; the oracle result has a `noTrump` flag.
-- `scripts/smoke.ts` `conflict` step sends the same move twice when only one legal move exists
-  (a 1-card hand dealer restriction can leave the human a single move).
+- Tests needing the OLD rules use `LEGACY_PRESETS`, never `getPreset('argentina-fidepo')`.
+  `tests/unit/engine/golden.test.ts` builds from `LEGACY_PRESETS`; its literals are untouched.
+- Oracles that walk views/events accept a null trump card.
 - Stage by explicit path; never add `specs/13-ui-visual-redesign*.md`. One commit per iteration.
+- Docs stand alone: no reference to plans, spec build order, artifacts or SHAs.
 
 ## Commands
 
-- `pnpm typecheck && pnpm lint && pnpm test` (gate, ~1.5 min), `pnpm test:sim` (~53 s),
-  `pnpm vitest run --project node tests/unit/domain`,
-  `pnpm vitest run --project node tests/unit/datagen` (~30 s), `pnpm format` to fix prettier.
+- Gate: `pnpm typecheck && pnpm lint && pnpm test && pnpm test:sim`; `pnpm format` fixes prettier
+  (docs are prettier-checked).
+- `pnpm --silent simulate` (default preset, 3 players, 100 games, ~7 s).
+- Datagen with a temp dir: `OUT=$(mktemp -d); pnpm generate-data run --run-id t --games 5
+  --shard-size 5 --workers 1 --out $OUT`, then `pnpm generate-data validate --run-id t --out $OUT`.
 - Perf medians: `pnpm vitest run tests/unit/engine/perf.test.ts tests/unit/score/perf.test.ts
   --silent=false --reporter=verbose`.
-- Datagen CLI with a temp dir: `OUT=$(mktemp -d); pnpm generate-data run --run-id t --games 5
-  --shard-size 5 --workers 1 --out $OUT`, then `pnpm generate-data validate --run-id t --out $OUT`.
-- Node in the environment is v26 (repo wants 24); only a pnpm warning.
 
-## Known gaps (planned)
+## Known gaps
 
-- Docs still state old figures (Iteration 6): docs/design.md, implementation.md, development.md.
-- `package.json` runtime dependencies include `@vercel/blob` (from spec 11) besides the five of
-  NFR-1404; unchanged by this spec.
+- `scripts/datagen/validate.ts` rebuilds the rules with `getPreset`, so an `argentina-fidepo` dataset
+  recorded under the old default does not pass `validate` (spec 14 assumed it stays readable). Not
+  fixed (out of scope: no regeneration or migration); documented in development.md section 19.11.
+- `tests/unit/score/helpers.ts` `argentinaPlan` still builds the old bracketed plan (used only for
+  hand-built score states; scoring never reads the plan).
+- The 100,000-game datagen figures in development.md 19.9 were not re-measured (stated in the doc).
+- `package.json` runtime dependencies include `@vercel/blob` (spec 11) besides the five of NFR-1404.
 - Datagen tests that call `runAiLoop` with synthetic rules still pass `maxMoves: 5000` (harmless).
+- Spec 13 (UI redesign, unmerged) must render `Sin triunfo` when `trumpCard` is null on a dealt,
+  not-over model.

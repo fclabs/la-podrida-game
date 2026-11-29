@@ -106,14 +106,17 @@ interface RuleSet {
   deck: DeckDefinition;
   players: { min: number; max: number };
   handSequence: HandSequenceSpec;           // §4.3
-  trump: { source: 'next-stock-card-or-dealer-last' };
+  trump: {
+    source: 'next-stock-card-or-dealer-last';
+    noTrumpOnMaxHand?: boolean;             // max-size hands are played without trump; absent = false
+  };
   bidding: {
     dealerRestriction: boolean;             // the "sucias" rule
     dealerRestrictionExemptCardCounts: number[]; // Ludoteka: [1]
   };
   play: {
     mustFollowSuit: true;
-    mustTrumpWhenVoid: true;
+    mustTrumpWhenVoid: boolean;             // false: a void seat may play any card, trumps included
     mustBeatLedSuit: boolean;               // montar / matar
     beatNotRequiredAfterTrumped: boolean;   // once someone trumped, no need to beat
     mustOvertrump: boolean;
@@ -130,8 +133,10 @@ Preset values (from `game_rules.md` §3):
 |---|---|---|---|---|
 | deck | french-52 | spanish-40 (A 3 R C S 7 6 5 4 2) | french-52 | french-52 |
 | players | 3–6 | 3–6 | 3–7 | 3–7 |
-| handSequence | max→5, N×4, 5→max | 1→max−1, N×max, max−1→1 | start→1→start | 3→6, N×7, 6→3 |
-| dealer restriction | yes | yes, except 1-card hands | yes | yes |
+| handSequence | 1→max, max, max→1 | 1→max−1, N×max, max−1→1 | start→1→start | 3→6, N×7, 6→3 |
+| dealer restriction | yes, 1-card hands included | yes, except 1-card hands | yes | yes |
+| trump | next card; none on max hands | next card | next card | next card |
+| mustTrumpWhenVoid | no | yes | yes | yes |
 | mustBeatLedSuit | no | yes | no | yes |
 | beatNotRequiredAfterTrumped | n/a | no | n/a | yes |
 | mustOvertrump | no | yes | no | yes |
@@ -169,9 +174,9 @@ The four presets:
 
 ```ts
 // argentina-fidepo
-[{ kind: 'range', from: 'max', to: 5 },
- { kind: 'repeat', cards: 4, times: 'players' },
- { kind: 'range', from: 5, to: 'max' }]
+[{ kind: 'range', from: 1, to: 'max' },
+ { kind: 'repeat', cards: 'max', times: 1 },
+ { kind: 'range', from: 'max', to: 1 }]
 
 // spain-ludoteka
 [{ kind: 'range', from: 1, to: { offset: ['max', -1] } },
@@ -192,12 +197,12 @@ Hands per game:
 
 | Preset | 3 players | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|
-| argentina-fidepo | 29 | 22 | 17 | 14 | – |
+| argentina-fidepo (max 17 / 13 / 10 / 8) | 35 | 27 | 21 | 17 | – |
 | spain-ludoteka (max 12 / 10 / 8 / 6) | 25 | 22 | 19 | 16 | – |
 | gamerules (start 10 / 10 / 10 / 8 / 7) | 19 | 19 | 19 | 15 | 13 |
 | mexico-bazas | 11 | 12 | 13 | 14 | 15 |
 
-- **argentina-fidepo** brackets the N four-card hands with 5-card hands on both sides, matching the F.I.DE.PO. table.
+- **argentina-fidepo** climbs from 1 card to `max`, plays one more `max` hand, and comes back down to 1, so it plays exactly three `max` hands (`2·max + 1` hands in all). Those three are the no-trump hands (§4.5).
 - **spain-ludoteka** and **mexico-bazas** play exactly N hands at the top card count (`max`, resp. 7); their ramps stop one card short.
 - **gamerules** plays its 1-card turning hand once.
 
@@ -235,9 +240,9 @@ interface GameState {
 interface HandState {
   cardsPerPlayer: number;
   dealer: number;
-  trumpCard: Card;                // the turned card (or the dealer's last card if the whole deck was dealt)
-  trumpCardInDealerHand: boolean; // true when the whole deck was dealt (see below)
-  trumpSuit: Suit;
+  trumpCard: Card | null;         // the turned card (or the dealer's last card if the whole deck was dealt); null on a no-trump hand
+  trumpCardInDealerHand: boolean; // true when the whole deck was dealt (see below); false on a no-trump hand
+  trumpSuit: Suit | null;         // null exactly when trumpCard is null
   hands: Card[][];                // hidden information: one array per seat
   bids: (number | null)[];
   tricksWon: number[];
@@ -260,9 +265,11 @@ interface HandState {
 
 So AI choices never change later deals, and changing an AI strategy never changes the cards. Hand `i`'s cards depend only on the seed, `i`, the rules and the player count (and, for `i > 0`, the first dealer).
 
-**Dealing hand `i`.** With `N` seats and `c = handPlan[i]` cards each, the deck (`buildDeck(rules.deck, N)`, in its fixed suit-then-rank order) is shuffled with the deal stream, and shuffled card `k` (`k = 0 … N·c − 1`) goes to seat `(dealer + 1 + k) mod N`. The trump card is shuffled card `N·c` (the next stock card), or the dealer's last card `N·c − 1` when the whole deck is dealt (see below). After dealing, every hand is **sorted** by suit (in the deck's suit order) and then by rank from high to low, so hand order, and the order of the legal plays listed from it, is stable. Bids start as `null`, *mano* (`next(dealer)`) acts first and leads the first trick.
+**Dealing hand `i`.** With `N` seats and `c = handPlan[i]` cards each, the deck (`buildDeck(rules.deck, N)`, in its fixed suit-then-rank order) is shuffled with the deal stream, and shuffled card `k` (`k = 0 … N·c − 1`) goes to seat `(dealer + 1 + k) mod N`. The trump card is shuffled card `N·c` (the next stock card), or the dealer's last card `N·c − 1` when the whole deck is dealt (see below); on a no-trump hand there is none. After dealing, every hand is **sorted** by suit (in the deck's suit order) and then by rank from high to low, so hand order, and the order of the legal plays listed from it, is stable. Bids start as `null`, *mano* (`next(dealer)`) acts first and leads the first trick.
 
 **Game over.** When the last hand of `handPlan` completes, `phase` becomes `game-over`, `hand` becomes `null`, and `handIndex` stays at the last hand (`handPlan.length − 1`). The results of every hand remain in `completedHands`.
+
+**No-trump hands.** A hand is a *max hand* when `c = maxCardsPerPlayer(deck, N)`. When `rules.trump.noTrumpOnMaxHand` is true, a max hand is played without trump: `trumpCard` and `trumpSuit` are `null` and `trumpCardInDealerHand` is `false`. The shuffle, the dealer and every seat's cards are the same as without the flag (the stock cards are simply unused), so a flag only changes how the hand is played, never what is dealt. With 4 players and the French deck the max hand deals the whole deck, and there is no trump card for the dealer's last-card rule to turn up. Only `argentina-fidepo` sets the flag.
 
 **Trump card when the whole deck is dealt.** When there is no stock left, the dealer's last card sets trump. Following table practice, that card is **shown to everyone** and stays in the dealer's hand (`trumpCardInDealerHand = true`). It is the one hidden-hand card that appears in views and events, by design.
 
@@ -285,7 +292,7 @@ Every state change produces domain events, stored with the commit and sent to th
 ```ts
 type GameEvent =
   | { type: 'game-started'; seats; handPlan }
-  | { type: 'hand-dealt'; handIndex; dealer; cardsPerPlayer; trumpCard; trumpCardInDealerHand }  // no hands inside
+  | { type: 'hand-dealt'; handIndex; dealer; cardsPerPlayer; trumpCard /* null: no trump */; trumpCardInDealerHand }  // no hands inside
   | { type: 'bid-made'; seat; tricks }
   | { type: 'card-played'; seat; card }
   | { type: 'trick-won'; seat; trickNumber }
@@ -357,6 +364,9 @@ if inLed is not empty:
          if beaters not empty: return beaters
     return inLed
 
+if trump suit is none or not rules.mustTrumpWhenVoid:
+    return all cards in hand                 // void: any card, trumping allowed but not required
+
 trumps = cards in hand of trump suit
 if trumps is not empty:                      // must trump when void ("fallar")
     if highestTrump exists and rules.mustOvertrump:
@@ -368,11 +378,11 @@ if trumps is not empty:                      // must trump when void ("fallar")
 return all cards in hand
 ```
 
-With the default preset this reduces to: follow suit → otherwise trump → otherwise anything.
+With `mustTrumpWhenVoid` true (every preset but the default) this reduces to: follow suit → otherwise trump → otherwise anything. With the default preset it is: follow suit → otherwise anything. A hand without trump behaves the same way whatever `mustTrumpWhenVoid` says, because there is no trump to be forced to play.
 
 *Montar* compares against the highest card **of the led suit** (`game_rules.md` §3.4), not against the current trick winner. Example: spades are trump, hearts are led with 9H, then someone plays 2S, and you hold AH and 3H. With `beatNotRequiredAfterTrumped = false` you must play AH. With `true` you may play either.
 
-**Trick winner:** the highest trump if any trump was played, else the highest card of the led suit, using `deck.ranksHighToLow`.
+**Trick winner:** the highest trump if any trump was played, else the highest card of the led suit, using `deck.ranksHighToLow`. On a no-trump hand only the led suit can win; a card of another suit never does.
 
 ### 5.5 Player view (information hiding)
 
@@ -384,7 +394,7 @@ interface TableView {
   seats: { seat; name; kind; cardCount; bid: number | null; tricksWon: number }[];
   handIndex: number; handPlan: number[];
   dealer: number; toAct: number | null;
-  trumpCard: Card | null;
+  trumpCard: Card | null;                   // null before the first deal, at game over, and during a no-trump hand
   trumpCardInDealerHand: boolean;           // §4.5: shown to everyone, still in the dealer's hand
   yourHand: Card[];                         // empty for spectators
   currentTrick: { seat: number; card: Card }[];
@@ -432,7 +442,7 @@ interface ScoreEngine {
 }
 type LiveStatus = 'on-track' | 'made-so-far' | 'busted';
 
-interface HandResult { handIndex; cardsPerPlayer; dealer; trumpSuit; bids: number[]; tricks: number[] }
+interface HandResult { handIndex; cardsPerPlayer; dealer; trumpSuit /* null on a no-trump hand */; bids: number[]; tricks: number[] }
 interface HandScore  { handIndex; perSeat: { seat; bid; tricks; made: boolean; points: number }[] }
 
 interface ScoreBoard {
@@ -607,7 +617,7 @@ class AiLoopLimitError extends Error { readonly moves: number; readonly state: G
 2. **Loop.** `seat = currentActor(state)`; stop if it is `null` (game over). Build `ctx = { view: buildPlayerView(state, seat), legalMoves: legalMoves(state, seat), rng: aiRng(state, seat) }` and call `players[seat].requestDecision(ctx)`. Stop on `{ type: 'await' }`; otherwise `applyMove(state, seat, moveId)`.
 3. **Observe each move.** After each applied move, `onTransition(prev, transition)` is called with the state before the move and the engine's `Transition`, before the next decision. An exception it throws propagates out of `runAiLoop` (the move it was called for has already been applied).
 4. **Result.** `{ state, events, moves }`: the final state, the events of every applied move in engine order, and the number of moves applied. `createGame`'s own events are not included.
-5. **Safety cap.** When `maxMoves` moves (default `1000`) have been applied and the current actor is still an AI seat, the loop throws `AiLoopLimitError` with `moves` and the `state` reached instead of asking for another decision. A human to act or a finished game at the cap ends the loop normally. The longest game (`argentina-fidepo`, 3 players, 981 moves) fits under the default cap, so an all-AI game is played to the end in one call.
+5. **Safety cap.** When `maxMoves` moves (default `1200`) have been applied and the current actor is still an AI seat, the loop throws `AiLoopLimitError` with `moves` and the `state` reached instead of asking for another decision. A human to act or a finished game at the cap ends the loop normally. The longest game (`argentina-fidepo`, 3 players, 35 hands, 1074 moves) fits under the default cap, so an all-AI game is played to the end in one call.
 6. **Illegal choices.** A strategy that returns a move id that is not legal makes `applyMove` throw `IllegalMoveError`, which propagates unchanged.
 
 `runAiLoop` never mutates its input and uses no clock, storage or ambient randomness: every AI draw comes from `aiRng`, so the same state and players always give the same result.
@@ -709,7 +719,7 @@ Each `createGame` writes exactly one game, and each `submitMove` at most one com
 
 **Game design decisions**
 
-- The default rule set is **Argentina (F.I.DE.PO.)**. Other variants are presets of one parameterized engine.
+- The default rule set keeps the name **Argentina (F.I.DE.PO.)** and the id `argentina-fidepo`, but it is a house variant: hands climb from 1 card to the maximum and back down (three maximum hands, played without trump), and a player void in the led suit may play any card. The original F.I.DE.PO. sequence and the forced trump are no longer the default (`game_rules.md` documents the sources). Games created earlier keep the rules stored in their state. Other variants are presets of one parameterized engine.
 - Bids are final. Revokes can't happen because only legal moves are offered.
 - Ties: **fewest missed bids** wins; if still tied, the win is shared. (F.I.DE.PO. doesn't say.)
 - AIs see only the `PlayerView`.
