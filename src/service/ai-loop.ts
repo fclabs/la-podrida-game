@@ -5,7 +5,7 @@ import { buildPlayerView } from './player-view';
 
 /** Options of `runAiLoop`. */
 export interface AiLoopOptions {
-  /** The most moves one call may apply while an AI seat is still to act (default `1000`). */
+  /** The most moves one call may apply while an AI seat is still to act (default `1200`). */
   maxMoves?: number;
   /**
    * Called after every applied move, before the next decision, with the state before the move and
@@ -67,7 +67,7 @@ export function runAiLoop(
   options: AiLoopOptions = {},
 ): AiLoopResult {
   assertPlayersMatch(state, players);
-  const { maxMoves = 1000, onTransition } = options;
+  const { maxMoves = 1200, onTransition } = options;
   const events: GameEvent[] = [];
   let current = state;
   let moves = 0;

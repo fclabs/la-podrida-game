@@ -27,6 +27,7 @@ interface Tally {
   noUpdate: number;
   stockTrump: number;
   fullDeal: number;
+  noTrump: number;
   conflicts: number;
   illegal: number;
 }
@@ -49,6 +50,7 @@ async function playAndCheck(
     noUpdate: 0,
     stockTrump: 0,
     fullDeal: 0,
+    noTrump: 0,
     conflicts: 0,
     illegal: 0,
   };
@@ -76,6 +78,7 @@ async function playAndCheck(
     if (result.kind === 'none') tally.noUpdate++;
     if (result.stockTrump) tally.stockTrump++;
     if (result.fullDeal) tally.fullDeal++;
+    if (result.noTrump) tally.noTrump++;
   };
 
   await check(createdBody, true);
@@ -156,11 +159,13 @@ describe('VC-831: no body leaks hands, stock, seed, hashes or the token', () => 
       expect(tally.gameOver).toBe(3);
       expect(tally.inProgress).toBe(tally.bodies - tally.noUpdate - tally.gameOver);
       expect(tally.stockTrump).toBeGreaterThan(0);
-      expect(tally.stockTrump + tally.fullDeal).toBe(tally.inProgress);
+      expect(tally.stockTrump + tally.fullDeal + tally.noTrump).toBe(tally.inProgress);
       if (preset === 'argentina-fidepo') {
-        // Hand 0 deals the whole French deck to 4 seats (4 × 13): its trump is the dealer's card.
-        expect(handPlan[0]).toBe(13);
-        expect(tally.fullDeal).toBeGreaterThan(0);
+        // The three 13-card hands deal the whole French deck to 4 seats and have no trump: no card
+        // is turned up and the oracle still sees no leak (spec 14).
+        expect(handPlan.slice(12, 15)).toEqual([13, 13, 13]);
+        expect(tally.noTrump).toBeGreaterThan(0);
+        expect(tally.fullDeal).toBe(0);
       }
     },
     GAME_TIMEOUT_MS,

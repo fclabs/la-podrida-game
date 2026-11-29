@@ -1,7 +1,7 @@
-// Spec 14 data generator: no-trump hands (FR-1460..1463, VC-1471..1473). The shipped presets still
-// have their pre-spec values, so no-trump games use synthetic rules built from LEGACY_PRESETS.
+// Spec 14 data generator: no-trump hands (FR-1460..1463, VC-1471..1473). Recorder-level tests use
+// synthetic rules built from LEGACY_PRESETS; the CLI tests use the shipped default preset.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -159,9 +159,61 @@ function rewriteTable(
   writeFileSync(path.join(runDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 }
 
+/** Rewrites every `hands` row of shards `shards` through `edit`. */
+function rewriteHands(
+  out: string,
+  runId: string,
+  shards: number[],
+  edit: (row: Record<string, unknown>) => void,
+): void {
+  for (const shard of shards) {
+    rewriteTable(out, runId, shard, 'hands', (lines) =>
+      lines.map((line) => {
+        const row = JSON.parse(line) as Record<string, unknown>;
+        edit(row);
+        return JSON.stringify(row);
+      }),
+    );
+  }
+}
+
+describe('default preset through the CLI (FR-1460, VC-1470)', () => {
+  it(
+    '5 games, 3 players: max-hand rows have a null trump, the rest a card; validate exits 0',
+    async () => {
+      const out = makeTempDir();
+      try {
+        const run = await runCli([
+          ...['run', '--run-id', 't', '--games', '5', '--shard-size', '5', '--workers', '1'],
+          ...['--out', out],
+        ]);
+        expect(run.code).toBe(0);
+        const hands = readRows(out, 't', 'hands');
+        const max = maxCardsPerPlayer(LEGACY_PRESETS['argentina-fidepo'].deck, 3);
+        expect(max).toBe(17);
+        const maxRows = hands.filter((h) => h.cards_dealt === max);
+        const otherRows = hands.filter((h) => h.cards_dealt !== max);
+        expect(maxRows).toHaveLength(5 * 3);
+        expect(otherRows.length).toBe(5 * 32);
+        for (const row of maxRows) {
+          expect(row.trump_card).toBeNull();
+          expect(row.trump_in_dealer_hand).toBe(false);
+        }
+        for (const row of otherRows) expect(typeof row.trump_card).toBe('string');
+        const validate = await runCli(['validate', '--run-id', 't', '--out', out]);
+        expect(validate.stderr).toBe('');
+        expect(validate.code).toBe(0);
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    },
+    T,
+  );
+});
+
 describe('validate (FR-1461, VC-1471)', () => {
   it(
-    'passes on a pre-spec dataset (no null trump) and on one whose max-hand rows have a null trump',
+    'passes on a pre-spec-shaped dataset (no null trump) and on one with every trump null',
     async () => {
       const out = makeTempDir();
       const run = await runCli([
@@ -170,7 +222,13 @@ describe('validate (FR-1461, VC-1471)', () => {
       ]);
       expect(run.code).toBe(0);
 
-      // VC-1471: recorded before this spec, nothing is null.
+      // The shipped preset records null trumps on max hands; datasets recorded before this spec
+      // had a card in every row. Scoring never reads the trump, so giving the null rows a card
+      // reproduces that shape.
+      expect(readRows(out, 'p', 'hands').some((h) => h.trump_card === null)).toBe(true);
+      rewriteHands(out, 'p', [0, 1], (row) => {
+        if (row.trump_card === null) row.trump_card = '2S';
+      });
       const hands = readRows(out, 'p', 'hands');
       expect(hands.length).toBeGreaterThan(0);
       expect(hands.every((h) => h.trump_card !== null)).toBe(true);
@@ -178,17 +236,11 @@ describe('validate (FR-1461, VC-1471)', () => {
       expect(before.stderr).toBe('');
       expect(before.code).toBe(0);
 
-      // FR-1461: the scoring never reads the trump, so nulling every hands row stays valid.
-      for (const shard of [0, 1]) {
-        rewriteTable(out, 'p', shard, 'hands', (lines) =>
-          lines.map((line) => {
-            const row = JSON.parse(line) as Record<string, unknown>;
-            row.trump_card = null;
-            row.trump_in_dealer_hand = false;
-            return JSON.stringify(row);
-          }),
-        );
-      }
+      // FR-1461: nulling every hands row stays valid.
+      rewriteHands(out, 'p', [0, 1], (row) => {
+        row.trump_card = null;
+        row.trump_in_dealer_hand = false;
+      });
       expect(readRows(out, 'p', 'hands').every((h) => h.trump_card === null)).toBe(true);
       const after = await runCli(['validate', '--run-id', 'p', '--out', out]);
       expect(after.stderr).toBe('');

@@ -46,3 +46,28 @@ I-8 was already implemented in Iteration 1; this iteration only bumped `GENERATO
 added tests. Test-only choices (not locked): null-trump `validate` coverage edits `hands` rows of a
 CLI-generated run (the shipped preset cannot yet produce no-trump hands); recorder coverage uses
 synthetic rules and passes `maxMoves: 5000` because the `runAiLoop` default is still 1000.
+
+## D-004: Engine test helpers are pinned to legacy rules; shipped default has its own helper (Iteration 4)
+
+**Context**: After the switch, `getPreset('argentina-fidepo')` changes hand 0 to a 1-card hand, so
+dozens of engine/service tests that rely on the old structure (hand 0 = whole deck, void seats
+must trump, 22 hands) would fail for reasons unrelated to what they test.
+**Decision**: `tests/unit/engine/helpers.ts` `newGame` and `rulesWith` now build from
+`LEGACY_PRESETS` (via `legacyRules(id)`); the three other presets are identical to legacy, so only
+argentina changes. `newShippedGame` uses `getPreset` and serves the perf tests and the new default
+tests. `golden.test.ts` builds its game from `LEGACY_PRESETS` directly; literals untouched.
+**Rejected**: editing each test's literals to the new plan (loses the old-rule coverage, large
+churn); making `newGame` use `getPreset` and repointing each caller.
+**Consequences**: the old-rule engine path stays covered; the new default is covered by the new
+tests, `no-leak`, `test:sim` and the perf tests. Never edit `LEGACY_PRESETS`.
+
+## D-005: `smoke` conflict step tolerates a single legal move (Iteration 4)
+
+**Context**: Surprising fallout. The human's first decision is now a 1-card bid; when the human is
+dealer the restriction can leave one legal bid, and `scripts/smoke.ts` failed with "fewer than 2
+legal moves" (spec 11 FR-1118 says the step then fails). Smoke tests became flaky (random ids).
+**Decision**: when only one legal move exists the step sends the same move twice concurrently
+(different clientRequestId, same version): one answers 200, the other 409 with an update.
+**Rejected**: leaving the flake; forcing a dealer-free game (the service creates the seed).
+**Consequences**: spec 11's "fewer than 2 entries fails" no longer holds; the check is still
+meaningful (one winner, one version conflict).

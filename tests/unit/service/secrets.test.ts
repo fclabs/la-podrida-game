@@ -294,7 +294,7 @@ describe('VC-725 (a): every update shows only what its seat may see', () => {
         expect(update.view, o.label).toEqual(buildPlayerView(stored, o.seat));
         const others = new Set<string>();
         if (stored.hand !== null) {
-          const trump = cardId(stored.hand.trumpCard!);
+          const trump = stored.hand.trumpCard === null ? null : cardId(stored.hand.trumpCard);
           stored.hand.hands.forEach((cards, seat) => {
             if (seat === o.seat) return;
             for (const c of cards) if (cardId(c) !== trump) others.add(cardId(c));
@@ -344,7 +344,7 @@ describe('VC-725 (b): no secret in any returned value or service error', () => {
           const allowed =
             event.type === 'card-played'
               ? ['card']
-              : event.type === 'hand-dealt'
+              : event.type === 'hand-dealt' && event.trumpCard !== null
                 ? ['trumpCard']
                 : [];
           expect(paths, `${o.label}: ${event.type}`).toEqual(allowed);

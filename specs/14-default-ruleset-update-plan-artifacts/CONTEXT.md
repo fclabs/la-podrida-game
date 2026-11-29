@@ -1,24 +1,26 @@
-# CONTEXT (spec 14, default ruleset update) - after Iteration 3
+# CONTEXT (spec 14, default ruleset update) - after Iteration 4
 
 Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-update-plan.md`.
 
 ## Current state
 
-- Iteration 1 done: schemas and types are widened for no-trump hands and free play when void.
-- Iteration 2 done: the engine honors `rules.trump.noTrumpOnMaxHand` (in `dealHand`) and
-  `rules.play.mustTrumpWhenVoid` (in `legalPlays`); proven with synthetic rule sets built from
-  `LEGACY_PRESETS`. No shipped preset sets either yet.
-- `src/domain/presets.ts` is UNCHANGED: all four presets still have their pre-spec values
-  (`argentina-fidepo` is still 29/22/17/14 hands, `mustTrumpWhenVoid: true`, no `noTrumpOnMaxHand`).
-- Iteration 3 done: the data generator records, validates and versions no-trump hands.
-  `GENERATOR_VERSION` is now `2` (`scripts/datagen/constants.ts`); `SCHEMA_VERSION` stays `1`.
-  `ENGINE_VERSION` is `1`.
-- `maxMoves` default of `runAiLoop` is still its old value (Iteration 4 sets `1200`).
-- Gate at end of Iteration 3: `pnpm typecheck`, `pnpm lint`, `pnpm test` all pass (see
-  iterations/03-datagen-null-trump.md for counts). `pnpm test:sim` last run in Iteration 1 (3605 tests, ~46 s); engine paths for old rules
-  are unchanged.
+- Iterations 1 to 3 done: schemas widened, engine honors `trump.noTrumpOnMaxHand` (dealHand) and
+  `play.mustTrumpWhenVoid` (legalPlays), data generator null-safe, `GENERATOR_VERSION` 2.
+- Iteration 4 done: the NEW rules are the shipped default. `src/domain/presets.ts`
+  `ARGENTINA_FIDEPO` is the spec 7.1 literal: `handSequence` `[range 1->'max', repeat 'max' x1,
+  range 'max'->1]`, `trump: { source, noTrumpOnMaxHand: true }`, `play.mustTrumpWhenVoid: false`,
+  everything else as before. The other three presets are untouched (equal to `LEGACY_PRESETS`).
+- `PRESET_LABELS['argentina-fidepo'].description` (app/api/_lib/presets.ts) is the spec 7.5 sentence;
+  name unchanged. `runAiLoop` default `maxMoves` is `1200` (src/service/ai-loop.ts).
+- `ENGINE_VERSION` is `1`; `SCHEMA_VERSION` of datagen 1; `GENERATOR_VERSION` 2.
+- Default plan table (french-52, 1->max, max, max->1; exactly 3 max hands at indexes max-1..max+1):
+  N=3 max 17: 35 hands, 1074 moves; N=4 max 13: 27 hands, 888; N=5 max 10: 21 hands, 705;
+  N=6 max 8: 17 hands, 582. Moves = N x hands + N x sum(plan).
+- Still to do: UI (rules dialog copy, `Sin triunfo`, Iteration 5), docs (Iteration 6).
+- Gate at end of Iteration 4: typecheck, lint, test (128 files, 2146 tests) pass; `pnpm test:sim`
+  3605 tests pass in ~53 s. Perf medians: engine 53.9 ms (1074 moves), evaluate 17.7 us.
 
-## File map (files touched or created in Iterations 1 to 3)
+## File map (files touched or created in Iterations 1 to 4)
 
 - `src/domain/schemas.ts`: widened `RuleSetSchema.trump`, `play.mustTrumpWhenVoid`,
   `HandStateSchema`, `HandResultSchema.trumpSuit`, `hand-dealt` event `trumpCard`.
@@ -43,6 +45,12 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
   guard with `generator_version: 1`); `tests/unit/datagen/manifest.test.ts` (expects 2).
   `labels.ts`, `recorder.ts`, `schema.ts`, `validate.ts` already had the I-8 null handling from
   Iteration 1 and needed no change.
+- Iteration 4: `src/domain/presets.ts`, `app/api/_lib/presets.ts`, `src/service/ai-loop.ts`,
+  `scripts/smoke.ts` (conflict step); new tests `tests/unit/domain/default-preset.test.ts`
+  (VC-1400/1401/1403/1447/1460) and `tests/unit/service/default-ruleset.test.ts`
+  (VC-1430/1443/1444/1448); VC-1445 in `tests/unit/service/ai-loop.test.ts`; VC-1470 in
+  `tests/unit/datagen/no-trump.test.ts`; VC-1447 api entries in `tests/api/presets.test.ts`.
+  Fixture options: `rules?` on `buildStoredChain` and `storeHandmadeGame`.
 - `tests/unit/support/legacy-presets.ts` (new): `LEGACY_PRESETS`.
 - `tests/unit/domain/no-trump-schemas.test.ts` (new): VC-1440, VC-1441, VC-1442.
 - Existing tests edited only with `!` non-null assertions or widened expected types:
@@ -78,23 +86,33 @@ Branch: `phase-14-default-ruleset-update`. Plan: `specs/14-default-ruleset-updat
 ## Conventions and invariants
 
 - BR-1403: schema changes are widenings only; every pre-spec value still parses.
-- Tests needing old rules use `LEGACY_PRESETS`, never `getPreset` after Iteration 4.
-- Existing tests may only gain null guards (`!`) or widened types, never changed expected values.
+- Tests that need the OLD rules use `LEGACY_PRESETS` (tests/unit/support/legacy-presets.ts), never
+  `getPreset('argentina-fidepo')`. `tests/unit/engine/helpers.ts`: `legacyRules(id)`, `newGame` and
+  `rulesWith` are PINNED to legacy rules; `newShippedGame(id, players, seed)` uses `getPreset`.
+- `tests/unit/engine/golden.test.ts` builds its game from `LEGACY_PRESETS['argentina-fidepo']`;
+  its expected literals are untouched since Iteration 1 (tripwire, ENGINE_VERSION 1).
+- Oracles that walk views/events (tests/api/support/leak-oracle.ts, service secrets/player-view
+  tests) accept a null trump card; the oracle result has a `noTrump` flag.
+- `scripts/smoke.ts` `conflict` step sends the same move twice when only one legal move exists
+  (a 1-card hand dealer restriction can leave the human a single move).
 - Stage by explicit path; never add `specs/13-ui-visual-redesign*.md`. One commit per iteration.
 
 ## Commands
 
-- `pnpm typecheck && pnpm lint && pnpm test` (gate, ~1.5 min), `pnpm test:sim` (~46 s),
+- `pnpm typecheck && pnpm lint && pnpm test` (gate, ~1.5 min), `pnpm test:sim` (~53 s),
   `pnpm vitest run --project node tests/unit/domain`,
   `pnpm vitest run --project node tests/unit/datagen` (~30 s), `pnpm format` to fix prettier.
-- Datagen CLI with a temp dir: `pnpm generate-data run --run-id t --games 5 --shard-size 5
-  --out "$(mktemp -d)"` then `pnpm generate-data validate --run-id t --out <same dir>`.
+- Perf medians: `pnpm vitest run tests/unit/engine/perf.test.ts tests/unit/score/perf.test.ts
+  --silent=false --reporter=verbose`.
+- Datagen CLI with a temp dir: `OUT=$(mktemp -d); pnpm generate-data run --run-id t --games 5
+  --shard-size 5 --workers 1 --out $OUT`, then `pnpm generate-data validate --run-id t --out $OUT`.
 - Node in the environment is v26 (repo wants 24); only a pnpm warning.
 
 ## Known gaps (planned)
 
-- CLI-level VC-1470 (5 default-preset games, max-hand rows null) needs the new preset: Iteration 4.
-- No-trump datagen tests use synthetic rules (`noTrumpRules()` in
-  `tests/unit/datagen/no-trump.test.ts`); the `validate` null-trump test nulls `trump_card` of
-  every `hands` row of an old-preset run (scoring never reads the trump).
-- Preset values, `maxMoves`, labels, perf tests, golden rule set (Iteration 4); UI (5); docs (6).
+- UI: rules dialog copy and `Sin triunfo` label still old/missing (app/_client, Iteration 5); the
+  display model has no game-over field yet (I-6).
+- Docs still state old figures (Iteration 6): docs/design.md, implementation.md, development.md.
+- `package.json` runtime dependencies include `@vercel/blob` (from spec 11) besides the five of
+  NFR-1404; unchanged by this spec.
+- Datagen tests that call `runAiLoop` with synthetic rules still pass `maxMoves: 5000` (harmless).

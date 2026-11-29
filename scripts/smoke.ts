@@ -221,10 +221,15 @@ export async function runSmoke(deps: SmokeDeps, options: SmokeOptions): Promise<
     },
     conflict: async () => {
       expect(createUpdate !== undefined, 'conflict: no create state');
-      expect(createUpdate.legalMoves.length >= 2, 'conflict: fewer than 2 legal moves');
+      expect(createUpdate.legalMoves.length >= 1, 'conflict: no legal move');
       const path = `/api/games/${gameId}/moves`;
+      // A 1-card hand of the default rules can leave the human with a single legal move (the
+      // dealer restriction); then the same move is sent twice, still at the same version.
       const inits = [0, 1].map((i) =>
-        moveInit(createUpdate!.version, createUpdate!.legalMoves[i].id),
+        moveInit(
+          createUpdate!.version,
+          createUpdate!.legalMoves[Math.min(i, createUpdate!.legalMoves.length - 1)].id,
+        ),
       );
       const results = await Promise.all(inits.map((init) => send(path, init)));
       const statuses = results.map((r) => r.status).sort();

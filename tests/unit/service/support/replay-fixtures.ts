@@ -1,7 +1,7 @@
 // A stored human-plus-AI commit chain built without GameService (plan Iteration 1, P-9).
 // Tests may import any layer.
 import { DEFAULT_PRESET_ID, getPreset } from '@/src/domain/presets';
-import type { PresetId } from '@/src/domain/rules';
+import type { PresetId, RuleSet } from '@/src/domain/rules';
 import type { GameEvent, GameState, SeatInfo } from '@/src/domain/types';
 import { applyMove, createGame, ENGINE_VERSION, legalMoves } from '@/src/engine/engine';
 import { createPlayers } from '@/src/players/registry';
@@ -20,6 +20,8 @@ export interface StoredChainOptions {
   gameId?: string;
   /** The rules preset (default `DEFAULT_PRESET_ID`). */
   presetId?: PresetId;
+  /** The rules stored in the state (default `getPreset(presetId)`). */
+  rules?: RuleSet;
 }
 
 /** Seat 0 human `'human-0'`, seats 1–3 AI `'ai-<i>'` with strategy `random` (spec 07 FR-703). */
@@ -87,7 +89,7 @@ export function buildStoredChain(opts: StoredChainOptions = {}): {
 
   const start = createGame({
     gameId,
-    rules: getPreset(presetId),
+    rules: opts.rules ?? getPreset(presetId),
     seats,
     seed: opts.seed ?? 'replay-seed',
   });

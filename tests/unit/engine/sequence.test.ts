@@ -23,26 +23,18 @@ interface PlanRow {
 
 // prettier-ignore
 const PLANS: PlanRow[] = [
-  // argentina-fidepo: max→5, 4×players, 5→max
-  { id: 'argentina-fidepo', players: 3, length: 29, plan: [
-    17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,
-    4, 4, 4,
-    5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+  // argentina-fidepo: 1→max, max, max→1 (exactly three max hands)
+  { id: 'argentina-fidepo', players: 3, length: 35, plan: [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 17, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
   ] },
-  { id: 'argentina-fidepo', players: 4, length: 22, plan: [
-    13, 12, 11, 10, 9, 8, 7, 6, 5,
-    4, 4, 4, 4,
-    5, 6, 7, 8, 9, 10, 11, 12, 13,
+  { id: 'argentina-fidepo', players: 4, length: 27, plan: [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
   ] },
-  { id: 'argentina-fidepo', players: 5, length: 17, plan: [
-    10, 9, 8, 7, 6, 5,
-    4, 4, 4, 4, 4,
-    5, 6, 7, 8, 9, 10,
+  { id: 'argentina-fidepo', players: 5, length: 21, plan: [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
   ] },
-  { id: 'argentina-fidepo', players: 6, length: 14, plan: [
-    8, 7, 6, 5,
-    4, 4, 4, 4, 4, 4,
-    5, 6, 7, 8,
+  { id: 'argentina-fidepo', players: 6, length: 17, plan: [
+    1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 7, 6, 5, 4, 3, 2, 1,
   ] },
   // spain-ludoteka: 1→max−1, max×players, max−1→1
   { id: 'spain-ludoteka', players: 3, length: 25, plan: [

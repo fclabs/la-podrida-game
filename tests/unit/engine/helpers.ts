@@ -1,7 +1,6 @@
 // Shared builders for engine tests (not collected: no `.test.ts` suffix).
 import { parseCard, type Card } from '@/src/domain/cards';
 import { FRENCH_52, type DeckDefinition } from '@/src/domain/decks';
-import { getPreset } from '@/src/domain/presets';
 import type { PresetId, RuleSet } from '@/src/domain/rules';
 import type {
   GameEvent,
@@ -13,6 +12,17 @@ import type {
   TrickPlay,
 } from '@/src/domain/types';
 import { applyMove, createGame, currentActor, legalMoves } from '@/src/engine/engine';
+import { getPreset } from '@/src/domain/presets';
+import { LEGACY_PRESETS } from '../support/legacy-presets';
+
+/**
+ * A mutable copy of the pre-spec-14 preset `id` (`LEGACY_PRESETS`). The engine tests of the old
+ * argentina-fidepo structure (hand 0 is a max hand, void seats must trump) stay pinned to it; the
+ * new default is covered by tests/unit/domain/default-preset.test.ts and the sim.
+ */
+export function legacyRules(id: PresetId): RuleSet {
+  return structuredClone(LEGACY_PRESETS[id]);
+}
 
 /** Parses one card id (`'9H'`, `'10S'`, `'3O'`) for `deck` (default french-52). */
 export function card(id: string, deck: DeckDefinition = FRENCH_52): Card {
@@ -40,12 +50,12 @@ export function trick(
   return cards(ids, deck).map((c, i) => ({ seat: (leader + i) % seatCount, card: c }));
 }
 
-/** A mutable copy of preset `id` with `play` and `bidding` fields overridden. */
+/** A mutable copy of legacy preset `id` with `play` and `bidding` fields overridden. */
 export function rulesWith(
   id: PresetId,
   overrides: { play?: Partial<RuleSet['play']>; bidding?: Partial<RuleSet['bidding']> } = {},
 ): RuleSet {
-  const rules = getPreset(id);
+  const rules = legacyRules(id);
   rules.play = { ...rules.play, ...overrides.play };
   rules.bidding = { ...rules.bidding, ...overrides.bidding };
   return rules;
@@ -86,8 +96,13 @@ export function makeSeats(count: number, kinds: SeatInfo['kind'][] = []): SeatIn
   }));
 }
 
-/** `createGame` for preset `id` with `players` seats (`makeSeats`), `seed`, gameId `'game-1'`. */
+/** `createGame` for legacy preset `id` with `players` seats (`makeSeats`), `seed`, gameId `'game-1'`. */
 export function newGame(id: PresetId, players: number, seed = 'seed-1'): Transition {
+  return createGame({ gameId: 'game-1', rules: legacyRules(id), seats: makeSeats(players), seed });
+}
+
+/** `createGame` for the shipped (current) preset `id`; unlike `newGame` it is not pinned to legacy rules. */
+export function newShippedGame(id: PresetId, players: number, seed = 'seed-1'): Transition {
   return createGame({ gameId: 'game-1', rules: getPreset(id), seats: makeSeats(players), seed });
 }
 

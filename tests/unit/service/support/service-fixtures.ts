@@ -1,6 +1,7 @@
 // Shared fixtures for the GameService tests (plan P-10). Tests may import any layer.
 import { createHash } from 'node:crypto';
 import { DEFAULT_PRESET_ID, getPreset } from '@/src/domain/presets';
+import type { RuleSet } from '@/src/domain/rules';
 import type { PlayerUpdate, SeatInfo } from '@/src/domain/types';
 import { createGame, ENGINE_VERSION } from '@/src/engine/engine';
 import { createPlayers } from '@/src/players/registry';
@@ -105,6 +106,8 @@ export interface HandmadeGameOptions {
   /** One entry per seat: the seat token of a human seat, `null` for an AI seat. */
   tokens: (string | null)[];
   seed: string;
+  /** The rules stored in the game's state (default `getPreset(DEFAULT_PRESET_ID)`). */
+  rules?: RuleSet;
   /** Run the AI loop before commit 0, as `createGame` does (default `true`). */
   runLoop?: boolean;
 }
@@ -120,7 +123,7 @@ export async function storeHandmadeGame(
 ): Promise<{ meta: GameMeta; commit0: Commit }> {
   const start = createGame({
     gameId: opts.gameId,
-    rules: getPreset(DEFAULT_PRESET_ID),
+    rules: opts.rules ?? getPreset(DEFAULT_PRESET_ID),
     seats: opts.seats,
     seed: opts.seed,
   });
