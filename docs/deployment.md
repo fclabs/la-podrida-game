@@ -177,6 +177,8 @@ Expected: exit 0 and a line with `passed` true and ten steps, all `ok`, in this 
 { check:'smoke', baseUrl, startedAt, steps:[{name,ok}...], passed, durationMs }
 ```
 
+The `retry` step compares the retried answer with the original one ignoring the `leader` field of `card-played` events: the retried answer comes from storage, which never holds `leader`, so a difference in that field alone is expected and does not fail the step.
+
 `durationMs` at most 300000. Exit codes: 0 passed, 1 a step failed, 2 usage (one stderr line naming `--base-url` or `CRON_SECRET`, never a value). **A failed run** stops at the failing step: its `steps` list is shorter, the last entry is the failed one with `ok` false, and stderr has `smoke: failed: <Name>: <message>`. A wrong `CRON_SECRET` fails at `cron-run`.
 
 Also confirm that without the bypass variable the same Preview answers with the Vercel Authentication response (401 or 403), for example `curl -s -o /dev/null -w '%{http_code}\n' https://<preview-url>/api/presets` with the variable unset in that shell. That shows the protection is on and the header is what lets the scripts through.

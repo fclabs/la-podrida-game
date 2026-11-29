@@ -294,7 +294,7 @@ type GameEvent =
   | { type: 'game-started'; seats; handPlan }
   | { type: 'hand-dealt'; handIndex; dealer; cardsPerPlayer; trumpCard /* null: no trump */; trumpCardInDealerHand }  // no hands inside
   | { type: 'bid-made'; seat; tricks }
-  | { type: 'card-played'; seat; card }
+  | { type: 'card-played'; seat; card; leader? }                // leader: seat winning the trick after this card; never stored (development.md §14.7)
   | { type: 'trick-won'; seat; trickNumber }
   | { type: 'hand-completed'; handIndex; result: HandResult }   // raw bids and tricks; points come from the Score Engine
   | { type: 'game-over' };                                      // ranking is in view.scoreboard / view.finalRanking
@@ -398,6 +398,7 @@ interface TableView {
   trumpCardInDealerHand: boolean;           // §4.5: shown to everyone, still in the dealer's hand
   yourHand: Card[];                         // empty for spectators
   currentTrick: { seat: number; card: Card }[];
+  currentTrickLeader?: number | null;       // seat winning the current trick (trickWinner over currentTrick); null with no plays
   lastTrick: { winner: number; plays: { seat: number; card: Card }[] } | null;
 }
 

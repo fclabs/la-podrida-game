@@ -1,12 +1,12 @@
 # CONTEXT — Spec 15 table layout fixes
 
 ## Current state
-- Base commit before iteration 1: `5269eeacfdaabc8267438c7fd4aa5151d24f021d` (BR-1504 diff base; also used in Iteration 2).
-- Iteration 1 done (commit 1eaff29): the engine emits `leader` on every `card-played` event and builds `currentTrickLeader` on every table view; domain types, `GameEventSchema` and the HTTP `PlayerViewSchema` carry the fields.
-- Iteration 2 done: stored commits never contain `leader`; create (201) and move (200) responses carry it; retry and race-winner 200s omit it; every view carries `currentTrickLeader`.
-- Iteration 3 done: played cards render in per-seat drop spots, the empty placeholder is gone, the trump slot sits at the left quarter of the felt (CSS only).
-- Iteration 4 done: the leading play shows a two-tone ring and a `Va ganando` tag, other plays are dimmed (opacity 0.7); the mark follows `leader` (events) and `currentTrickLeader` (views).
-- Not started: docs (5).
+Shipped (all five iterations done). Base commit before the work: `5269eeacfdaabc8267438c7fd4aa5151d24f021d` (BR-1504 diff base).
+- Engine: every `card-played` event carries `leader` (seat winning the trick after that card, `trickWinner`); every table view carries `currentTrickLeader` (`null` with no plays).
+- Persistence: stored commits never contain `leader`; create (201) and new-move (200) responses carry it; retry, race-winner, `?since`, 409 and GET events omit it; every view carries `currentTrickLeader`.
+- UI: played cards sit in per-seat drop spots; the trump slot is at the left quarter (>= 768 px) or the left of the centre band (phone); the leading card shows a two-tone ring and `Va ganando`, the others are dimmed (opacity 0.7).
+- Docs: `docs/development.md` sections 10.2, 14.7, 14.12, 15.6, 15.11, 16.1, 16.7, 17.1, 17.5-17.10, 20; `docs/design.md` (event and view types); `docs/deployment.md` 2.6 (retry step ignores `leader`). Manual procedure for the verify stage: `docs/development.md` section 17.9, steps 15-19.
+- Open for verify: manual VC-1504, VC-1506, VC-1521, VC-1522 (dimmed marks), VC-1527; re-measure the 6-seat 375 x 667 page height.
 
 ## File map
 - `src/domain/types.ts`: `TableView.currentTrickLeader?: number | null`; `GameEvent` is `z.infer` of the schema.
@@ -53,7 +53,7 @@
 - Stage files explicitly; no push/PR; no edits to `specs/*-frozen.md`.
 
 ## Commands
-- `pnpm exec vitest run tests/unit/state tests/unit/service tests/api` (note: `pnpm vitest run` fails here)
+- `pnpm exec vitest run tests/unit/state tests/unit/service tests/api` (note: `pnpm vitest run` fails here; `pnpm test` takes over 2 minutes)
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:sim`
 - BR-1504: `git diff --name-only 5269eea..HEAD -- src app/api`
 
@@ -62,5 +62,6 @@
 - Spot x-disjointness between `left`/`right` and `top-left`/`top-right` relies on band width (>= ~225 px on phones; fails below ~360 px viewports).
 - A client that adopts a retry/race/since response sees events without `leader`; the UI must fall back to `view.currentTrickLeader` (Iteration 4, FR-1514).
 - `PlayerViewSchema` is not exported; test via `PlayerUpdateResponseSchema`.
-- Docs (`docs/development.md` §10, §14–17) not yet updated (Iteration 5).
-- Manual checks open for verify: VC-1504, VC-1506, VC-1521, VC-1522 (dimmed marks >= 3:1), VC-1527. Tag straddles the card's bottom edge (bottom: -9px); check it against neighbouring spots at 6 seats.
+- Manual checks open for verify: VC-1504, VC-1506, VC-1521, VC-1522 (dimmed marks >= 3:1), VC-1527 (procedure: `docs/development.md` section 17.9). Tag straddles the card's bottom edge (bottom: -9px); check it against neighbouring spots at 6 seats.
+- The 6-seat 375 x 667 page height (was 826 px before the drop spots) was not re-measured; no number is recorded in the docs.
+- The 375 x 667 six-seat layout and viewports under about 360 px were not confirmed in a browser.
