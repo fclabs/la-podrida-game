@@ -188,7 +188,7 @@ describe('P-12: the oracle catches each kind of leak', () => {
     const hand = state.hand;
     const dealt = new Set(hand.hands.flat().map((c) => `${c.suit}|${c.rank}`));
     const stockCard = buildDeck(state.rules.deck, state.seats.length).find(
-      (c) => !dealt.has(`${c.suit}|${c.rank}`) && c.suit !== hand.trumpCard.suit,
+      (c) => !dealt.has(`${c.suit}|${c.rank}`) && c.suit !== hand.trumpCard!.suit,
     );
     if (stockCard === undefined) throw new Error('expected a stock card');
     const leakCtx = {

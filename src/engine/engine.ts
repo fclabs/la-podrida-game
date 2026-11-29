@@ -175,7 +175,7 @@ function handDealtEvent(handIndex: number, hand: HandState): GameEvent {
     handIndex,
     dealer: hand.dealer,
     cardsPerPlayer: hand.cardsPerPlayer,
-    trumpCard: { ...hand.trumpCard },
+    trumpCard: hand.trumpCard === null ? null : { ...hand.trumpCard },
     trumpCardInDealerHand: hand.trumpCardInDealerHand,
   };
 }

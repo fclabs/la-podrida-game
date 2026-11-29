@@ -69,7 +69,7 @@ export function tableViewFor(state: GameState, seat: number | 'spectator'): Tabl
     })),
     dealer: hand.dealer,
     toAct: currentActor(state),
-    trumpCard: copyCard(hand.trumpCard),
+    trumpCard: hand.trumpCard === null ? null : copyCard(hand.trumpCard),
     trumpCardInDealerHand: hand.trumpCardInDealerHand,
     yourHand: you === null ? [] : hand.hands[you].map(copyCard),
     currentTrick: copyPlays(hand.currentTrick.plays),

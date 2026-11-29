@@ -104,7 +104,7 @@ describe('VC-233 mutations: each is reported and names its rule', () => {
 
   it('(c) one seat with an extra card', () => {
     const s = bidding();
-    s.hand!.hands[0].push({ ...s.hand!.trumpCard }); // the stock card: in the deck, in no hand
+    s.hand!.hands[0].push({ ...s.hand!.trumpCard! }); // the stock card: in the deck, in no hand
     const problems = check(s);
     expect(tags(problems)).toEqual(['c']);
     expect(problems[0]).toContain('seat 0 holds 18 cards, expected 17');

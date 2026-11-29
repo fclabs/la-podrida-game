@@ -217,7 +217,7 @@ export async function assertNoLeak(body: Json, ctx: LeakContext): Promise<LeakCh
     buildDeck(state.rules.deck, state.seats.length).length -
       state.seats.length * hand.cardsPerPlayer,
   );
-  expect(forbidden.has(cardKey(hand.trumpCard)), 'trump in stock').toBe(
+  expect(forbidden.has(cardKey(hand.trumpCard!)), 'trump in stock').toBe(
     !hand.trumpCardInDealerHand,
   );
   hand.hands.forEach((cards, seat) => {

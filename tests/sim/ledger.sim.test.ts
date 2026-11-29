@@ -60,7 +60,7 @@ describe('VC-412 the ledger', () => {
       const altered = structuredClone(transition);
       const event = altered.events.find((e) => e.type === 'card-played');
       if (event?.type !== 'card-played') throw new Error('no card-played event');
-      event.card = { ...prev.hand!.trumpCard }; // gamerules 3p hand 2 has a stock trump card
+      event.card = { ...prev.hand!.trumpCard! }; // gamerules 3p hand 2 has a stock trump card
       return altered;
     };
     expect(prev.hand!.trumpCardInDealerHand).toBe(false);

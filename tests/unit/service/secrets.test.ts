@@ -294,7 +294,7 @@ describe('VC-725 (a): every update shows only what its seat may see', () => {
         expect(update.view, o.label).toEqual(buildPlayerView(stored, o.seat));
         const others = new Set<string>();
         if (stored.hand !== null) {
-          const trump = cardId(stored.hand.trumpCard);
+          const trump = cardId(stored.hand.trumpCard!);
           stored.hand.hands.forEach((cards, seat) => {
             if (seat === o.seat) return;
             for (const c of cards) if (cardId(c) !== trump) others.add(cardId(c));

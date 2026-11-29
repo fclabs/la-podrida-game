@@ -276,7 +276,7 @@ describe('VC-214 hand 0 deal (independent recomputation)', () => {
     expect(hand.bids).toEqual(Array(players).fill(null));
     expect(hand.tricksWon).toEqual(Array(players).fill(0));
     expect('lastTrick' in hand).toBe(false);
-    expect(hand.trumpSuit).toBe(hand.trumpCard.suit);
+    expect(hand.trumpSuit).toBe(hand.trumpCard!.suit);
   });
 });
 
@@ -287,9 +287,9 @@ describe('VC-215 trump card from the stock', () => {
       const hand = state.hand!;
       expect(hand.cardsPerPlayer).toBe(17);
       expect(hand.trumpCardInDealerHand).toBe(false);
-      const trumpId = cardId(hand.trumpCard);
+      const trumpId = cardId(hand.trumpCard!);
       for (const h of hand.hands) expect(h.map(cardId)).not.toContain(trumpId);
-      expect(hand.trumpSuit).toBe(hand.trumpCard.suit);
+      expect(hand.trumpSuit).toBe(hand.trumpCard!.suit);
 
       // The trump is shuffled card N·c (the next stock card).
       const rng = deriveRng(seed, 'deal', 0);

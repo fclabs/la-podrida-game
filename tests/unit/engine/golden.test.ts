@@ -62,7 +62,7 @@ describe('VC-237 golden fixture (argentina-fidepo, 4 seats, seed golden-seed)', 
   it('hand 0: dealer, trump card and every seat’s cards', () => {
     const hand = start.state.hand!;
     expect(hand.dealer).toBe(HAND0_DEALER);
-    expect(cardId(hand.trumpCard)).toBe(HAND0_TRUMP);
+    expect(cardId(hand.trumpCard!)).toBe(HAND0_TRUMP);
     expect(hand.trumpCardInDealerHand).toBe(true);
     expect(hand.hands.map((h) => h.map(cardId).join(' '))).toEqual(HAND0_HANDS);
   });

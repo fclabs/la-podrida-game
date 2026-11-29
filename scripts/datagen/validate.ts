@@ -271,7 +271,7 @@ async function checkShard(
             handIndex: hand.hand_index,
             cardsPerPlayer: hand.cards_dealt,
             dealer: hand.dealer,
-            trumpSuit: hand.trump_card.slice(-1),
+            trumpSuit: hand.trump_card === null ? null : hand.trump_card.slice(-1),
             bids: hand.bid_by_seat,
             tricks: hand.tricks_won_by_seat,
           });

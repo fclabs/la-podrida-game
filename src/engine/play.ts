@@ -44,7 +44,7 @@ export function legalPlays(
   const trump = hand.trumpSuit;
   const led = table[0].suit;
   const highestLed = highestOfSuit(table, led, deck) as Card; // the lead itself is of suit `led`
-  const highestTrump = highestOfSuit(table, trump, deck);
+  const highestTrump = trump === null ? null : highestOfSuit(table, trump, deck);
 
   const inLed = cards.filter((card) => card.suit === led);
   if (inLed.length > 0) {
@@ -56,7 +56,7 @@ export function legalPlays(
     return inLed;
   }
 
-  const trumps = cards.filter((card) => card.suit === trump);
+  const trumps = trump === null ? [] : cards.filter((card) => card.suit === trump);
   if (trumps.length > 0) {
     if (highestTrump !== null && play.mustOvertrump) {
       const over = trumps.filter((card) => compareRanks(deck, card.rank, highestTrump.rank) > 0);
