@@ -28,23 +28,19 @@ const three = [
 ];
 const cardsOf = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-part="pile-card"]')];
 const marked = (c: HTMLElement) => cardsOf(c).filter((e) => e.dataset.leader === 'true');
-const tags = (c: HTMLElement) => c.querySelectorAll('[data-part="leader-tag"]');
 const dimmed = (c: HTMLElement) => cardsOf(c).filter((e) => e.dataset.dimmed === 'true');
-const tagCount = () => document.querySelectorAll('[data-part="leader-tag"]').length;
 const leaderSeat = () =>
   document.querySelector<HTMLElement>('[data-part="pile-card"][data-leader="true"]')?.dataset
     .playSeat ?? null;
 
 describe('TrickPile leader mark', () => {
-  it('VC-1508: only the leading play has the ring, the tag and the aria suffix', () => {
+  it('VC-1508: only the leading play has the ring and the aria suffix', () => {
     const { container } = render(
       <TrickPile plays={three} seats={seats} you={0} deck="french-52" leader={2} />,
     );
     const cards = cardsOf(container);
     expect(marked(container)).toEqual([cards[1]]);
-    expect(tags(container)).toHaveLength(1);
-    expect(cards[1]?.contains(tags(container)[0] as Element)).toBe(true);
-    expect(tags(container)[0]?.textContent).toBe(COPY.leaderTag);
+    expect(container.querySelector('[data-part="leader-tag"]')).toBeNull();
     expect(dimmed(container)).toEqual([cards[0], cards[2]]);
     expect(cards[1]?.getAttribute('aria-label')).toBe(
       `${COPY.playAria('Bot 2', '2 de corazones')}${COPY.leaderAriaSuffix}`,
@@ -67,17 +63,15 @@ describe('TrickPile leader mark', () => {
       <TrickPile plays={[three[0]!]} seats={seats} you={0} deck="french-52" leader={1} />,
     );
     expect(marked(container)).toHaveLength(1);
-    expect(tags(container)).toHaveLength(1);
     expect(dimmed(container)).toHaveLength(0);
   });
 
-  it('VC-1512: with no known leader nothing is ringed, tagged or dimmed', () => {
+  it('VC-1512: with no known leader nothing is ringed or dimmed', () => {
     for (const leader of [null, undefined]) {
       const { container, unmount } = render(
         <TrickPile plays={three} seats={seats} you={0} deck="french-52" leader={leader} />,
       );
       expect(marked(container)).toHaveLength(0);
-      expect(tags(container)).toHaveLength(0);
       expect(dimmed(container)).toHaveLength(0);
       for (const c of cardsOf(container))
         expect(c.getAttribute('aria-label')?.endsWith(COPY.leaderAriaSuffix)).toBe(false);
@@ -105,7 +99,6 @@ describe('display model leader', () => {
       <TrickPile plays={m.currentTrick} seats={seats} you={0} deck="french-52" leader={m.leader} />,
     );
     expect(marked(container).map((e) => e.dataset.playSeat)).toEqual(['2']);
-    expect(tags(container)).toHaveLength(1);
   });
 
   it('VC-1511: trick-won clears trick and leader, sets lastTrick; delays unchanged', () => {
@@ -191,7 +184,6 @@ describe('GamePage leader mark', () => {
       const { unmount } = renderWithDeps(<GamePage id="game-1" />, { api });
       await flush();
       expect(leaderSeat()).toBe(expected);
-      expect(tagCount()).toBe(expected === null ? 0 : 1);
       unmount();
     }
   });
@@ -231,11 +223,9 @@ describe('GamePage leader mark', () => {
         await flush(600);
         expect(document.querySelectorAll('[data-part="pile-card"]')).toHaveLength(2);
         expect(leaderSeat()).toBeNull();
-        expect(tagCount()).toBe(0);
         await flush(600);
       }
       expect(leaderSeat()).toBe('1');
-      expect(tagCount()).toBe(1);
       unmount();
     }
   });
@@ -267,26 +257,25 @@ describe('leader tokens (VC-1522)', () => {
     const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
     return (hi + 0.05) / (lo + 0.05);
   };
-  // The tag draws `--card-black` text on a `--leader` background (trick-pile.module.css).
   it.each([
     ['light', light],
     ['dark', dark],
     ['dark (system)', darkSystem],
-  ])('%s: ring, inner line and tag meet their ratios', (_n, p) => {
+  ])('%s: ring and inner line meet their ratios', (_n, p) => {
     expect(ratio(p['--leader'] as string, p['--felt'] as string)).toBeGreaterThanOrEqual(3);
     expect(ratio(p['--leader-edge'] as string, p['--card-face'] as string)).toBeGreaterThanOrEqual(
       3,
     );
-    expect(ratio(p['--card-black'] as string, p['--leader'] as string)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('the tag css uses --leader and --card-black, and --highlight is untouched', () => {
+  it('the ring css uses --leader and --leader-edge, and --highlight is untouched', () => {
     const css = fs.readFileSync(
       path.resolve(__dirname, '../../app/_client/trick-pile.module.css'),
       'utf8',
     );
-    expect(css).toContain('background: var(--leader)');
-    expect(css).toContain('color: var(--card-black)');
+    expect(css).toContain('var(--leader)');
+    expect(css).toContain('var(--leader-edge)');
+    expect(css).not.toMatch(/\.tag\b/);
     expect(light['--highlight']).toBe('#ffe9a8');
     expect(dark['--highlight']).toBe('#4a3d12');
   });
@@ -312,11 +301,10 @@ describe('app/_client sources', () => {
   });
 
   it('VC-1526: the new strings live only in copy.ts', () => {
-    expect(COPY.leaderTag).toBe('Va ganando');
+    expect('leaderTag' in COPY).toBe(false);
     expect(COPY.leaderAriaSuffix).toBe(', va ganando');
     for (const f of files.filter((n) => n !== 'copy.ts')) {
       const src = read(f);
-      expect(src, f).not.toMatch(/Va ganando/);
       expect(src, f).not.toMatch(/va ganando/);
     }
   });

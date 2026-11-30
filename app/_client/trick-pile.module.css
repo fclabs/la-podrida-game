@@ -92,27 +92,6 @@
     0 0 0 5px var(--leader);
 }
 
-.tag {
-  /* Inside the card's own box, centred, as wide as the card (the text wraps to two lines), so it
-     never reaches a neighbouring card or the trump. The centre of a face only repeats the suit;
-     the rank and suit stay readable in the two corners. */
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  z-index: 1;
-  padding: 1px 0;
-  border-radius: 6px;
-  background: var(--leader);
-  color: var(--card-black);
-  font-size: 0.5625rem;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  transform: translateY(-50%) rotate(calc(var(--rot, 0deg) * -1));
-  pointer-events: none;
-}
-
 .entering .face {
   /* FR-1360 / NFR-1306: transform and opacity only, at most 400 ms, from the seat's direction. */
   animation: pileEnter 350ms ease-out both;
@@ -170,10 +149,5 @@
     --row-gap: 12px;
     --edge-top: 4px;
     --edge: 6px;
-  }
-
-  .tag {
-    padding: 1px 2px;
-    font-size: 0.625rem;
   }
 }

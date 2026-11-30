@@ -81,11 +81,6 @@ export function TrickPile({
               <span className={styles.face} aria-hidden="true">
                 <CardView card={p.card} deck={deck} />
               </span>
-              {isLeader && (
-                <span className={styles.tag} data-part="leader-tag" aria-hidden="true">
-                  {COPY.leaderTag}
-                </span>
-              )}
             </span>
           </span>
         );
