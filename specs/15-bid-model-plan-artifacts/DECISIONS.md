@@ -121,3 +121,5 @@
 **Decision**: `tests/unit/players/tree-bid-v1.test.ts` holds both measurements, in process (`runAiLoop` over `createPlayers`, same code as `pnpm simulate`), skipped unless `BID_MODEL_BENCH=1`; the file-size check and the 1,000-game VC-1556 suites always run. The ratio test warms up and plays random and tree once each before timing.
 **Rejected**: Changing `simulate`; running timings in the default suite.
 **Consequences**: Iteration 11 must rerun with the variable on a quiet machine.
+
+(Iteration 11: no decision made; documentation only. Each entry above was either reflected in the docs or judged internal, see iterations/11-docs.md.)

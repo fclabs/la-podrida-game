@@ -130,7 +130,7 @@ Each phase lists its **tasks**, the **files** it creates (paths from architectur
 
 **Tasks**
 1. `players/player.ts`, `human-player.ts`, `ai-player.ts`: the `Player` model and `Decision` type (design §8.1).
-2. `players/strategies/random.ts`: `RandomStrategy` (uniform over legal moves, AI RNG only).
+2. `players/strategies/random.ts`: `RandomStrategy` (uniform over legal moves, AI RNG only). The first AI; the heuristic `baseline-v1` and the learned `tree-bid-v1` were added later (see the end of this document and [`bid-model.md`](./bid-model.md)).
 3. `players/registry.ts`: strategy lookup by name; unknown name throws.
 4. Pure service helpers (no storage imports), shared by the simulator, tests and Phase 7:
    - `service/player-view.ts`: `buildPlayerView(state, seat)` = `{ ...engine.tableViewFor(state, seat), scoreboard: scoreEngine.evaluate(state), finalRanking }`, with `finalRanking` set only when `phase === 'game-over'`. This is the **only** way a `PlayerView` is built (design §5.5).
@@ -205,7 +205,7 @@ Runs as soon as Phase 5 is done, in parallel with later phases. It does not bloc
 **Tasks**
 1. `service/errors.ts`: `VersionConflict` (carrying the fresh update), `IllegalMove`, `NotYourTurn`, `Unauthorized`, `GameNotFound`, `InvalidRequest` (the service re-checks its inputs and names the failing field) and `GameUnsupported` (a game stored by another `ENGINE_VERSION`; nothing is applied).
 2. `service/game-service.ts` (reusing `buildPlayerView` and `runAiLoop` from Phase 4):
-   - `createGame`: validate the preset, `aiCount` (2–5), **and** that `aiCount + 1` is inside the preset's `players.min..max`; generate `gameId` (128-bit base32), seed (`crypto.randomBytes(32)`) and seat token (256-bit) with only its SHA-256 hash in meta; write `ENGINE_VERSION` to `meta.json`; build seats (human at seat 0, AIs `random`); run the AI loop; persist commit 0 with `version = 0`; return `{ gameId, seat, seatToken, update }`.
+   - `createGame`: validate the preset, `aiCount` (2–5), **and** that `aiCount + 1` is inside the preset's `players.min..max`; generate `gameId` (128-bit base32), seed (`crypto.randomBytes(32)`) and seat token (256-bit) with only its SHA-256 hash in meta; write `ENGINE_VERSION` to `meta.json`; build seats (human at seat 0, AIs `random` at this phase; today `tree-bid-v1` for `argentina-fidepo`, see below); run the AI loop; persist commit 0 with `version = 0`; return `{ gameId, seat, seatToken, update }`.
    - `getUpdate(gameId, token, since?)`: the tip for the seat; `events` is `[]` without `since`, else the events of commits `since + 1 … tip`, read up to the already-loaded tip (never `eventsSince`), so they end exactly at the returned version.
    - `submitMove` exactly as design §9 steps 1–9:
      - Retry check against commit `req.version + 1` (matching `clientRequestId` and `actorSeat`) when the version is stale.
@@ -290,6 +290,22 @@ Runs as soon as Phase 5 is done, in parallel with later phases. It does not bloc
 **Failure rules**
 - **If concurrent create-only `put`s are not exclusive** (Phase 5b or here): launch is blocked. Revise architecture §6.3 first. Any replacement (for example an ETag `ifMatch` CAS on a small pointer blob while commits stay immutable, versioned keys) must keep versioned commits, `eventsSince`, replay and idempotent retries — a single mutable state blob is **not** acceptable (it loses history, AD-4, design goal 3). Then rerun the storage contract, concurrency, idempotency and replay tests.
 - **If latency misses the target:** first cache `meta.json` reads and parallelize the head/probe reads, then reconsider the probe strategy.
+
+---
+
+### After launch — Smarter AI bids
+
+The MVP ships with `random` AI seats, which make their bid in about 15 % of the hands. A later phase replaced them for the default preset with a model-based bidder, built in the order below. Each step has its own tests, and no step touches the engine, the score engine, `random` or `pnpm simulate`.
+
+1. **Heuristic strategies.** `baseline-v1` (a hand-estimate bid, a win-or-lose card play, per-hand `natural`/`to-bid` mode chosen by a hash) and `baseline-v1-tobid`, in `src/players/strategies/baseline.ts`.
+2. **Generator extension.** `pnpm generate-data` gets `--record bids`, a `play_mode` column and new schema and generator versions.
+3. **Features.** 29 bid features in `src/players/features/bid-features.ts`, with a fixture checked by TypeScript and Python.
+4. **Python pipeline.** `ml/bid-model/` with `extract`, `train` and `export`.
+5. **The strategy.** The model loader and `createTreeBidStrategy` (`tree-bid-v1`).
+6. **Evaluation.** `pnpm eval-bids`, an end-to-end smoke test of the whole pipeline.
+7. **The dataset and the model.** One million games, a trained tree, the evaluation against `baseline-v1-tobid` and `random` (the model ships only if every player count shows a gain whose confidence interval is above zero), then registration of `tree-bid-v1` and the change of the seat strategy for `argentina-fidepo` in `GameService.createGame`.
+
+Details, results and the procedure for a new model version are in [`bid-model.md`](./bid-model.md); commands and tests are in [`development.md`](./development.md) §22.
 
 ---
 
