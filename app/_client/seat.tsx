@@ -24,6 +24,8 @@ interface SeatProps {
   bid: number | null;
   tricksWon: number;
   isDealer: boolean;
+  /** Every bid is in: the indicator shows whether the seat is on target. */
+  playing?: boolean;
   isTurn: boolean;
   highlighted: boolean;
   /** A `bid-made` event for this seat is playing: its indicator pops (FR-1362). */
@@ -41,11 +43,13 @@ export function Seat(props: SeatProps) {
     bid,
     tricksWon,
     isDealer,
+    playing = false,
     isTurn,
     highlighted,
     popping,
   } = props;
   const flags = [...(isDealer ? [COPY.dealerMarker] : []), ...(isTurn ? [COPY.turnMarker] : [])];
+  const result = !playing ? 'none' : tricksWon === bid ? 'met' : 'unmet';
   return (
     <li
       data-seat={seat}
@@ -68,16 +72,19 @@ export function Seat(props: SeatProps) {
           {isYou ? ` ${COPY.you}` : ''}
         </span>
       </span>
-      <span className={styles.stack} data-part="stack" aria-hidden="true">
-        {cardCount > 0 && <CardBack />}
-        <span className={styles.count}>{cardCount}</span>
-      </span>
-      <span
-        className={`${styles.indicator} ${popping ? styles.pop : ''}`}
-        data-part="indicator"
-        data-motion={popping ? 'pop' : undefined}
-      >
-        {COPY.seatIndicator(tricksWon, bid)}
+      <span className={styles.stats}>
+        <span className={styles.stack} data-part="stack" aria-hidden="true">
+          {cardCount > 0 && <CardBack />}
+          <span className={styles.count}>{cardCount}</span>
+        </span>
+        <span
+          className={`${styles.indicator} ${popping ? styles.pop : ''}`}
+          data-part="indicator"
+          data-result={result}
+          data-motion={popping ? 'pop' : undefined}
+        >
+          {COPY.seatIndicator(tricksWon, bid)}
+        </span>
       </span>
       {isDealer && (
         <span className={styles.dealer} role="img" aria-label={COPY.dealerMarker}>

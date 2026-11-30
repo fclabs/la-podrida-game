@@ -1,8 +1,9 @@
 // Score sheet (FR-927, FR-928): VC-942, VC-943.
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COPY } from '@/app/_client/copy';
 import { GamePage } from '@/app/_client/game-page';
+import { ScoreSheet } from '@/app/_client/score-sheet';
 import type { PlayerUpdate, ScoreBoard } from '@/src/domain/types';
 import { makeScoreboard, makeUpdate } from './support/fixtures';
 import { makeInProcessApi } from './support/in-process-api';
@@ -121,5 +122,55 @@ describe('VC-943: live statuses', () => {
     expect(c[col(2, 1)]).toBe('2'); // live tricks
     expect(c[col(3, 0)]).toBe(COPY.noBid); // no bid yet
     expect(rows()[2]?.getAttribute('data-state')).toBe('empty');
+  });
+});
+
+describe('score sheet detail toggle', () => {
+  it('shows only players and totals by default, the full table when checked', () => {
+    render(
+      <ScoreSheet
+        scoreboard={null}
+        handPlan={[1, 2]}
+        handIndex={0}
+        seats={[
+          { seat: 0, name: 'Ana' },
+          { seat: 1, name: 'Bot' },
+        ]}
+        onClose={() => {}}
+      />,
+    );
+    const box = screen.getByRole('checkbox', { name: COPY.scoreDetail }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(document.querySelector('[data-part="score-summary"]')?.textContent).toContain('Ana');
+    expect(screen.queryAllByRole('row')).toHaveLength(0);
+    fireEvent.click(box);
+    expect(document.querySelector('[data-part="score-summary"]')).toBeNull();
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(0);
+  });
+});
+
+describe('score sheet summary order', () => {
+  it('lists players by total, highest first, and marks the human', () => {
+    render(
+      <ScoreSheet
+        scoreboard={makeScoreboard({ totals: [10, 30, 20] }, 3)}
+        handPlan={[1]}
+        handIndex={0}
+        seats={[
+          { seat: 0, name: 'Ana' },
+          { seat: 1, name: 'Bot' },
+          { seat: 2, name: 'Cris' },
+        ]}
+        you={0}
+        onClose={() => {}}
+      />,
+    );
+    const items = [...document.querySelectorAll('[data-part="score-summary"] li')];
+    expect(items.map((li) => li.querySelector('span')?.textContent)).toEqual([
+      'Bot',
+      'Cris',
+      'Ana',
+    ]);
+    expect(items.map((li) => li.getAttribute('data-you'))).toEqual([null, null, 'true']);
   });
 });

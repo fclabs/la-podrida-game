@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ScoreBoard } from '@/src/domain/types';
 import { COPY } from './copy';
 import styles from './score-sheet.module.css';
@@ -9,6 +10,8 @@ interface ScoreSheetProps {
   /** The shown view's `handIndex`: the row that shows `scoreboard.live` (FR-928). */
   handIndex: number;
   seats: { seat: number; name: string }[];
+  /** The human's seat, highlighted in the summary; `null` when unknown. */
+  you?: number | null;
   onClose: () => void;
 }
 
@@ -18,7 +21,15 @@ const empty = (n: number) => Array.from({ length: n }, (_, i) => <td key={i} />)
  * The score sheet (FR-927, FR-928, FR-1330): one row per `handPlan` entry, running totals. A full
  * screen panel (not a dialog: no `role="dialog"`, BR-1309) whose content uses the shared container.
  */
-export function ScoreSheet({ scoreboard, handPlan, handIndex, seats, onClose }: ScoreSheetProps) {
+export function ScoreSheet({
+  scoreboard,
+  handPlan,
+  handIndex,
+  seats,
+  you = null,
+  onClose,
+}: ScoreSheetProps) {
+  const [detail, setDetail] = useState(false);
   const hands = scoreboard?.hands ?? [];
   const live = scoreboard?.live;
   // Running total per seat, accumulated row by row over the completed hands (FR-927).
@@ -32,7 +43,23 @@ export function ScoreSheet({ scoreboard, handPlan, handIndex, seats, onClose }: 
             {COPY.close}
           </button>
         </div>
-        <div className={styles.scroll}>
+        <label className={styles.detailToggle}>
+          <input type="checkbox" checked={detail} onChange={(e) => setDetail(e.target.checked)} />
+          {COPY.scoreDetail}
+        </label>
+        {!detail && (
+          <ul className={styles.summary} data-part="score-summary">
+            {[...seats]
+              .sort((a, b) => (scoreboard?.totals[b.seat] ?? 0) - (scoreboard?.totals[a.seat] ?? 0))
+              .map((s) => (
+                <li key={s.seat} data-you={you === s.seat ? 'true' : undefined}>
+                  <span>{s.name}</span>
+                  <strong>{scoreboard ? (scoreboard.totals[s.seat] ?? 0) : ''}</strong>
+                </li>
+              ))}
+          </ul>
+        )}
+        <div className={styles.scroll} hidden={!detail}>
           <table className={styles.table}>
             <thead>
               <tr>

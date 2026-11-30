@@ -108,5 +108,7 @@ export const COPY = {
   handNumber: '#',
   points: 'Puntos',
   total: 'Total',
+  scoreDetail: 'Mostrar detalle',
+  scorePlayer: 'Jugador',
   gameOverTitle: 'Fin de la partida',
 } as const;

@@ -131,6 +131,7 @@ describe('VC-932: the 7-event queue on a 200', () => {
     const response = adopted(events7);
     await playOne(before(), response);
     click(screen.getByRole('button', { name: COPY.scoreSheet }));
+    click(screen.getByRole('checkbox', { name: COPY.scoreDetail }));
     const sheet = within(screen.getByRole('region', { name: COPY.scoreSheet }));
     const noTurnNoInput = () => {
       expect(document.querySelector('[data-turn="true"]')).toBeNull();

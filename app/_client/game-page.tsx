@@ -451,6 +451,7 @@ function Game({ id }: { id: string }) {
           handPlan={model.handPlan}
           handIndex={shown?.handIndex ?? model.handIndex}
           seats={model.seats}
+          you={model.you}
           onClose={() => setSheetOpen(false)}
         />
       )}

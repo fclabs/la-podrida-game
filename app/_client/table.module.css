@@ -140,7 +140,7 @@
       '. bottom .';
     gap: 4px 16px;
     padding: 10px clamp(16px, 3.2vw, 40px);
-    border-radius: 160px;
+    border-radius: 80px;
   }
 
   .seats > :nth-child(4 of :not([data-slot='bottom']))[data-slot='top-left'] {
