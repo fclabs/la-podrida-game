@@ -166,7 +166,7 @@ type ExpGameEvent =
       trumpCardInDealerHand: boolean;
     }
   | { type: 'bid-made'; seat: number; tricks: number }
-  | { type: 'card-played'; seat: number; card: ExpCard }
+  | { type: 'card-played'; seat: number; card: ExpCard; leader?: number }
   | { type: 'trick-won'; seat: number; trickNumber: number }
   | { type: 'hand-completed'; handIndex: number; result: ExpHandResult }
   | { type: 'game-over' };

@@ -10,7 +10,7 @@ import { finalScoresKey } from '@/src/state/keys';
 import type { Commit } from '@/src/state/schemas';
 import { MemoryObjectStore } from '@/src/storage/memory-store';
 import { RecordingStore } from '../state/support/store-wrappers';
-import { makeService, playToEnd } from './support/service-fixtures';
+import { makeService, playToEnd, storedEvents } from './support/service-fixtures';
 
 interface PlayedGame {
   state: GameStateManager;
@@ -52,7 +52,9 @@ describe('VC-714: a full argentina-fidepo game with 3 AIs played through submitM
     let previous = game.created.update.version;
     for (const response of game.responses) {
       expect(response.version).toBe(previous + 1);
-      expect(response.events).toEqual(game.commits[response.version].events);
+      expect(storedEvents(response.events)).toEqual(
+        storedEvents(game.commits[response.version].events),
+      );
       previous = response.version;
     }
   });

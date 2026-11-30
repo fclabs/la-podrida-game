@@ -336,7 +336,7 @@ describe('VC-225 bids, plays and tricks', () => {
       const hb = before.hand!;
       const played = m.moveId.slice('play:'.length);
       const playedCard = hb.hands[m.seat].find((c) => cardId(c) === played)!;
-      expect(m.events[0]).toEqual({ type: 'card-played', seat: m.seat, card: playedCard });
+      expect(m.events[0]).toMatchObject({ type: 'card-played', seat: m.seat, card: playedCard });
       if (hb.currentTrick.plays.length === 0) trickNumber = hb.tricksWon.reduce((a, b) => a + b, 0);
       if (hb.currentTrick.plays.length < N - 1) {
         expect(types(m.events)).toEqual(['card-played']);

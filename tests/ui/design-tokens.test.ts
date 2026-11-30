@@ -16,6 +16,8 @@ const TOKENS = [
   '--accent-text',
   '--danger',
   '--highlight',
+  '--leader',
+  '--leader-edge',
   '--felt',
   '--felt-edge',
   '--card-face',

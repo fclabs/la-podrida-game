@@ -74,3 +74,16 @@ describe('VC-116 GameEventSchema', () => {
     expect(GameEventSchema.safeParse(event).success).toBe(false);
   });
 });
+
+describe('spec 15 card-played leader', () => {
+  const base = { type: 'card-played', seat: 1, card: { suit: 'H', rank: '10' } };
+  it.each([0, 3])('accepts leader %i', (leader) => {
+    expect(GameEventSchema.safeParse({ ...base, leader }).success).toBe(true);
+  });
+  it('accepts an event without leader', () => {
+    expect(GameEventSchema.safeParse(base).success).toBe(true);
+  });
+  it.each([-1, 1.5, '1', null])('rejects leader %s', (leader) => {
+    expect(GameEventSchema.safeParse({ ...base, leader }).success).toBe(false);
+  });
+});

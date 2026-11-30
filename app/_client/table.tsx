@@ -22,7 +22,7 @@ interface TableProps {
 }
 
 /**
- * The table (FR-925): a felt with seats, trump, the trick pile and the overlays (hand line, banner,
+ * The table (FR-925): a felt with seats, trump, the trick drop spots and the overlays (hand line, banner,
  * notice; all out of flow, FR-1334), then the hand region (bid bar and
  * hand) as its sibling after the felt (FR-1307). The last trick is a dialog, not part of the table.
  */
@@ -32,6 +32,9 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
   // is the one event that highlights a seat with an empty trick and no finished trick in the hand.
   const bidEventPlaying =
     model.highlightSeat !== null && model.currentTrick.length === 0 && model.lastTrick === null;
+
+  // The trump slot exists for a trump card or, on a dealt no-trump hand, its label (FR-1504).
+  const hasTrumpSlot = model.trumpCard !== null || (model.dealt && !model.over);
 
   return (
     <section className={styles.table}>
@@ -64,7 +67,11 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
           ))}
         </ul>
 
-        <div className={styles.center} data-part="center">
+        <div
+          className={styles.center}
+          data-part="center"
+          data-has-trump={hasTrumpSlot ? 'true' : undefined}
+        >
           {model.trumpCard !== null && (
             <div className={styles.trump} data-part="trump">
               <span>{COPY.trumpLabel}</span>
@@ -85,6 +92,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
               you={model.you}
               deck={deck}
               enteringSeat={model.highlightSeat}
+              leader={model.leader}
             />
           </div>
         </div>

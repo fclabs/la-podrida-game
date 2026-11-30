@@ -170,6 +170,19 @@ describe('P-10: response schemas', () => {
     expect(PlayerUpdateResponseSchema.safeParse(result.update).success).toBe(true);
   });
 
+  it('the view accepts currentTrickLeader as a seat, null or absent (spec 15)', async () => {
+    const { update } = await created();
+    const parse = (value: unknown, present = true) => {
+      const view: Record<string, unknown> = { ...update.view };
+      if (present) view.currentTrickLeader = value;
+      else delete view.currentTrickLeader;
+      return PlayerUpdateResponseSchema.safeParse({ ...update, view }).success;
+    };
+    for (const value of [0, 2, null]) expect(parse(value)).toBe(true);
+    expect(parse(undefined, false)).toBe(true);
+    for (const bad of [-1, 1.5, '0']) expect(parse(bad)).toBe(false);
+  });
+
   it('a real game-over update parses (finalRanking present)', async () => {
     const { service } = makeService();
     const result = await service.createGame({

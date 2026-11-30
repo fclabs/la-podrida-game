@@ -26,6 +26,8 @@ import {
   makeService,
   playToEnd,
   storeHandmadeGame,
+  storedEvents,
+  storedUpdate,
 } from './support/service-fixtures';
 
 /** The rejection of `promise` (fails the test when it resolves). */
@@ -77,7 +79,7 @@ async function gameAtTip(tip: number) {
 }
 
 function eventsOf(commits: readonly Commit[]): GameEvent[] {
-  return commits.flatMap((c) => c.events);
+  return storedEvents(commits.flatMap((c) => c.events));
 }
 
 const HUMAN_TOKEN = 'handmade-human-token';
@@ -342,7 +344,7 @@ describe('VC-717: a stale or future version → VersionConflict with a fresh upd
         clientRequestId: 'late',
       }),
     );
-    expect((err as VersionConflict).update.events).toEqual(commits[2].events);
+    expect((err as VersionConflict).update.events).toEqual(storedEvents(commits[2].events));
   });
 
   it('req.version = tip + 5 → VersionConflict at the tip with events []', async () => {
@@ -371,7 +373,7 @@ describe('VC-718: a retried request resolves to its original result', () => {
     const first = await service.submitMove(created.gameId, created.seatToken, req);
     store.reset();
     const again = await service.submitMove(created.gameId, created.seatToken, req);
-    expect(again).toEqual(first);
+    expect(again).toEqual(storedUpdate(first));
     expect(commitPuts(store)).toHaveLength(0);
     expect(store.callsOf('put')).toHaveLength(0);
     expect(await store.inner.exists(commitKey(created.gameId, 2))).toBe(false);
@@ -390,7 +392,7 @@ describe('VC-718: a retried request resolves to its original result', () => {
     store.reset();
 
     const again = await service.submitMove(created.gameId, created.seatToken, req);
-    expect(again).toEqual(first);
+    expect(again).toEqual(storedUpdate(first));
     expect(commitPuts(store)).toHaveLength(0);
     expect(await store.inner.exists(commitKey(created.gameId, 3))).toBe(false);
   });
@@ -434,7 +436,9 @@ describe('VC-719: a matching clientRequestId from another seat is not a retry', 
     expect(commitPuts(store)).toHaveLength(0);
 
     // The seat that made the commit still gets its original response back.
-    expect(await service.submitMove(GAME_ID, tokens[actor as number], req)).toEqual(first);
+    expect(await service.submitMove(GAME_ID, tokens[actor as number], req)).toEqual(
+      storedUpdate(first),
+    );
   });
 });
 

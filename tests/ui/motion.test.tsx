@@ -100,7 +100,7 @@ describe('motion classes follow the playing event (FR-1360-FR-1362)', () => {
 
     await flush(600); // trick-won: the pile is empty and nothing animates (FR-1361)
     expect(pileCards()).toHaveLength(0);
-    expect(document.querySelector('[data-part="pile-empty"]')).not.toBeNull();
+    expect(document.querySelector('[data-part="seat-drop"]')).toBeNull();
     expect(motion()).toHaveLength(0);
 
     await flush(1200); // hand-completed -> hand-dealt

@@ -20,6 +20,11 @@ export interface DisplayModel {
   trumpCardInDealerHand: boolean;
   yourHand: Card[];
   currentTrick: Play[];
+  /**
+   * The seat currently winning the trick, as the server says (FR-1509, BR-1501): `event.leader`
+   * on `card-played`, `view.currentTrickLeader` on an adopted view; `null` means unknown/none.
+   */
+  leader: number | null;
   lastTrick: { winner: number; plays: Play[] } | null;
   you: number | null;
   banner: Banner | null;
@@ -42,6 +47,7 @@ export function viewToDisplay(view: PlayerView): DisplayModel {
     trumpCardInDealerHand: view.trumpCardInDealerHand,
     yourHand: [...view.yourHand],
     currentTrick: view.currentTrick.map((p) => ({ ...p })),
+    leader: view.currentTrickLeader ?? null,
     lastTrick: view.lastTrick
       ? { winner: view.lastTrick.winner, plays: view.lastTrick.plays.map((p) => ({ ...p })) }
       : null,
@@ -64,6 +70,7 @@ export function emptyTable(view: PlayerView): DisplayModel {
     trumpCardInDealerHand: false,
     yourHand: [],
     currentTrick: [],
+    leader: null,
     lastTrick: null,
     you: view.you,
     banner: null,
@@ -103,6 +110,7 @@ export function applyEvent(
         trumpCardInDealerHand: event.trumpCardInDealerHand,
         yourHand: [...target.yourHand],
         currentTrick: [],
+        leader: null,
         lastTrick: null,
         banner: null,
         highlightSeat: null,
@@ -122,6 +130,7 @@ export function applyEvent(
         ...model,
         seats: mapSeat(model.seats, event.seat, (s) => ({ ...s, cardCount: s.cardCount - 1 })),
         currentTrick: [...model.currentTrick, { seat: event.seat, card: played }],
+        leader: event.leader ?? null,
         yourHand: fromHuman
           ? model.yourHand.filter((c) => {
               if (!removed && c.suit === played.suit && c.rank === played.rank) {
@@ -140,6 +149,7 @@ export function applyEvent(
         seats: mapSeat(model.seats, event.seat, (s) => ({ ...s, tricksWon: s.tricksWon + 1 })),
         lastTrick: { winner: event.seat, plays: model.currentTrick },
         currentTrick: [],
+        leader: null,
         highlightSeat: event.seat,
       };
     case 'hand-completed':

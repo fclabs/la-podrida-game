@@ -239,10 +239,8 @@ describe('VC-933 / VC-934 / VC-935', () => {
     for (const s of game.update.view.seats)
       expect(seatText(s.seat)).toContain(`${COPY.seatCards}: 0`);
     expect(screen.queryByText(COPY.trumpLabel)).toBeNull();
-    // No card yet: only the empty pile placeholder is an image.
-    expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([
-      COPY.currentTrickLabel,
-    ]);
+    // No card yet: the empty trick has no image (FR-1503).
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
     expect(controls()).toHaveLength(0);
     expect(skipButton()).toBeTruthy();
     expect(api.calls.filter((c) => c.method === 'GET')).toHaveLength(0);

@@ -68,6 +68,7 @@ function leakedCards(state: GameState, view: TableView, viewer: number | 'specta
 
 const TABLE_VIEW_KEYS = [
   'currentTrick',
+  'currentTrickLeader',
   'dealer',
   'gameId',
   'handIndex',

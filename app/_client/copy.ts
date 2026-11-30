@@ -32,6 +32,7 @@ export const COPY = {
   lastTrickLabel: 'Última baza',
   lastTrickWinner: (name: string): string => `Ganó ${name}`,
   yourHandLabel: 'Tu mano',
+  leaderAriaSuffix: ', va ganando',
   playAria: (name: string, card: string): string => `${name}: ${card}`,
   seatIndicator: (tricksWon: number, bid: number | null): string =>
     `${tricksWon} / ${bid === null ? '—' : bid}`,

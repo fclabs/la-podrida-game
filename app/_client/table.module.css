@@ -42,16 +42,33 @@
   list-style: none;
 }
 
+.seats > :nth-child(4 of :not([data-slot='bottom'])) {
+  /* Phone, 5 or 6 seats: the second row of rivals starts in the second column, so the first
+     column beside it stays free for the trump slot at the felt's vertical centre (FR-1504). */
+  grid-column: 2;
+}
+
 .center {
+  /* Never positioned: the trump slot is placed against the felt at every width (FR-1504), so
+     nothing that changes the band or the seats during a hand can move it. */
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   grid-column: 1 / -1;
   order: 50;
   min-width: 0;
   color: #ffffff;
+}
+
+.center[data-has-trump='true'] {
+  padding-left: 76px;
+}
+
+.felt:not(:has(.seats > :nth-child(5))) .center[data-has-trump='true'] {
+  /* Phone, up to 4 seats: one row of rivals is far shorter than the human's side, so the felt's
+     centre would sit too close to that row for the slot (about 120 px tall with the dealer line)
+     to clear it. The extra height goes above the band and moves the centre down (FR-1504). */
+  padding-top: 60px;
 }
 
 .cards {
@@ -64,17 +81,28 @@
 }
 
 .trump {
+  /* Phone: the slot sits at the felt's left edge, vertically centred on the felt (FR-1504). The
+     band reserves the slot's width only when the slot exists (`data-has-trump`). */
   --card-w: 48px;
   --card-h: 69px;
 
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  font-size: 0.85rem;
+  width: 72px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  transform: translateY(-50%);
 }
 
 .pile {
+  width: 100%;
   min-width: 0;
 }
 
@@ -111,7 +139,7 @@
       'left center right'
       '. bottom .';
     gap: 4px 16px;
-    padding: 10px 40px;
+    padding: 10px clamp(16px, 3.2vw, 40px);
     border-radius: 160px;
   }
 
@@ -120,9 +148,21 @@
     order: 0;
   }
 
+  .center[data-has-trump='true'],
+  .felt:not(:has(.seats > :nth-child(5))) .center[data-has-trump='true'] {
+    padding: 0;
+  }
+
   .trump {
-    --card-w: 58px;
-    --card-h: 84px;
+    /* Centre of the slot at 25 % of the felt width and 50 % of its height. */
+    --card-w: clamp(48px, 4.5vw, 58px);
+    --card-h: calc(var(--card-w) * 1.4375);
+
+    top: 50%;
+    left: 25%;
+    width: max-content;
+    max-width: 90px;
+    transform: translate(-50%, -50%);
   }
 
   .handRegion {

@@ -1,12 +1,19 @@
 .pile {
-  /* The pile card size is local: smaller than the hand so seats, pile and hand fit on one screen. */
-  --card-w: 48px;
-  --card-h: 69px;
+  /* The play card size is local: smaller than the hand so seats, spots and hand fit on one screen.
+     The pile is a band as wide as the centre; drop spots are absolutely placed inside it. */
+  --card-w: 40px;
+  --card-h: 58px;
+  /* A tilted card (at most 8 degrees) reaches 0.1 of its height beyond its box sideways and 0.06
+     of its width up and down: neighbours stay apart by about twice that. */
+  --spot-gap: calc(var(--card-w) * 0.25);
+  --row-gap: 10px;
+  --edge-top: 0px;
+  --edge: 0px;
 
   position: relative;
-  width: calc(var(--card-w) * 2.6);
-  height: calc(var(--card-h) * 1.5);
+  width: 100%;
   min-width: 0;
+  height: calc(var(--card-h) * 2 + var(--row-gap) + var(--edge-top) + var(--edge));
 }
 
 .title {
@@ -19,26 +26,70 @@
   white-space: nowrap;
 }
 
-.empty {
+.drop {
+  /* One seat's drop spot (FR-1501/FR-1502): a card-sized box placed by the seat's slot, the same
+     arrangement as the seats: top row, left and right at the sides, the human at the bottom. */
   position: absolute;
-  inset: 12% 22%;
-  border: 2px dashed rgb(255 255 255 / 45%);
-  border-radius: 10px;
+  display: block;
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+.drop[data-slot='bottom'] {
+  bottom: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.drop[data-slot='top'] {
+  top: var(--edge-top);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.drop[data-slot='top-left'] {
+  top: var(--edge-top);
+  left: calc(50% - var(--card-w) * 1.5 - var(--spot-gap));
+}
+
+.drop[data-slot='top-right'] {
+  top: var(--edge-top);
+  left: calc(50% + var(--card-w) * 0.5 + var(--spot-gap));
+}
+
+.drop[data-slot='left'] {
+  top: calc(50% - var(--card-h) / 2);
+  left: 0;
+}
+
+.drop[data-slot='right'] {
+  top: calc(50% - var(--card-h) / 2);
+  right: 0;
 }
 
 .play {
-  /* Offset toward the seat that played (bottom for the human) and a deterministic tilt. */
-  --dx: 0px;
-  --dy: 0px;
-
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot, 0deg));
+  /* The single wrapper of one play; the leader mark attaches here. A deterministic tilt only. */
+  position: relative;
+  display: block;
+  transform: rotate(var(--rot, 0deg));
 }
 
 .face {
   display: block;
+}
+
+.play[data-dimmed='true'] {
+  /* FR-1506: the cards that are not winning are dimmed. */
+  opacity: 0.7;
+}
+
+.play[data-leader='true'] {
+  /* FR-1505: two-tone ring, no animation. Inner line against the card face, outer ring against
+     the felt (one colour cannot meet 3:1 against both in the light theme). */
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--leader-edge),
+    0 0 0 5px var(--leader);
 }
 
 .entering .face {
@@ -76,32 +127,6 @@
   --ey: calc(var(--card-h) * -0.9);
 }
 
-.play[data-slot='bottom'] {
-  --dy: calc(var(--card-h) * 0.32);
-}
-
-.play[data-slot='top'] {
-  --dy: calc(var(--card-h) * -0.32);
-}
-
-.play[data-slot='left'] {
-  --dx: calc(var(--card-w) * -0.62);
-}
-
-.play[data-slot='right'] {
-  --dx: calc(var(--card-w) * 0.62);
-}
-
-.play[data-slot='top-left'] {
-  --dx: calc(var(--card-w) * -0.5);
-  --dy: calc(var(--card-h) * -0.26);
-}
-
-.play[data-slot='top-right'] {
-  --dx: calc(var(--card-w) * 0.5);
-  --dy: calc(var(--card-h) * -0.26);
-}
-
 @keyframes pileEnter {
   from {
     transform: translate(var(--ex, 0px), var(--ey, 0px));
@@ -116,7 +141,13 @@
 
 @media (min-width: 768px) {
   .pile {
-    --card-w: 58px;
-    --card-h: 84px;
+    /* Fluid between 48 px (768 wide) and 58 px (1280 wide): one breakpoint only. */
+    --card-w: clamp(48px, 4.5vw, 58px);
+    --card-h: calc(var(--card-w) * 1.4375);
+    /* The top row and the human's spot also clear the seat boxes around the band (the tilt reaches
+       3.6 px up or down). */
+    --row-gap: 12px;
+    --edge-top: 4px;
+    --edge: 6px;
   }
 }

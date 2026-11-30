@@ -256,7 +256,13 @@ export const GameEventSchema = z.discriminatedUnion('type', [
     trumpCardInDealerHand: z.boolean(),
   }),
   z.strictObject({ type: z.literal('bid-made'), seat: nonNegativeInt, tricks: nonNegativeInt }),
-  z.strictObject({ type: z.literal('card-played'), seat: nonNegativeInt, card: CardSchema }),
+  z.strictObject({
+    type: z.literal('card-played'),
+    seat: nonNegativeInt,
+    card: CardSchema,
+    // Seat currently winning the trick after this card (spec 15); optional: absent on stored events.
+    leader: nonNegativeInt.optional(),
+  }),
   z.strictObject({ type: z.literal('trick-won'), seat: nonNegativeInt, trickNumber: positiveInt }),
   z.strictObject({
     type: z.literal('hand-completed'),

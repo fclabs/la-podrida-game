@@ -44,9 +44,44 @@ describe('TrickPile (VC-1305, FR-1304)', () => {
     expect(screen.queryByRole('img', { name: COPY.currentTrickLabel })).toBeNull();
   });
 
-  it('shows a placeholder named Baza actual when the trick is empty', () => {
+  it('VC-1503: an empty trick has the hidden heading and no card, spot or role img', () => {
     const { container } = render(<TrickPile plays={[]} seats={seats} you={0} deck="french-52" />);
-    expect(screen.getByRole('img', { name: COPY.currentTrickLabel })).toBeTruthy();
+    expect(screen.getByText(COPY.currentTrickLabel)).toBeTruthy();
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
     expect(container.querySelectorAll('[data-part="pile-card"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-part="seat-drop"]')).toHaveLength(0);
+    expect(container.querySelector('[data-part="pile-empty"]')).toBeNull();
+  });
+
+  it('VC-1501: each play sits in the drop spot of its own seat, none in another', () => {
+    const plays = [
+      { seat: 2, card: card('A', 'H') },
+      { seat: 3, card: card('3', 'C') },
+      { seat: 0, card: card('10', 'S') },
+    ];
+    const { container } = render(
+      <TrickPile plays={plays} seats={seats} you={0} deck="french-52" />,
+    );
+    const spots = container.querySelectorAll<HTMLElement>('[data-part="seat-drop"]');
+    expect(spots).toHaveLength(3);
+    expect(container.querySelectorAll('[data-part="pile-card"]')).toHaveLength(3);
+    for (const spot of spots) {
+      const inside = spot.querySelectorAll<HTMLElement>('[data-part="pile-card"]');
+      expect(inside).toHaveLength(1);
+      expect(inside[0]?.getAttribute('data-play-seat')).toBe(spot.getAttribute('data-drop-seat'));
+    }
+    expect([...spots].map((s) => s.getAttribute('data-drop-seat'))).toEqual(['2', '3', '0']);
+  });
+
+  it('VC-1502: a full 6-seat trick fills 6 distinct spots with one play each', () => {
+    const six = Array.from({ length: 6 }, (_, seat) => ({ seat, name: `P${seat}` }));
+    const plays = six.map(({ seat }) => ({ seat, card: card('2', 'S') }));
+    const { container } = render(<TrickPile plays={plays} seats={six} you={0} deck="french-52" />);
+    const spots = [...container.querySelectorAll<HTMLElement>('[data-part="seat-drop"]')];
+    expect(spots).toHaveLength(6);
+    expect(new Set(spots.map((s) => s.getAttribute('data-drop-seat'))).size).toBe(6);
+    expect(new Set(spots.map((s) => s.getAttribute('data-slot'))).size).toBe(6);
+    for (const spot of spots)
+      expect(spot.querySelectorAll('[data-part="pile-card"]')).toHaveLength(1);
   });
 });

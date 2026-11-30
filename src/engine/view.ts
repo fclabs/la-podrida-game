@@ -1,6 +1,7 @@
 import type { Card } from '@/src/domain/cards';
 import type { GameState, TableView, TrickPlay } from '@/src/domain/types';
 import { currentActor } from './engine';
+import { trickWinner } from './trick';
 
 /** Throws `RangeError` unless `seat` is an integer in `0 … N − 1` (spec FR-219). */
 function assertSeatInRange(state: GameState, seat: number): void {
@@ -53,6 +54,7 @@ export function tableViewFor(state: GameState, seat: number | 'spectator'): Tabl
       trumpCardInDealerHand: false,
       yourHand: [],
       currentTrick: [],
+      currentTrickLeader: null,
       lastTrick: null,
     };
   }
@@ -73,6 +75,10 @@ export function tableViewFor(state: GameState, seat: number | 'spectator'): Tabl
     trumpCardInDealerHand: hand.trumpCardInDealerHand,
     yourHand: you === null ? [] : hand.hands[you].map(copyCard),
     currentTrick: copyPlays(hand.currentTrick.plays),
+    currentTrickLeader:
+      hand.currentTrick.plays.length === 0
+        ? null
+        : trickWinner(hand.currentTrick.plays, hand.trumpSuit, state.rules.deck),
     lastTrick:
       hand.lastTrick === undefined
         ? null
