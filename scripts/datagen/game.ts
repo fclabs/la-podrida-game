@@ -8,6 +8,7 @@ import { createAiPlayer } from '@/src/players/ai-player';
 import { getStrategy } from '@/src/players/registry';
 import { evaluate } from '@/src/score/score-engine';
 import { type AiLoopResult, runAiLoop } from '@/src/service/ai-loop';
+import type { RecordMode } from './constants';
 import { type GameTables, buildTables } from './labels';
 import { createRecorder } from './recorder';
 
@@ -39,6 +40,8 @@ export interface PlayRecordedGameOptions {
   /** One strategy name per seat; its length is the player count. */
   strategies: readonly string[];
   replay_every: number;
+  /** FR-1510: `bids` records bid rows only (default `all`). */
+  record?: RecordMode;
   /** Replaces `runAiLoop` for the game's own play only (default: the real one). */
   runAiLoop?: RunAiLoopFn;
   /** Replaces `runAiLoop` in the replay check only (default: the real one). */
@@ -76,6 +79,7 @@ function moveIds(events: AiLoopResult['events']): string[] {
  */
 export function playRecordedGame(options: PlayRecordedGameOptions): GameTables {
   const { run_id, shard, index, preset, strategies } = options;
+  const record = options.record ?? 'all';
   const loop = options.runAiLoop ?? runAiLoop;
   const replayLoop = options.replayRunAiLoop ?? runAiLoop;
   const seed = gameSeed(run_id, shard, index);
@@ -90,7 +94,7 @@ export function playRecordedGame(options: PlayRecordedGameOptions): GameTables {
     seed,
   };
   const initial = createGame(input).state;
-  const recorder = createRecorder(initial);
+  const recorder = createRecorder(initial, record);
   const players = initial.seats.map((s) =>
     createAiPlayer(s.seat, s.name, recorder.wrapStrategy(s.seat, getStrategy(s.strategy))),
   );
@@ -112,6 +116,7 @@ export function playRecordedGame(options: PlayRecordedGameOptions): GameTables {
       final: result.state,
       events: result.events,
       pending: recorder.rows(),
+      record,
     });
   } catch (error) {
     return fail(`labels: ${error instanceof Error ? error.message : String(error)}`);
@@ -125,9 +130,14 @@ export function playRecordedGame(options: PlayRecordedGameOptions): GameTables {
       `check 2: ${tables.hands.length} hands rows, handPlan has ${result.state.handPlan.length}`,
     );
   }
-  // Check 3.
-  if (tables.decisions.length !== result.moves) {
-    fail(`check 3: ${tables.decisions.length} decisions rows, ${result.moves} moves applied`);
+  // Check 3 (FR-1512: in `bids` mode, the bid moves applied).
+  const applied =
+    record === 'bids'
+      ? moveIds(result.events).filter((id) => id.startsWith('bid:')).length
+      : result.moves;
+  if (tables.decisions.length !== applied) {
+    const what = record === 'bids' ? 'bid moves' : 'moves';
+    fail(`check 3: ${tables.decisions.length} decisions rows, ${applied} ${what} applied`);
   }
   // Check 4.
   for (const hand of tables.hands) {
@@ -175,6 +185,7 @@ function replayCheck(
     recordedTotals: tables.games.final_total_by_seat,
     replayLoop,
     fail,
+    record: options.record ?? 'all',
   });
 }
 
@@ -189,6 +200,8 @@ export interface ReplayAgainstOptions {
   /** The recorded final totals per seat. */
   recordedTotals: readonly number[];
   replayLoop?: RunAiLoopFn;
+  /** `bids`: the recorded moves are the bid moves only, so only the replay's bids are compared. */
+  record?: RecordMode;
   /** Called with the message of the first difference; must throw. */
   fail: (message: string) => never;
 }
@@ -208,7 +221,10 @@ export function replayAgainst(options: ReplayAgainstOptions): void {
   }).state;
   const players = initial.seats.map((s) => createAiPlayer(s.seat, s.name, getStrategy(s.strategy)));
   const replay = (options.replayLoop ?? runAiLoop)(initial, players);
-  const replayed = moveIds(replay.events);
+  const replayed =
+    options.record === 'bids'
+      ? moveIds(replay.events).filter((id) => id.startsWith('bid:'))
+      : moveIds(replay.events);
   const recorded = options.recordedMoveIds;
   const n = Math.max(replayed.length, recorded.length);
   for (let step = 0; step < n; step++) {

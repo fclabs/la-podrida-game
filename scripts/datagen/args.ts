@@ -6,9 +6,12 @@ import { STRATEGY_NAMES } from '@/src/players/registry';
 import {
   DEFAULT_GAMES,
   DEFAULT_OUT,
+  DEFAULT_RECORD,
   DEFAULT_REPLAY_EVERY,
   DEFAULT_SHARD_SIZE,
   DEFAULT_STRATEGY,
+  RECORD_MODES,
+  type RecordMode,
 } from './constants';
 
 /** Thrown for an invalid command line; the message is the single stderr line (without prefix). */
@@ -28,6 +31,8 @@ export interface RunOptions {
   strategies: string[];
   workers: number;
   replay_every: number;
+  /** Spec 15 FR-1510: `all` (default) or `bids` (bid rows only). */
+  record: RecordMode;
   out: string;
 }
 
@@ -93,6 +98,7 @@ export function parseRunArgs(argv: readonly string[]): RunOptions {
     'strategies',
     'workers',
     'replay-every',
+    'record',
     'out',
   ] as const);
 
@@ -139,9 +145,25 @@ export function parseRunArgs(argv: readonly string[]): RunOptions {
 
   const workers = positiveInt('workers', values.workers, availableParallelism());
   const replay_every = positiveInt('replay-every', values['replay-every'], DEFAULT_REPLAY_EVERY);
+  const recordValue = values.record ?? DEFAULT_RECORD;
+  if (!(RECORD_MODES as readonly string[]).includes(recordValue)) {
+    throw new UsageError('--record must be all or bids');
+  }
+  const record = recordValue as RecordMode;
   const out = values.out ?? DEFAULT_OUT;
 
-  return { run_id, preset, players, games, shard_size, strategies, workers, replay_every, out };
+  return {
+    run_id,
+    preset,
+    players,
+    games,
+    shard_size,
+    strategies,
+    workers,
+    replay_every,
+    record,
+    out,
+  };
 }
 
 /** Parses the arguments after `validate`: `--run-id` and `--out` only. */

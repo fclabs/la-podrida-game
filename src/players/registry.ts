@@ -1,12 +1,21 @@
 import type { SeatInfo } from '@/src/domain/types';
 import { createAiPlayer } from './ai-player';
 import { createHumanPlayer } from './human-player';
+import bidTreeV1 from './models/bid-tree-v1.json';
+import { parseBidTreeModel } from './models/bid-tree-model';
 import type { AIStrategy, Player } from './player';
+import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
+import { createTreeBidStrategy } from './strategies/tree-bid';
+
+const treeBidStrategy = createTreeBidStrategy(parseBidTreeModel(bidTreeV1));
 
 /** Registered strategies by name. A `Map`, so inherited names such as `'constructor'` are never found. */
 const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
   [randomStrategy.name, randomStrategy],
+  [baselineStrategy.name, baselineStrategy],
+  [baselineToBidStrategy.name, baselineToBidStrategy],
+  [treeBidStrategy.name, treeBidStrategy],
 ]);
 
 /** The registered strategy names (FR-404). Frozen. */

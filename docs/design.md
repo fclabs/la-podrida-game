@@ -18,7 +18,7 @@ This document describes **what** the system does: its components and their respo
    - **Game Engine** — validates state changes, runs the game forward, lists legal moves per player.
    - **Game State Manager** — stores and loads state.
    - **Score Engine** — computes each player's score from the state and keeps the score history.
-   - **Player** (generic, human or AI): one plain `Player` shape for both, where an AI player delegates to a named strategy. The first AI strategy picks uniformly at random from the legal moves.
+   - **Player** (generic, human or AI): one plain `Player` shape for both, where an AI player delegates to a named strategy. The first AI strategy picks uniformly at random from the legal moves; the default preset seats a stronger one that bids with a trained decision tree (§8.3b, [`bid-model.md`](./bid-model.md)).
 5. **Multi-user games later** without redesigning the core.
 
 ### 1.2 Non-goals for the MVP
@@ -583,13 +583,23 @@ const randomStrategy: AIStrategy = {
 Strategies are picked per seat by name (`seats[i].strategy`) through a registry:
 
 ```ts
-STRATEGY_NAMES: readonly string[]                       // ['random']
+STRATEGY_NAMES: readonly string[]                       // ['random', 'baseline-v1', 'baseline-v1-tobid', 'tree-bid-v1']
 getStrategy(name: string | undefined): AIStrategy       // 'random' → randomStrategy; undefined or '' → randomStrategy
 class UnknownStrategyError extends Error                // any other name; the message contains the name
 createPlayers(seats: readonly SeatInfo[]): Player[]     // one player per seat, in seat order
 ```
 
-`createPlayers` builds `createHumanPlayer(seat, name)` for a `human` seat and `createAiPlayer(seat, name, getStrategy(strategy))` for an `ai` seat, so an AI seat without a strategy plays `random` and an unknown strategy name throws `UnknownStrategyError`. Names such as `'constructor'` are unknown too: the registry is a `Map`, not an object. Future strategies (`heuristic`, `monte-carlo`, …) implement `AIStrategy` and are added to the registry; nothing else changes.
+`createPlayers` builds `createHumanPlayer(seat, name)` for a `human` seat and `createAiPlayer(seat, name, getStrategy(strategy))` for an `ai` seat, so an AI seat without a strategy plays `random` and an unknown strategy name throws `UnknownStrategyError`. Names such as `'constructor'` are unknown too: the registry is a `Map`, not an object. Further strategies (`monte-carlo`, …) implement `AIStrategy` and are added to the registry; nothing else changes. §8.3b lists the ones added after `random`.
+
+### 8.3b Strategies beyond `random`
+
+Three more strategies are registered. They exist so the AI can bid the number of tricks it is likely to take instead of a random number (full explanation in [`bid-model.md`](./bid-model.md)).
+
+- **`baseline-v1`** is a hand-written heuristic. Its bid sums, over the cards in hand, a probability that each card wins a trick (high trumps most, off-suit aces, kings and queens some, everything else none), rounds it and adds a small random nudge, then asks for the nearest legal bid. It plays to win every trick in about half the hands (`natural`) and plays to its own bid in the others (`to-bid`), the mode being a hash of the game id, hand index and seat. It is used to generate training data.
+- **`baseline-v1-tobid`** has the same bids and always plays to its bid. It is the reference the learned bidder is measured against.
+- **`tree-bid-v1`** computes 29 features from its own hand, the trump card, its position and the bids already made, walks a decision tree stored in `src/players/models/bid-tree-v1.json` to predict the tricks it will take, adds a small per-hand-size correction, clamps the result and asks for the nearest legal bid (ties to the higher). It plays cards like `baseline-v1-tobid`. It draws no random numbers.
+
+All three support only the `french-52` deck and throw `UnsupportedDeckError` on any other card. They never read hidden state: like every strategy they receive only the view and the legal moves. `GameService.createGame` seats `tree-bid-v1` in `argentina-fidepo` games and `random` in the other presets; a stored game keeps the names in its seats.
 
 ### 8.4 Building the player view
 
@@ -671,7 +681,7 @@ Any other error (from the engine, the AI loop, the state manager or storage, e.g
 
 1. **Validate**, first failure wins: `humanName` is a string of 1–40 characters after trimming; `aiCount` is an integer 2–5; `rulesPreset`, when given, is a known preset id (absent → `defaultPresetId`); `aiCount + 1` is inside the preset's `players.min…max`. Failures → `InvalidRequest`.
 2. **Generate secrets** from `randomBytes`: `gameId` (16 bytes, 26 lowercase base32 characters), `seed` (32 bytes, 64 hex characters) and `seatToken` (32 bytes, 43 base64url characters). Only the token's SHA-256 is stored. Nothing of the three is ever accepted from the caller.
-3. **Seats:** the human at seat 0 (`human-0`, the trimmed name), then `ai-<i>` named `AI <i>`, playing `random`.
+3. **Seats:** the human at seat 0 (`human-0`, the trimmed name), then `ai-<i>` named `AI <i>`, playing `tree-bid-v1` when the preset is `argentina-fidepo` and `random` otherwise (§8.3b).
 4. **Play:** engine `createGame`, then the AI loop (§8.5), because the first bidders may be AIs.
 5. **Save** meta (with `engineVersion: ENGINE_VERSION`) and commit 0 with `state.create`. Return `{ gameId, seat: 0, seatToken, update }`, where `update.events` are commit 0's events.
 

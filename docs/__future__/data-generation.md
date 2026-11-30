@@ -1,6 +1,6 @@
 # Proposal: self-play data generation for training the AI
 
-> Status: phases 1–2 of §8 are implemented (`pnpm generate-data`, see [`development.md`](../development.md) §19); phases 3–6 are still a proposal · Scope: offline tooling only. No change to the game rules, the HTTP API or the UI.
+> Status: phases 1–2 of §8 are implemented (`pnpm generate-data`, see [`development.md`](../development.md) §19). Stage S1 (a heuristic strategy, `baseline-v1`) and the first training on its data, the bid model, are also implemented: see [`bid-model.md`](../bid-model.md) and [`development.md`](../development.md) §22. Mixed tables (S2), Parquet output from the generator and the self-play loop (S3) are still a proposal · Scope: offline tooling only. No change to the game rules, the HTTP API or the UI.
 > Related: [`architecture.md`](../architecture.md), [`design.md`](../design.md), [`game_rules.md`](../game_rules.md), `specs/04-players-frozen.md`.
 
 ## 1. Goal
@@ -20,7 +20,7 @@ The dataset must let us ask, later:
 | Pure, deterministic engine | `src/engine/*` | Safe to run at scale in a plain Node process. |
 | `runAiLoop(state, players, { onTransition })` | `src/service/ai-loop.ts` | Plays a whole game. `onTransition(prev, transition)` is called after every move and gives access to the full `GameState`, so hidden hands are available to a recorder. |
 | `AIStrategy.choose(view, legalMoves, rng)` | `src/players/player.ts` | The seam where a better AI plugs in. Training data should be shaped like this function's input and output. |
-| Registry of strategies | `src/players/registry.ts` | Only `random` exists. New strategies register here. |
+| Registry of strategies | `src/players/registry.ts` | `random` when this proposal was written; now also `baseline-v1`, `baseline-v1-tobid` and `tree-bid-v1`. New strategies register here. |
 | `pnpm simulate` | `scripts/simulate.ts` | Runs N games, prints four summary lines, stores nothing. Game *i* uses seed `<prefix>-<i>`. |
 | Seeded RNG (separate deal and per-seat AI streams) | `src/engine/rng.ts` | Any game can be replayed exactly from its seed. |
 
@@ -168,7 +168,7 @@ Start with JSONL so the first dataset exists quickly, and convert to Parquet onc
 |---|---|---|
 | 1 | Recorder + JSONL sink + `generate-data run` for S0 (random) at 1,000 games. | Dataset validates (§7), size and time per game measured, estimates in §4.4 and §5.1 updated. |
 | 2 | Worker pool, shards, manifest, resume. Full 100,000-game S0 run. | Run completes and can be resumed after a kill. |
-| 3 | `heuristic-v1` strategy, registered, with `explain()`. Unit tests and a benchmark against `random` using `pnpm simulate`. | Heuristic's made-bid rate and average score clearly beat random (target to be fixed by the benchmark, not guessed now). |
+| 3 | (Built as `baseline-v1`, which bids from a hand estimate and plays to win or to its bid; no `explain()` was added, and the benchmark is `pnpm eval-bids`.) `heuristic-v1` strategy, registered, with `explain()`. Unit tests and a benchmark against `random` using `pnpm simulate`. | Heuristic's made-bid rate and average score clearly beat random (target to be fixed by the benchmark, not guessed now). |
 | 4 | S1 / S2 datasets: 100,000 games with the mixed table. | Dataset published with its distribution report. |
 | 5 | Parquet output and a loader snippet for the training side. | Dataset loads in the chosen training environment. |
 | 6 | (Later) S3 self-play loop: train → register model strategy → generate → repeat. | Each round beats the previous one in a head-to-head run. |
@@ -194,7 +194,7 @@ Dataset quality is not model quality. Reserve **evaluation seeds** (a fixed pref
 
 ## 11. Non-goals
 
-- Training or serving the model, and choosing its architecture.
+- Training or serving the model, and choosing its architecture. (The first model, a decision tree for the bid, was built separately; see [`bid-model.md`](../bid-model.md).)
 - Using real players' games from production.
 - Changing `random` or the existing `pnpm simulate` output (its format is covered by spec 04).
 - Running anything on Vercel. Generation is a local or batch-machine job.

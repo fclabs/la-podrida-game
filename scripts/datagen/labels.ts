@@ -3,7 +3,7 @@
 import { cardId } from '@/src/domain/cards';
 import type { GameEvent, GameState } from '@/src/domain/types';
 import { evaluate } from '@/src/score/score-engine';
-import { GENERATOR_VERSION } from './constants';
+import { GENERATOR_VERSION, type RecordMode } from './constants';
 import type { DecisionRow, GamesRow, HandsRow, PendingDecisionRow } from './schema';
 
 /** The three tables of one game. */
@@ -27,6 +27,8 @@ export interface BuildTablesInput {
   events: readonly GameEvent[];
   /** The recorder's rows, in play order. */
   pending: readonly PendingDecisionRow[];
+  /** `bids`: `pending` holds bid rows only, so the play-row/event count check is skipped. */
+  record?: RecordMode;
 }
 
 /** For each `card-played` event, in order, the seat of the next `trick-won` event. */
@@ -140,7 +142,7 @@ export function buildTables(input: BuildTablesInput): GameTables {
       final_total: board.totals[row.seat],
     };
   });
-  if (playIndex !== winners.length) {
+  if (input.record !== 'bids' && playIndex !== winners.length) {
     throw new Error(`${playIndex} play rows but ${winners.length} card-played events`);
   }
 

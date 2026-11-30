@@ -11,7 +11,8 @@ import type { RunOptions } from './args';
 export type ShardParams = Pick<
   RunOptions,
   'run_id' | 'preset' | 'games' | 'shard_size' | 'strategies' | 'replay_every'
->;
+> &
+  Partial<Pick<RunOptions, 'record'>>;
 
 /** Hook functions passed through to `playRecordedGame` (plain functions, D-007). */
 export type ShardHooks = Pick<
@@ -77,6 +78,7 @@ export async function processShard(options: ProcessShardOptions): Promise<ShardR
           preset: params.preset,
           strategies: params.strategies,
           replay_every: params.replay_every,
+          record: params.record,
           ...hooks,
         });
       } catch (error) {

@@ -43,8 +43,8 @@ const LAYER_BOUNDARIES = {
 };
 
 export default defineConfig(
-  // 1. Global ignores (generated output and dependencies).
-  globalIgnores(['.next/', 'node_modules/', 'coverage/', 'out/', 'next-env.d.ts']),
+  // 1. Global ignores (generated output, dependencies, the Python project under ml/).
+  globalIgnores(['.next/', 'node_modules/', 'coverage/', 'out/', 'next-env.d.ts', 'ml/']),
 
   // 2. Base JS rules.
   js.configs.recommended,

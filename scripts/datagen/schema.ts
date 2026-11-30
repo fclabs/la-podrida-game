@@ -34,6 +34,7 @@ export const PendingDecisionRowSchema = z.strictObject({
   chosen_index: z.int(),
   // Policy
   strategy: z.string(),
+  play_mode: z.enum(['natural', 'to-bid']).nullable(),
   policy_probs: z.null(),
   explore: z.literal(false),
   // Oracle
@@ -54,6 +55,15 @@ export const OutcomeColumnsSchema = z.strictObject({
 
 /** A complete `decisions` row: the pending columns followed by the outcome labels. */
 export const DecisionRowSchema = PendingDecisionRowSchema.extend(OutcomeColumnsSchema.shape);
+
+/**
+ * A `decisions` row of a `--record bids` run (spec 15 §7.3): bid rows only, no `hidden_*` columns.
+ * Same columns and order as `DecisionRowSchema` otherwise.
+ */
+export const BidDecisionRowSchema = DecisionRowSchema.omit({
+  hidden_hands: true,
+  hidden_stock_left: true,
+}).extend({ decision_type: z.literal('bid') });
 
 export type PendingDecisionRow = z.infer<typeof PendingDecisionRowSchema>;
 export type OutcomeColumns = z.infer<typeof OutcomeColumnsSchema>;
@@ -109,6 +119,7 @@ export const ManifestParamsSchema = z.strictObject({
   shard_size: z.int(),
   strategies: z.array(z.string()),
   replay_every: z.int(),
+  record: z.enum(['all', 'bids']),
 });
 
 const shardBase = { shard: z.int(), games: z.int() };

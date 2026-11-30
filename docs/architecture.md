@@ -110,7 +110,9 @@ src/
   domain/      cards.ts, decks.ts, rules.ts, presets.ts, types.ts
   engine/      engine.ts, bidding.ts, play.ts, trick.ts, sequence.ts, view.ts, rng.ts
   score/       score-engine.ts, formulas.ts
-  players/     player.ts, human-player.ts, ai-player.ts, strategies/random.ts, registry.ts
+  players/     player.ts, human-player.ts, ai-player.ts, registry.ts,
+               strategies/{random,baseline,tree-bid}.ts, features/bid-features.ts,
+               models/{bid-tree-model.ts,bid-tree-v1.json}
   state/       game-state-manager.ts, keys.ts, schemas.ts, errors.ts
   storage/     object-store.ts, memory-store.ts, file-store.ts, vercel-blob-store.ts, index.ts (factory)
   service/     game-service.ts, errors.ts, replay.ts, player-view.ts, ai-loop.ts
@@ -120,7 +122,13 @@ tests/
 scripts/
   simulate.ts  CLI: run N all-AI games and print stats
   generate-data.ts  CLI: record all-AI games as a training dataset (modules in datagen/)
+  eval-bids.ts  CLI: compare the bid strategies on the same deals
+  make-bid-fixtures.ts  writes the feature fixture shared with the Python side
+ml/
+  bid-model/   offline Python project (uv): extract features, train and export the bid tree
 ```
+
+**The bid AI and the offline pipeline.** AI seats in `argentina-fidepo` games use `tree-bid-v1`, a strategy in the pure `players` layer that bids from a small decision tree stored as a JSON file in the repository (`src/players/models/bid-tree-v1.json`, 286 KB, bundled with the app). The tree is produced offline: `scripts/generate-data.ts` plays seeded all-AI games with a heuristic strategy and records the bids, `ml/bid-model` (Python, scikit-learn) turns them into features and fits the tree, and an export step writes the JSON. The JSON file is the only bridge between the two worlds: the app never runs Python, never imports from `ml/` and never reads the datasets, which are git-ignored under `.data/`. The strategy reads only the player's view, so it cannot see hidden cards, and it makes no random draws, so games stay replayable from the seed and the logged moves. Choosing a bid takes about 2 microseconds, so AI moves stay far inside the request budget of §1.2. Games already stored keep the strategy names in their seats. See [`bid-model.md`](./bid-model.md).
 
 ---
 

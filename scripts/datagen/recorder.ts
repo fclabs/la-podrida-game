@@ -4,7 +4,9 @@
 import type { Card } from '@/src/domain/cards';
 import type { GameState, LegalMove, PlayerView, Rng, Transition } from '@/src/domain/types';
 import type { AIStrategy } from '@/src/players/player';
+import { playMode } from '@/src/players/strategies/baseline';
 import { cardIds, hiddenStockLeft } from './cards';
+import type { RecordMode } from './constants';
 import type { PendingDecisionRow } from './schema';
 
 /** The view-derived part of a row, captured before the strategy is asked. */
@@ -28,11 +30,23 @@ export interface Recorder {
   rows(): readonly PendingDecisionRow[];
 }
 
-/** Creates the recorder of one game; `state` is the initial state (hand 0 dealt, no plays yet). */
-export function createRecorder(state: GameState): Recorder {
+/** FR-1511: the play mode a seat's strategy used for a decision (`null` for other strategies). */
+function playModeOf(strategy: string, view: PlayerView, seat: number): 'natural' | 'to-bid' | null {
+  if (strategy === 'baseline-v1') return playMode(view.gameId, view.handIndex, seat);
+  if (strategy === 'baseline-v1-tobid') return 'to-bid';
+  return null;
+}
+
+/**
+ * Creates the recorder of one game; `state` is the initial state (hand 0 dealt, no plays yet).
+ * With `record` `bids` (FR-1510) only bid decisions become rows, and they carry no `hidden_*`
+ * column (the cast below is the one place the row type is wider than the row).
+ */
+export function createRecorder(state: GameState, record: RecordMode = 'all'): Recorder {
   const { rules } = state;
   const players = state.seats.length;
   const rows: PendingDecisionRow[] = [];
+  let decisions = 0; // every decision seen, recorded or not: the `step` of a row
   let pending: { captured: Captured; chosen: LegalMove; moves: LegalMove[] } | null = null;
   // Public hand tracking, rebuilt from events: reset on `hand-dealt`.
   let playedIds: string[] = [];
@@ -55,6 +69,7 @@ export function createRecorder(state: GameState): Recorder {
       score_totals: [...view.scoreboard.totals],
       legal_move_ids: moves.map((m) => m.id),
       strategy,
+      play_mode: playModeOf(strategy, view, seat),
       policy_probs: null,
       explore: false,
     };
@@ -92,12 +107,30 @@ export function createRecorder(state: GameState): Recorder {
       }
       const { captured, chosen, moves } = pending;
       pending = null;
+      const step = decisions++;
+      if (record === 'bids' && captured.decision_type !== 'bid') {
+        track(transition.events);
+        return;
+      }
       const hand = prev.hand;
       const chosenIndex = moves.findIndex((m) => m.id === chosen.id);
+      const hidden =
+        record === 'bids'
+          ? ({} as Pick<PendingDecisionRow, 'hidden_hands' | 'hidden_stock_left'>)
+          : {
+              hidden_hands: hand.hands.map((cards: Card[]) => cardIds(cards)),
+              hidden_stock_left: hiddenStockLeft(
+                rules.deck,
+                players,
+                hand.hands,
+                playedIds,
+                hand.trumpCard,
+              ),
+            };
       const row: PendingDecisionRow = {
         game_id: captured.game_id,
         hand_index: captured.hand_index,
-        step: rows.length,
+        step,
         seat: captured.seat,
         decision_type: captured.decision_type,
         cards_dealt: captured.cards_dealt,
@@ -115,16 +148,10 @@ export function createRecorder(state: GameState): Recorder {
         chosen_move_id: chosen.id,
         chosen_index: chosenIndex,
         strategy: captured.strategy,
+        play_mode: captured.play_mode,
         policy_probs: null,
         explore: false,
-        hidden_hands: hand.hands.map((cards: Card[]) => cardIds(cards)),
-        hidden_stock_left: hiddenStockLeft(
-          rules.deck,
-          players,
-          hand.hands,
-          playedIds,
-          hand.trumpCard,
-        ),
+        ...hidden,
       };
       rows.push(row);
       track(transition.events);

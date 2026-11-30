@@ -16,9 +16,16 @@ import type { RuleSet } from '@/src/domain/rules';
 import { expandHandSequence } from '@/src/engine/sequence';
 import { scoreHand } from '@/src/score/score-engine';
 import { GameFailure, replayAgainst } from './game';
-import { MANIFEST_FILE, SHARD_TABLES, type ShardTable, readManifest } from './manifest';
+import {
+  MANIFEST_FILE,
+  SHARD_TABLES,
+  type ShardTable,
+  readManifest,
+  staleVersionMessage,
+} from './manifest';
 import { createReportAccumulator, formatReport } from './report';
 import {
+  BidDecisionRowSchema,
   DecisionRowSchema,
   type GamesRow,
   GamesRowSchema,
@@ -27,7 +34,7 @@ import {
   type CompleteShardEntry,
 } from './schema';
 import type { ValidateOptions } from './args';
-import { GENERATOR_VERSION } from './constants';
+import { GENERATOR_VERSION, type RecordMode } from './constants';
 
 export const CHECK_NAMES = [
   'manifest',
@@ -184,6 +191,7 @@ async function checkShard(
   runDir: string,
   entry: CompleteShardEntry,
   replayEvery: number,
+  record: RecordMode,
   report: ReturnType<typeof createReportAccumulator>,
 ): Promise<void> {
   const failures = new Failures();
@@ -206,7 +214,11 @@ async function checkShard(
     state.hands.push(hand);
   }
 
-  for await (const row of parsedRows(runDir, entry, 'decisions', DecisionRowSchema)) {
+  const decisionSchema: z.ZodType<z.infer<typeof DecisionRowSchema>> =
+    record === 'bids'
+      ? (BidDecisionRowSchema as unknown as z.ZodType<z.infer<typeof DecisionRowSchema>>)
+      : DecisionRowSchema;
+  for await (const row of parsedRows(runDir, entry, 'decisions', decisionSchema)) {
     const state = games.get(row.game_id);
     if (state === undefined) {
       failures.add(4, `${where}: decisions row for unknown game ${row.game_id}`);
@@ -255,7 +267,9 @@ async function checkShard(
       if (handPlan.length !== game.n_hands) {
         failures.add(5, `${id}: n_hands is ${game.n_hands}, the hand plan has ${handPlan.length}`);
       }
-      const expected = game.n_players * (game.n_hands + handPlan.reduce((a, b) => a + b, 0));
+      // FR-1512: `bids` rows are one bid per seat per hand.
+      const plays = record === 'bids' ? 0 : handPlan.reduce((a, b) => a + b, 0);
+      const expected = game.n_players * (game.n_hands + plays);
       if (state.decisions !== expected) {
         failures.add(5, `${id}: ${state.decisions} decisions rows, expected ${expected}`);
       }
@@ -315,6 +329,7 @@ async function checkShard(
         seed: state.game.seed,
         recordedMoveIds: state.moveIds,
         recordedTotals: state.game.final_total_by_seat,
+        record,
         fail: (message) => {
           throw new GameFailure(state.game.seed, message);
         },
@@ -351,6 +366,11 @@ export async function executeValidate(
   }
 
   try {
+    const stale = await staleVersionMessage(runDir, options.run_id);
+    if (stale !== null) {
+      err(`generate-data: ${stale}\n`);
+      return { exitCode: 1 };
+    }
     let manifest;
     try {
       manifest = await readManifest(runDir);
@@ -371,10 +391,10 @@ export async function executeValidate(
     for (const entry of complete) await checkFiles(runDir, entry);
     const report = createReportAccumulator();
     for (const entry of complete) {
-      await checkShard(runDir, entry, manifest.params.replay_every, report);
+      await checkShard(runDir, entry, manifest.params.replay_every, manifest.params.record, report);
     }
     const status = complete.length === manifest.shards.length ? 'OK' : 'INCOMPLETE';
-    out(formatReport(options.run_id, status, report.stats()));
+    out(formatReport(options.run_id, status, report.stats(), manifest.params.record));
     return { exitCode: status === 'OK' ? 0 : 1 };
   } catch (error) {
     if (error instanceof ValidationError) {

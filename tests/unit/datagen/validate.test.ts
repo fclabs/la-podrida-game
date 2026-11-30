@@ -97,6 +97,7 @@ describe('report formatting', () => {
     expect(formatReport('g', 'OK', acc.stats())).toBe(
       [
         'validate: g  status: OK',
+        'record: all',
         'games: 1  hands: 1  decisions: 7',
         'decisions per game: mean 7.0  min 7  max 7',
         'made-bid rate: 50.0%',
@@ -124,9 +125,10 @@ describe('validate a good run (VC-1233)', () => {
       expect(v.stderr).toBe('');
       const lines = v.stdout.trimEnd().split('\n');
       expect(lines[0]).toBe('validate: v  status: OK');
-      expect(lines[1]).toMatch(/^games: 60 {2}hands: \d+ {2}decisions: \d+$/);
-      const decisions = Number(/decisions: (\d+)/.exec(lines[1])![1]);
-      const mean = Number(/mean ([\d.]+)/.exec(lines[2])![1]);
+      expect(lines[1]).toBe('record: all');
+      expect(lines[2]).toMatch(/^games: 60 {2}hands: \d+ {2}decisions: \d+$/);
+      const decisions = Number(/decisions: (\d+)/.exec(lines[2])![1]);
+      const mean = Number(/mean ([\d.]+)/.exec(lines[3])![1]);
       expect(Math.round(mean * 60)).toBe(decisions);
       expect(decisions).toBe(readRows(out, 'v', 'decisions').length);
       const distinct = new Set(readRows(out, 'v', 'hands').map((h) => h.cards_dealt));
@@ -138,7 +140,7 @@ describe('validate a good run (VC-1233)', () => {
         const n = Number(/^bid histogram, (\d+):/.exec(l)![1]);
         expect(l.split(': ')[1].split(' ')).toHaveLength(n + 1);
       }
-      expect(lines.slice(3, 6).map((l) => l.split(':')[0])).toEqual([
+      expect(lines.slice(4, 7).map((l) => l.split(':')[0])).toEqual([
         'made-bid rate',
         'average final total by seat',
         'average final total by strategy',
@@ -355,7 +357,8 @@ describe('validate an incomplete run (VC-1235)', () => {
       expect(v.code).toBe(1);
       expect(v.stderr).toBe('');
       expect(v.stdout.split('\n')[0]).toBe('validate: i  status: INCOMPLETE');
-      expect(v.stdout.split('\n')[1]).toMatch(/^games: 6 {2}hands: \d+ {2}decisions: \d+$/);
+      expect(v.stdout.split('\n')[1]).toBe('record: all');
+      expect(v.stdout.split('\n')[2]).toMatch(/^games: 6 {2}hands: \d+ {2}decisions: \d+$/);
     },
     T,
   );

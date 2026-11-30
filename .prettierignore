@@ -5,3 +5,12 @@ LICENSE
 pnpm-lock.yaml
 .next/
 coverage/
+# Generated fixture (scripts/make-bid-fixtures.ts), not reformatted.
+tests/fixtures/bid-features.json
+# Python project (ruff formats it); the venv and caches are not ours to format.
+ml/
+# Generated smoke model pair (bid-model train/export --smoke), not reformatted.
+tests/fixtures/smoke/*.json
+# Trained bid model (bid-model export), not reformatted; the prediction fixture too.
+src/players/models/*.json
+tests/fixtures/bid-tree-predictions.json

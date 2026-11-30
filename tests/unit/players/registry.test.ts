@@ -34,7 +34,7 @@ describe('VC-403 getStrategy', () => {
   });
 
   it('STRATEGY_NAMES lists the registered names', () => {
-    expect(STRATEGY_NAMES).toEqual(['random']);
+    expect(STRATEGY_NAMES).toEqual(['random', 'baseline-v1', 'baseline-v1-tobid', 'tree-bid-v1']);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   newManifest,
   readManifest,
   shardFilePaths,
+  staleVersionMessage,
   writeManifestAtomic,
 } from './manifest';
 import type { CompleteShardEntry, Manifest, ShardEntry } from './schema';
@@ -133,6 +134,7 @@ function firstDifference(options: RunOptions, manifest: Manifest): string | null
   if (options.shard_size !== params.shard_size) return 'shard-size';
   if (options.strategies.join(',') !== params.strategies.join(',')) return 'strategies';
   if (options.replay_every !== params.replay_every) return 'replay-every';
+  if (options.record !== params.record) return 'record';
   if (manifest.schema_version !== SCHEMA_VERSION) return 'schema_version';
   if (manifest.generator_version !== GENERATOR_VERSION) return 'generator_version';
   return null;
@@ -167,6 +169,8 @@ async function openRun(options: RunOptions, runDir: string): Promise<Manifest | 
     }
     return null;
   }
+  const stale = await staleVersionMessage(runDir, options.run_id);
+  if (stale !== null) throw new UsageError(stale);
   const manifest = await readManifest(runDir);
   const different = firstDifference(options, manifest);
   if (different !== null) {
@@ -242,6 +246,7 @@ export async function executeRun(options: RunOptions, deps: RunDeps): Promise<Ru
         shard_size: options.shard_size,
         strategies: options.strategies,
         replay_every: options.replay_every,
+        record: options.record,
       },
       created_at: deps.now(),
     });
