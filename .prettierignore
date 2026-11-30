@@ -11,3 +11,6 @@ tests/fixtures/bid-features.json
 ml/
 # Generated smoke model pair (bid-model train/export --smoke), not reformatted.
 tests/fixtures/smoke/*.json
+# Trained bid model (bid-model export), not reformatted; the prediction fixture too.
+src/players/models/*.json
+tests/fixtures/bid-tree-predictions.json

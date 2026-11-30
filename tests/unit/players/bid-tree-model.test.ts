@@ -10,11 +10,12 @@ import {
 const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
- * The (model, prediction fixture) pairs the walk is checked against. Iteration 10 appends the real
- * pair: `src/players/models/bid-tree-v1.json` with `tests/fixtures/bid-tree-predictions.json`.
+ * The (model, prediction fixture) pairs the walk is checked against: the smoke pair and the real
+ * pair (`src/players/models/bid-tree-v1.json` with `tests/fixtures/bid-tree-predictions.json`).
  */
 export const MODEL_FIXTURE_PAIRS: readonly [string, string][] = [
   ['tests/fixtures/smoke/bid-tree-smoke.json', 'tests/fixtures/smoke/bid-tree-predictions.json'],
+  ['src/players/models/bid-tree-v1.json', 'tests/fixtures/bid-tree-predictions.json'],
 ];
 
 describe('VC-1550 walkTree parity with scikit-learn', () => {

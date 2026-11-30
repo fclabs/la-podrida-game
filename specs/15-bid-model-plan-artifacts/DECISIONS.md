@@ -109,3 +109,15 @@
 **Consequences**: Until Iteration 10 commits the model, only `--model` works.
 
 (Iteration 9: no decision made; the run followed the plan.)
+
+## D-019: Governance grep treats `.data` as a path and allows `src/config.ts`  (Iteration 10)
+**Context**: VC-1566 greps `src/`, `app/`, `scripts/` (outside `scripts/datagen/`) for `.data`; a bare grep also matches property accesses such as `result.data`, and `src/config.ts` names `.data/` as the default `FILE_STORE_DIR` of the spec 06 game store.
+**Decision**: The test matches `.data` as a path (preceded by start/space/quote/slash/paren, followed by `/` or a quote) and allows exactly one file, `src/config.ts`. `ml/` and `child_process` + python/uv are matched as in the spec.
+**Rejected**: Changing the config default (spec 06 behavior); a plain substring grep (false positives).
+**Consequences**: A new path reference to `.data` anywhere else in app code fails the test.
+
+## D-020: Timing benchmark gated by `BID_MODEL_BENCH=1`  (Iteration 10)
+**Context**: VC-1557 (mean bid time, 1.3x simulate ratio) is a wall-clock measure, flaky on a loaded CI machine; `pnpm simulate` only accepts random seats (BR-1500).
+**Decision**: `tests/unit/players/tree-bid-v1.test.ts` holds both measurements, in process (`runAiLoop` over `createPlayers`, same code as `pnpm simulate`), skipped unless `BID_MODEL_BENCH=1`; the file-size check and the 1,000-game VC-1556 suites always run. The ratio test warms up and plays random and tree once each before timing.
+**Rejected**: Changing `simulate`; running timings in the default suite.
+**Consequences**: Iteration 11 must rerun with the variable on a quiet machine.
