@@ -17,6 +17,11 @@
   padding-block: 16px;
 }
 
+.sheet > * {
+  /* One more pixel of distance to the panel's edge. */
+  margin-inline: 1px;
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -25,7 +30,14 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-display), 'Playfair Display', Georgia, serif;
+  font-family: inherit;
+}
+
+.detailToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
 }
 
 .scroll {
@@ -45,4 +57,30 @@
   padding: 2px 6px;
   border: 1px solid var(--border);
   text-align: center;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.summary li[data-you='true'] {
+  /* The player's own row, on the felt's green. */
+  border-color: var(--felt-edge);
+  background: var(--felt);
+  color: #ffffff;
 }

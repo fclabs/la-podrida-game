@@ -131,9 +131,10 @@ describe('VC-932: the 7-event queue on a 200', () => {
     const response = adopted(events7);
     await playOne(before(), response);
     click(screen.getByRole('button', { name: COPY.scoreSheet }));
+    click(screen.getByRole('checkbox', { name: COPY.scoreDetail }));
     const sheet = within(screen.getByRole('region', { name: COPY.scoreSheet }));
     const noTurnNoInput = () => {
-      expect(screen.queryByText(COPY.turnMarker)).toBeNull();
+      expect(document.querySelector('[data-turn="true"]')).toBeNull();
       expect(
         controls().filter((b) => b.closest('[data-part="score-sheet"]') === null),
       ).toHaveLength(0);
@@ -196,7 +197,7 @@ describe('VC-932: the 7-event queue on a 200', () => {
       3,
     );
     expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(1);
-    expect(screen.getByText(COPY.turnMarker)).toBeTruthy();
+    expect(document.querySelector('[data-turn="true"]')).not.toBeNull();
     const animated = tableHtml();
 
     // The shown view equals the adopted view: same table as a fresh load of that update.

@@ -22,6 +22,7 @@ export const COPY = {
   title: 'La Podrida',
   loading: 'Cargando…',
   dealerMarker: 'Repartidor',
+  dealerInitial: 'R',
   turnMarker: 'Turno',
   seatCards: 'Cartas',
   seatBid: 'Pedido',
@@ -107,5 +108,7 @@ export const COPY = {
   handNumber: '#',
   points: 'Puntos',
   total: 'Total',
+  scoreDetail: 'Mostrar detalle',
+  scorePlayer: 'Jugador',
   gameOverTitle: 'Fin de la partida',
 } as const;

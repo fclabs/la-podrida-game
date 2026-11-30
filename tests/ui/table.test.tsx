@@ -51,10 +51,10 @@ describe('Table (VC-940, FR-925)', () => {
     expect(seat(1).getAttribute('aria-label')).toContain(`${COPY.seatBid}: ${COPY.noBid}`);
 
     // Dealer marker on seat 3 only; turn marker on seat 1 only.
-    expect(within(seat(3)).getByText(COPY.dealerMarker)).toBeTruthy();
-    expect(screen.getAllByText(COPY.dealerMarker)).toHaveLength(1);
-    expect(within(seat(1)).getByText(COPY.turnMarker)).toBeTruthy();
-    expect(screen.getAllByText(COPY.turnMarker)).toHaveLength(1);
+    expect(within(seat(3)).getByRole('img', { name: COPY.dealerMarker })).toBeTruthy();
+    expect(screen.getAllByRole('img', { name: COPY.dealerMarker })).toHaveLength(1);
+    expect(seat(1).getAttribute('data-turn')).toBe('true');
+    expect(document.querySelectorAll('[data-turn="true"]')).toHaveLength(1);
 
     // Trump card, flagged as in the dealer's hand.
     expect(screen.getByText(COPY.trumpInDealerHand)).toBeTruthy();
@@ -82,7 +82,7 @@ describe('Table (VC-940, FR-925)', () => {
     render(<Table model={viewToDisplay(view)} toAct={null} deck="french-52" />);
     expect(screen.queryByText(COPY.trumpInDealerHand)).toBeNull();
     expect(screen.queryByText(COPY.lastTrickLabel)).toBeNull();
-    expect(screen.queryByText(COPY.turnMarker)).toBeNull();
+    expect(document.querySelector('[data-turn="true"]')).toBeNull();
   });
 });
 
@@ -140,10 +140,10 @@ describe('Table felt (VC-1300, VC-1346)', () => {
         e.getAttribute('data-seat'),
       );
     expect(marked()).toEqual(['2']);
-    expect(screen.queryByText(COPY.turnMarker)).toBeNull();
+    expect(document.querySelector('[data-turn="true"]')).toBeNull();
     rerender(<Table model={{ ...model, highlightSeat: null }} toAct={2} deck="french-52" />);
     expect(marked()).toEqual([]);
-    const turn = screen.getByText(COPY.turnMarker).closest('[data-seat]')!;
+    const turn = document.querySelector('[data-turn="true"]')!;
     expect(turn.getAttribute('data-seat')).toBe('2');
   });
 });

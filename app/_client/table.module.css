@@ -83,8 +83,8 @@
 .trump {
   /* Phone: the slot sits at the felt's left edge, vertically centred on the felt (FR-1504). The
      band reserves the slot's width only when the slot exists (`data-has-trump`). */
-  --card-w: 48px;
-  --card-h: 69px;
+  --card-w: 53px;
+  --card-h: 76px;
 
   position: absolute;
   top: 50%;
@@ -140,7 +140,29 @@
       '. bottom .';
     gap: 4px 16px;
     padding: 10px clamp(16px, 3.2vw, 40px);
-    border-radius: 160px;
+    border-radius: 80px;
+  }
+
+  .seats > :nth-child(4 of :not([data-slot='bottom']))[data-slot='top-left'] {
+    /* Desktop: undo the phone column override so the seat keeps its named area; otherwise it
+       stacks on top of another seat and hides it. */
+    grid-column: top-left-start / top-left-end;
+  }
+
+  .seats > :nth-child(4 of :not([data-slot='bottom']))[data-slot='top'] {
+    grid-column: top-start / top-end;
+  }
+
+  .seats > :nth-child(4 of :not([data-slot='bottom']))[data-slot='top-right'] {
+    grid-column: top-right-start / top-right-end;
+  }
+
+  .seats > :nth-child(4 of :not([data-slot='bottom']))[data-slot='left'] {
+    grid-column: left-start / left-end;
+  }
+
+  .seats > :nth-child(4 of :not([data-slot='bottom']))[data-slot='right'] {
+    grid-column: right-start / right-end;
   }
 
   .center {
@@ -154,12 +176,13 @@
   }
 
   .trump {
-    /* Centre of the slot at 25 % of the felt width and 50 % of its height. */
-    --card-w: clamp(48px, 4.5vw, 58px);
+    /* Centre of the slot at 22 % of the felt width and 76 % of its height: the empty bottom-left
+       corner, clear of the played cards so it is not mistaken for one of them. */
+    --card-w: clamp(53px, 4.95vw, 64px);
     --card-h: calc(var(--card-w) * 1.4375);
 
-    top: 50%;
-    left: 25%;
+    top: 76%;
+    left: 22%;
     width: max-content;
     max-width: 90px;
     transform: translate(-50%, -50%);

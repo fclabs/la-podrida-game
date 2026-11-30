@@ -22,8 +22,3 @@ export function seatSlots(seatCount: number, you: number): Record<number, SeatSl
   }
   return slots;
 }
-
-/** FR-1304: a deterministic tilt in whole degrees, within [-8, 8], for a card played by `seat`. */
-export function playRotationDeg(seat: number): number {
-  return ((((seat * 37 + 11) % 17) + 17) % 17) - 8;
-}

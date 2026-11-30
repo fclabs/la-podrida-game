@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { COPY } from '@/app/_client/copy';
-import { playRotationDeg } from '@/app/_client/seat-layout';
 import { TrickPile } from '@/app/_client/trick-pile';
 import { card } from './support/fixtures';
 
@@ -40,7 +39,7 @@ describe('TrickPile (VC-1305, FR-1304)', () => {
       'bottom',
       'left',
     ]);
-    expect(cards[2]?.style.getPropertyValue('--rot')).toBe(`${playRotationDeg(0)}deg`);
+    expect(cards[2]?.style.getPropertyValue('--rot')).toBe('');
     expect(screen.queryByRole('img', { name: COPY.currentTrickLabel })).toBeNull();
   });
 
@@ -83,5 +82,24 @@ describe('TrickPile (VC-1305, FR-1304)', () => {
     expect(new Set(spots.map((s) => s.getAttribute('data-slot'))).size).toBe(6);
     for (const spot of spots)
       expect(spot.querySelectorAll('[data-part="pile-card"]')).toHaveLength(1);
+  });
+});
+
+describe('TrickPile single line', () => {
+  it('keeps plays in order of play and names only the winner under its card', () => {
+    const plays = [
+      { seat: 2, card: card('A', 'H') },
+      { seat: 3, card: card('3', 'C') },
+      { seat: 0, card: card('10', 'S') },
+    ];
+    const { container } = render(
+      <TrickPile plays={plays} seats={seats} you={0} deck="french-52" leader={3} />,
+    );
+    const spots = [...container.querySelectorAll('[data-part="seat-drop"]')];
+    expect(spots.map((s) => s.getAttribute('data-drop-seat'))).toEqual(['2', '3', '0']);
+    const names = container.querySelectorAll('[data-part="winner-name"]');
+    expect(names).toHaveLength(1);
+    expect(names[0]?.textContent).toBe('Bot 3');
+    expect(spots[1]?.contains(names[0] ?? null)).toBe(true);
   });
 });

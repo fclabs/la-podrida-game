@@ -33,6 +33,9 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
   const bidEventPlaying =
     model.highlightSeat !== null && model.currentTrick.length === 0 && model.lastTrick === null;
 
+  // Play phase: every bid is in, so each seat's `won / bid` can be judged (met or not).
+  const playing = model.dealt && !model.over && model.seats.every((s) => s.bid !== null);
+
   // The trump slot exists for a trump card or, on a dealt no-trump hand, its label (FR-1504).
   const hasTrumpSlot = model.trumpCard !== null || (model.dealt && !model.over);
 
@@ -59,6 +62,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
               cardCount={s.cardCount}
               bid={s.bid}
               tricksWon={s.tricksWon}
+              playing={playing}
               isDealer={model.dealt && model.dealer === s.seat}
               isTurn={toAct === s.seat}
               highlighted={model.highlightSeat === s.seat}
