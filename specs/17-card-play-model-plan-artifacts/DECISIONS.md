@@ -56,3 +56,13 @@
 **Context**: VC-1746 needs a stub per-seat rule.
 **Decision**: `scoreCandidatesWith(..., rule)` is exported as a test hook; `scoreCandidates` and the policy fix `rule = chooseToBidCard`.
 **Consequences**: One extra exported name; no runtime switch in the policy.
+
+## D-011: Paired interval uses the sample sd, reusing eval-bids  (Iteration 7)
+**Context**: FR-1750 gives CI = mean +- 1.96 sd / sqrt(g) without saying which sd.
+**Decision**: Sample sd (n-1), by importing `pairedDifference` from `scripts/eval-bids.ts` (same formula spec 15 used) instead of forking it.
+**Consequences**: Identical statistics across both evaluations; `eval-plays` depends on the `eval-bids` module (side-effect free on import).
+
+## D-012: Output details fixed by the script  (Iteration 7)
+**Context**: Section 7.4 says one decimal but illustrates decision ms as `x.xx`; gate output format is unspecified; the two composites cannot share work (their games diverge at the first play decision).
+**Decision**: Rates, points and differences use one decimal; decision ms uses two (`x.xx / x.xx`, nearest-rank p50/p95). Gate lines: `gate: met (FR-1751)`, `gate: not met (FR-1751; failing: 3p, ...)`, `gate: not evaluated (partial run)`; FR-1753 line likewise. Only the seeds are shared between composites. Each cell block is printed as soon as it finishes.
+**Consequences**: The timing column is last, so masking it is a one-line sed.
