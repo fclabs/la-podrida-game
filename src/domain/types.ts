@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { Card } from './cards';
+import type { DeckDefinition } from './decks';
 import type {
   GameEventSchema,
   GameStateSchema,
@@ -142,6 +143,31 @@ export interface DecisionContext {
   view: PlayerView;
   legalMoves: LegalMove[];
   rng: Rng;
+  /** Card-play knowledge (spec 17 FR-1701); set by `runAiLoop` for AI seats only, omitted for humans. */
+  knowledge?: PlayKnowledge;
+}
+
+/**
+ * What an AI seat may use to reason about card play (spec 17 §7.1). Holds no card of any hand:
+ * only the public history and the rules, plus engine functions that act on the arguments given.
+ */
+export interface PlayKnowledge {
+  /** A copy of `HandState.playedTricks`; `null` when the hand has no history (legacy hand). */
+  playedTricks: { winner: number; plays: TrickPlay[] }[] | null;
+  deck: DeckDefinition;
+  trumpSuit: string | null;
+  rules: {
+    mustFollowSuit: boolean;
+    mustTrumpWhenVoid: boolean;
+    mustOvertrump: boolean;
+    whenCannotOvertrump: 'any-trump' | 'any-card';
+  };
+  /** The engine's `legalPlays` for a hand of `cards` facing `trickPlays` on the table. */
+  legalPlays(cards: readonly Card[], trickPlays: readonly TrickPlay[]): Card[];
+  /** The engine's `trickWinner` (a seat) under this hand's trump suit and deck. */
+  trickWinner(plays: readonly TrickPlay[]): number;
+  /** `handPoints` under this game's scoring. */
+  points(bid: number, tricks: number): number;
 }
 
 /** A strategy's answer: make the move with `moveId`, or wait (e.g. for a human). */

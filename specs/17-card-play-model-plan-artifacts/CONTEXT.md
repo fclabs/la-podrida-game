@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 1 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`. Nothing else of spec 17 exists yet: no `PlayKnowledge`, no `to-bid-v1` / `plan-play-v1` policies, no composite strategy names, no tracker, no `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+After Iteration 2 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. Nothing else of spec 17 exists yet: no `to-bid-v1` / `plan-play-v1` policies, no composite strategy names, no tracker, no `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
 
 Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
@@ -12,6 +12,12 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 |---|---|
 | `src/domain/schemas.ts` | `HandStateSchema` (still `z.strictObject`) gains `playedTricks` (optional array of strict `{ winner, plays: TrickPlay[] }`), declared right after `lastTrick` |
 | `src/domain/types.ts` | `HandState` is `z.infer<typeof HandStateSchema>`: `playedTricks?: { winner: number; plays: TrickPlay[] }[]` (no hand-written type) |
+| `src/domain/types.ts` | also `PlayKnowledge` and `DecisionContext.knowledge?` (Iteration 2) |
+| `src/players/player.ts` | `AIStrategy.choose(view, moves, rng, knowledge?)`; new `PlayPolicy` interface (not yet registered) |
+| `src/players/ai-player.ts` | `requestDecision` passes `ctx.knowledge` as the 4th argument |
+| `src/service/ai-loop.ts` | `buildKnowledge(state)` (private) builds `PlayKnowledge`; set only when the seat's kind is `ai` |
+| `tests/unit/support/play-knowledge.ts` | `makeStubKnowledge(overrides?)`: stub `PlayKnowledge` for tests (french-52, no trump, history `[]`, `legalPlays` = all cards, `trickWinner` = first play's seat, `points` = `bid===tricks ? 10+tricks : 0`) |
+| `tests/unit/service/ai-loop-knowledge.test.ts` | VC-1702, VC-1703, VC-1704 |
 | `src/engine/engine.ts` | `dealHand` returns `playedTricks: []`; `applyMove` appends on trick completion (see Conventions) |
 | `tests/unit/engine/played-tricks.test.ts` | VC-1700, VC-1701, VC-1771, VC-1773 |
 | `tests/unit/domain/types.test.ts` | `ExpHandState` gained `playedTricks?` (type-equality pin) |
@@ -23,6 +29,12 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
 - `HandState.playedTricks?: { winner: number; plays: TrickPlay[] }[]` in play order; each element has the shape of `lastTrick`.
 - Presence: `[]` after `dealHand` (new game and every next hand); one element per completed trick; absent on hands stored before this spec.
+
+- `PlayKnowledge` (final field list): `playedTricks: {winner, plays}[] | null`, `deck: DeckDefinition`, `trumpSuit: string | null`, `rules: { mustFollowSuit, mustTrumpWhenVoid, mustOvertrump, whenCannotOvertrump }`, `legalPlays(cards, trickPlays): Card[]`, `trickWinner(plays): number`, `points(bid, tricks): number`. Defined in `src/domain/types.ts`.
+- Built per decision in `src/service/ai-loop.ts` (`buildKnowledge`), present for AI seats in every phase (bidding too), absent for human seats. `playedTricks` is a `structuredClone` of the hand's field, `null` when absent.
+- `legalPlays` wraps `engine/play.legalPlays` on a synthetic one-seat hand built from the `cards` and `trickPlays` arguments (only `trumpSuit` is captured from the hand); `trickWinner` wraps `engine/trick.trickWinner`; `points` wraps `score/formulas.handPoints(rules.scoring, ...)`.
+- Tests build a stub with `makeStubKnowledge` from `tests/unit/support/play-knowledge.ts`.
+- `PlayPolicy.choose(view, moves, rng, knowledge)` exists in `src/players/player.ts`; no registry entry yet.
 
 ## Conventions & invariants
 
@@ -41,5 +53,5 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
 ## Known gaps
 
-- Everything from Iteration 2 on (`PlayKnowledge`, policies, tracker, evaluation, seating, docs).
+- Everything from Iteration 3 on (registry composition, policies, tracker, evaluation, seating, docs).
 - No test yet exercises `tableViewFor` / API responses with a hand that has `playedTricks`; existing API tests pass unchanged because views never expose it.
