@@ -146,4 +146,23 @@
     --edge-top: 4px;
     --edge: 6px;
   }
+
+  /* Landscape: spread the drop spots toward the seats they belong to, past the band's edges, so each
+     card sits next to the player who played it. */
+  .drop[data-slot='left'] {
+    left: calc(var(--card-w) * -1.6);
+  }
+
+  .drop[data-slot='right'] {
+    right: calc(var(--card-w) * -1.6);
+  }
+
+  .drop[data-slot='top-left'] {
+    left: calc(var(--card-w) * 0.4);
+  }
+
+  .drop[data-slot='top-right'] {
+    left: auto;
+    right: calc(var(--card-w) * 0.4);
+  }
 }
