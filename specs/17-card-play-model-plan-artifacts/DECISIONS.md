@@ -34,3 +34,9 @@
 **Context**: FR-1712 says plain names are the same object each call; composites have no such requirement.
 **Decision**: `getStrategy` caches composites in a module-level Map so repeated calls return one object.
 **Consequences**: Cheap per-seat creation in `createPlayers`; the composite is stateless.
+
+## D-007: No suit inference when following suit is not mandatory  (Iteration 4)
+**Context**: FR-1721 infers a void from any off-suit play; with `rules.mustFollowSuit` false an off-suit play proves nothing.
+**Decision**: When `knowledge.rules.mustFollowSuit` is false the tracker infers no voids and no noTrump.
+**Rejected**: Following FR-1721 literally (would produce impossible-to-satisfy constraints for such rules).
+**Consequences**: Identical to the spec for every preset (all follow suit); `buildDeck` imports from `@/src/domain/decks`, so the layer rule holds.

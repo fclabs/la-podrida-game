@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 3 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). Not yet: `plan-play-v1`, tracker, `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+After Iteration 4 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). The pure card tracker and deal sampler exist (Iteration 4, `src/players/tracking/`). Not yet: `plan-play-v1`, `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
 
 Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
@@ -18,6 +18,9 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 | `src/service/ai-loop.ts` | `buildKnowledge(state)` (private) builds `PlayKnowledge`; set only when the seat's kind is `ai` |
 | `tests/unit/support/play-knowledge.ts` | `makeStubKnowledge(overrides?)`: stub `PlayKnowledge` for tests (french-52, no trump, history `[]`, `legalPlays` = all cards, `trickWinner` = first play's seat, `points` = `bid===tricks ? 10+tricks : 0`) |
 | `src/players/policies/to-bid.ts` | `cardStrength`, `chooseToBidCard` (pure rule), `toBidPolicy` (`to-bid-v1`) |
+| `src/players/tracking/` | `track.ts` (`track`, `Tracker`), `sample.ts` (`sampleDeal`, `Deal`, `MAX_ATTEMPTS`), `index.ts` |
+| `tests/unit/support/recorded-views.ts` | `recordMidHandViews(count, seed?)`: real mid-hand `{view, knowledge}` pairs |
+| `tests/unit/players/tracking.test.ts` | VC-1720..VC-1724 |
 | `src/players/registry.ts` | also `PLAY_POLICY_NAMES`, `getPlayPolicy`, composite parsing in `getStrategy` |
 | `tests/unit/players/to-bid-composition.test.ts` | VC-1710..1713, VC-1730, VC-1731 |
 | `tests/unit/support/record-decisions.ts` | `recordingStrategy(inner, onDecision)`: wraps a strategy and reports each `{view, moves, knowledge, chosen}` |
@@ -42,6 +45,15 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 - To-bid rule (src/players/policies/to-bid.ts), pure, for rollouts of simulated seats:
   `chooseToBidCard(cards: readonly Card[], trickPlays: readonly TrickPlay[], trumpSuit: string | null, deck: DeckDefinition, bid: number, tricksWon: number): Card` (cards = the legal cards in legal-move order; first wins ties; no rng) and `cardStrength(card, trumpSuit, ledSuit, deck): number` (`tier*100 + rankIndex`, throws for a rank not in the deck). `toBidPolicy: PlayPolicy` named `to-bid-v1` wraps it using `view` bid/tricksWon of `view.you`.
 - Registry (src/players/registry.ts): `PLAY_POLICY_NAMES` = `['to-bid-v1']` (Iteration 5 appends `'plan-play-v1'`), `getPlayPolicy(name)` (throws `UnknownStrategyError`), `getStrategy('<A>+<P>')` returns a cached composite named `<A>+<P>` (same object per name): first legal move a bid -> `A.choose(view, moves, rng, knowledge)`, else `P.choose(...)`, same rng. Invalid composites (unknown part, >1 `+`, empty part) throw `UnknownStrategyError` with the name; `createPlayers` propagates. A playing decision with `knowledge` undefined throws a plain `Error` (D-005). `STRATEGY_NAMES` unchanged; datagen `--strategies` rejects composites (it checks `STRATEGY_NAMES`).
+- Tracker (`src/players/tracking`, import from `@/src/players/tracking`):
+  `track(view: PlayerView, knowledge: PlayKnowledge): Tracker`; throws a plain `Error` if `knowledge.playedTricks === null` or `view.you === null`.
+  `Tracker = { unseen: Card[]; known: Map<number, Card[]>; hidden: Map<number, number>; stock: number; voids: Map<number, Set<string>>; noTrump: Set<number>; sample(rng: Rng): Deal }`.
+  `known`, `hidden`, `voids` have one entry per OTHER seat (not `view.you`); `known` is `[]` except the dealer's face-up trump card. `unseen` is in `buildDeck` order.
+  `Deal = { hands: Map<number, Card[]>; stock: Card[]; relaxed: boolean }`; `hands` has every other seat, each hand = its `known` cards first, then drawn cards; `stock.length === tracker.stock`; every `unseen` card is in exactly one hand-draw or the stock.
+  `sample` reads only `rng` (uses `rng.shuffle` once and `rng.int` per card per attempt); up to 50 constrained attempts, then an unconstrained one with `relaxed: true`. `sampleDeal(input, rng)` is the underlying function.
+  Measured relaxed rate: 1 in 100,000 samples (2,000 recorded views x 50) = 0.001 %.
+  With `rules.mustFollowSuit === false` no voids/noTrump are inferred (D-007).
+- Tests build mid-hand views with `recordMidHandViews(count, seed?)` (tests/unit/support/recorded-views.ts): all-AI random games of `argentina-fidepo`, 3..6 players, capturing playing decisions with non-empty `playedTricks` via `recordingStrategy`. Hand-made views: cast a minimal `PlayerView` (see `makeView` in tracking.test.ts) plus `makeStubKnowledge`.
 - Test helper: `recordingStrategy` in `tests/unit/support/record-decisions.ts`.
 
 ## Conventions & invariants
@@ -61,5 +73,5 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
 ## Known gaps
 
-- `plan-play-v1` pending (Iteration 5): `PLAY_POLICY_NAMES` lacks it; composite names with it are unknown until then. Tracker/sampler (4), `simulate --strategy` (6), `eval-plays` (7), seating (9), docs (10) pending.
+- `plan-play-v1` pending (Iteration 5): `PLAY_POLICY_NAMES` lacks it; composite names with it are unknown until then. `simulate --strategy` (6), `eval-plays` (7), seating (9), docs (10) pending.
 - No test yet exercises `tableViewFor` / API responses with a hand that has `playedTricks`; existing API tests pass unchanged because views never expose it.
