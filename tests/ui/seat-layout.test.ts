@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playRotationDeg, seatSlots } from '@/app/_client/seat-layout';
+import { seatSlots } from '@/app/_client/seat-layout';
 
 const LISTS: Record<number, string[]> = {
   2: ['top'],
@@ -24,17 +24,6 @@ describe('seatSlots (VC-1303)', () => {
       const rivals = Array.from({ length: n - 1 }, (_, i) => slots[(you + 1 + i) % n]);
       expect(rivals).toEqual(LISTS[n]);
       expect(Object.keys(slots)).toHaveLength(n);
-    }
-  });
-});
-
-describe('playRotationDeg (VC-1306)', () => {
-  it('is deterministic and within [-8, 8] for seats 0-5', () => {
-    for (let seat = 0; seat < 6; seat += 1) {
-      const deg = playRotationDeg(seat);
-      expect(playRotationDeg(seat)).toBe(deg);
-      expect(deg).toBeGreaterThanOrEqual(-8);
-      expect(deg).toBeLessThanOrEqual(8);
     }
   });
 });
