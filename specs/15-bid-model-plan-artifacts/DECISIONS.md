@@ -107,3 +107,5 @@
 **Decision**: Per game made-bid rate = total made / (hands x players); the interval is the mean of per-game differences +- 1.96 x sample sd / sqrt(g) (n-1 divisor; zero width for one game). Without `--model` the path is `<repo>/src/players/models/bid-tree-v1.json` (resolved from the script location); if absent the error is `eval-bids: model not found: <absolute path>`. `--model` is resolved against the cwd and echoed as typed.
 **Rejected**: Falling back to a smoke model when the default is absent (silent wrong numbers).
 **Consequences**: Until Iteration 10 commits the model, only `--model` works.
+
+(Iteration 9: no decision made; the run followed the plan.)
