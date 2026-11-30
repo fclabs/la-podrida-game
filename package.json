@@ -17,6 +17,7 @@
     "test:sim": "vitest run --config vitest.sim.config.ts",
     "simulate": "tsx scripts/simulate.ts",
     "eval-bids": "tsx scripts/eval-bids.ts",
+    "eval-bids-q": "tsx scripts/eval-bids-q.ts",
     "blob-checks": "tsx scripts/blob-checks.ts",
     "bench-moves": "tsx scripts/bench-moves.ts",
     "smoke": "tsx scripts/smoke.ts",

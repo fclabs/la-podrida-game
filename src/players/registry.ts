@@ -1,14 +1,21 @@
 import type { SeatInfo } from '@/src/domain/types';
 import { createAiPlayer } from './ai-player';
 import { createHumanPlayer } from './human-player';
+import bidQV2 from './models/bid-q-v2.json';
 import bidTreeV1 from './models/bid-tree-v1.json';
+import { parseBidQModel } from './models/bid-q-model';
 import { parseBidTreeModel } from './models/bid-tree-model';
 import type { AIStrategy, Player } from './player';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
+import { createExploreBidStrategy } from './strategies/explore-bid';
+import { createQBidStrategy } from './strategies/q-bid';
 import { createTreeBidStrategy } from './strategies/tree-bid';
 
-const treeBidStrategy = createTreeBidStrategy(parseBidTreeModel(bidTreeV1));
+const bidTreeModel = parseBidTreeModel(bidTreeV1);
+const treeBidStrategy = createTreeBidStrategy(bidTreeModel);
+const qBidStrategy = createQBidStrategy(parseBidQModel(bidQV2));
+const exploreBidStrategy = createExploreBidStrategy(bidTreeModel);
 
 /** Registered strategies by name. A `Map`, so inherited names such as `'constructor'` are never found. */
 const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
@@ -16,6 +23,8 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
   [baselineStrategy.name, baselineStrategy],
   [baselineToBidStrategy.name, baselineToBidStrategy],
   [treeBidStrategy.name, treeBidStrategy],
+  [exploreBidStrategy.name, exploreBidStrategy],
+  [qBidStrategy.name, qBidStrategy],
 ]);
 
 /** The registered strategy names (FR-404). Frozen. */
