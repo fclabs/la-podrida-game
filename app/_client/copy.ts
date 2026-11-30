@@ -22,6 +22,7 @@ export const COPY = {
   title: 'La Podrida',
   loading: 'Cargando…',
   dealerMarker: 'Repartidor',
+  dealerInitial: 'R',
   turnMarker: 'Turno',
   seatCards: 'Cartas',
   seatBid: 'Pedido',

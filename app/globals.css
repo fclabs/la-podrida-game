@@ -28,14 +28,14 @@
   --card-bastos: #2e7d32;
 
   /* Card size (FR-1310): phone first, desktop from 768px. */
-  --card-w: 56px;
-  --card-h: 80px;
+  --card-w: 62px;
+  --card-h: 88px;
 }
 
 @media (min-width: 768px) {
   :root {
-    --card-w: 72px;
-    --card-h: 104px;
+    --card-w: 79px;
+    --card-h: 114px;
   }
 }
 

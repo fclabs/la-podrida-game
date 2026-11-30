@@ -51,6 +51,7 @@ export function Seat(props: SeatProps) {
       data-seat={seat}
       data-slot={slot}
       data-highlight={highlighted ? 'true' : undefined}
+      data-turn={isTurn ? 'true' : 'false'}
       aria-label={COPY.seatAria(
         isYou ? `${name} ${COPY.you}` : name,
         bid,
@@ -58,12 +59,14 @@ export function Seat(props: SeatProps) {
         cardCount,
         flags,
       )}
-      className={`${styles.seat} ${highlighted ? styles.highlight : ''}`}
+      className={`${styles.seat} ${highlighted ? styles.highlight : ''} ${isTurn ? styles.turn : ''}`}
     >
-      <Avatar seat={seat} name={name} />
-      <span className={styles.name}>
-        {name}
-        {isYou ? ` ${COPY.you}` : ''}
+      <span className={styles.who}>
+        <Avatar seat={seat} name={name} />
+        <span className={styles.name}>
+          {name}
+          {isYou ? ` ${COPY.you}` : ''}
+        </span>
       </span>
       <span className={styles.stack} data-part="stack" aria-hidden="true">
         {cardCount > 0 && <CardBack />}
@@ -76,8 +79,11 @@ export function Seat(props: SeatProps) {
       >
         {COPY.seatIndicator(tricksWon, bid)}
       </span>
-      {isDealer && <span className={styles.badge}>{COPY.dealerMarker}</span>}
-      {isTurn && <span className={styles.badge}>{COPY.turnMarker}</span>}
+      {isDealer && (
+        <span className={styles.dealer} role="img" aria-label={COPY.dealerMarker}>
+          {COPY.dealerInitial}
+        </span>
+      )}
     </li>
   );
 }

@@ -52,8 +52,8 @@ describe('Seat (VC-1304)', () => {
     expect(el.getAttribute('aria-label')).toBe(
       'Fede (vos), Pedido: 3, Bazas: 0, Cartas: 12, Repartidor, Turno',
     );
-    expect(screen.getByText(COPY.dealerMarker)).toBeTruthy();
-    expect(screen.getByText(COPY.turnMarker)).toBeTruthy();
+    expect(screen.getByRole('img', { name: COPY.dealerMarker }).textContent).toBe('R');
+    expect(document.querySelector('[data-turn="true"]')).not.toBeNull();
   });
 
   it('rivals have no (vos); the avatar is the first letter, the slot is exposed', () => {

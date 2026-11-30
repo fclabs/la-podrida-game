@@ -1,8 +1,8 @@
 .pile {
   /* The play card size is local: smaller than the hand so seats, spots and hand fit on one screen.
      The pile is a band as wide as the centre; drop spots are absolutely placed inside it. */
-  --card-w: 40px;
-  --card-h: 58px;
+  --card-w: 44px;
+  --card-h: 64px;
   /* A tilted card (at most 8 degrees) reaches 0.1 of its height beyond its box sideways and 0.06
      of its width up and down: neighbours stay apart by about twice that. */
   --spot-gap: calc(var(--card-w) * 0.25);
@@ -84,12 +84,8 @@
 }
 
 .play[data-leader='true'] {
-  /* FR-1505: two-tone ring, no animation. Inner line against the card face, outer ring against
-     the felt (one colour cannot meet 3:1 against both in the light theme). */
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 2px var(--leader-edge),
-    0 0 0 5px var(--leader);
+  /* FR-1505: the winning card gets a yellow face instead of a ring; no animation. */
+  --card-face: color-mix(in srgb, var(--leader) 65%, white);
 }
 
 .entering .face {
@@ -142,7 +138,7 @@
 @media (min-width: 768px) {
   .pile {
     /* Fluid between 48 px (768 wide) and 58 px (1280 wide): one breakpoint only. */
-    --card-w: clamp(48px, 4.5vw, 58px);
+    --card-w: clamp(53px, 4.95vw, 64px);
     --card-h: calc(var(--card-w) * 1.4375);
     /* The top row and the human's spot also clear the seat boxes around the band (the tilt reaches
        3.6 px up or down). */
