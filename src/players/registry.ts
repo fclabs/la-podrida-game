@@ -4,6 +4,7 @@ import { createHumanPlayer } from './human-player';
 import bidTreeV1 from './models/bid-tree-v1.json';
 import { parseBidTreeModel } from './models/bid-tree-model';
 import type { AIStrategy, Player, PlayPolicy } from './player';
+import { planPlayPolicy } from './policies/plan-play';
 import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
@@ -22,8 +23,11 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
 /** The registered strategy names (FR-404). Frozen. */
 export const STRATEGY_NAMES: readonly string[] = Object.freeze([...STRATEGIES.keys()]);
 
-/** Registered card-play policies by name (spec 17). Iteration 5 adds `plan-play-v1`. */
-const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([[toBidPolicy.name, toBidPolicy]]);
+/** Registered card-play policies by name (spec 17). */
+const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([
+  [toBidPolicy.name, toBidPolicy],
+  [planPlayPolicy.name, planPlayPolicy],
+]);
 
 /** The registered play-policy names (FR-1712). Frozen. */
 export const PLAY_POLICY_NAMES: readonly string[] = Object.freeze([...PLAY_POLICIES.keys()]);

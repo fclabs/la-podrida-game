@@ -40,3 +40,19 @@
 **Decision**: When `knowledge.rules.mustFollowSuit` is false the tracker infers no voids and no noTrump.
 **Rejected**: Following FR-1721 literally (would produce impossible-to-satisfy constraints for such rules).
 **Consequences**: Identical to the spec for every preset (all follow suit); `buildDeck` imports from `@/src/domain/decks`, so the layer rule holds.
+
+## D-008: Rollout seat order and bookkeeping  (Iteration 5)
+**Context**: Rollouts need who plays next, who leads after a trick, each seat's tricks and card count.
+**Decision**: The deciding seat is next to act. After its card, seats `me+1, me+2, ...` (mod players) play until the trick has one play per seat (an already partial `view.currentTrick` is kept as the start). The trick winner (`knowledge.trickWinner`) leads the next trick and the order restarts from it. The rollout ends when the deciding seat's hand is empty (all hands are then equal). Tricks so far = `view.seats[s].tricksWon` (a test confirms it equals the `playedTricks` winners); bids = `view.seats[s].bid ?? 0`; own hand = `view.yourHand`; other hands = the sampled `Deal.hands` (copied per rollout); cards left R = sum of `cardCount`.
+**Rejected**: Recounting tricks from `playedTricks` (duplicate source of truth).
+**Consequences**: Assumes `view.seats[i].seat === i` (true for every game; `to-bid-v1` relies on it too).
+
+## D-009: Ties and means  (Iteration 5)
+**Context**: FR-1740: ties go to the first move.
+**Decision**: Means are exact `sum / K` over the same K for every candidate, compared with strict `>`, so the first top mean wins.
+**Consequences**: Deterministic for fixed inputs; no epsilon.
+
+## D-010: Test-only rule injection  (Iteration 5)
+**Context**: VC-1746 needs a stub per-seat rule.
+**Decision**: `scoreCandidatesWith(..., rule)` is exported as a test hook; `scoreCandidates` and the policy fix `rule = chooseToBidCard`.
+**Consequences**: One extra exported name; no runtime switch in the policy.
