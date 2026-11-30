@@ -169,6 +169,7 @@ function dealHand(state: GameState, handIndex: number, previousDealer: number | 
     bids: Array.from({ length: seatCount }, () => null),
     tricksWon: Array.from({ length: seatCount }, () => 0),
     currentTrick: { leader: mano, plays: [] },
+    playedTricks: [],
     toAct: mano,
   };
 }
@@ -315,6 +316,9 @@ export function applyMove(state: GameState, seat: number, moveId: string): Trans
   const winner = trickWinner(plays, hand.trumpSuit, next.rules.deck);
   hand.tricksWon[winner] += 1;
   hand.lastTrick = { winner, plays };
+  // Spec 17 FR-1700: history starts at the deal; a hand stored without it stays without it.
+  if (hand.playedTricks !== undefined)
+    hand.playedTricks.push({ winner, plays: structuredClone(plays) });
   hand.currentTrick = { leader: winner, plays: [] };
   hand.toAct = winner;
   const trickNumber = hand.tricksWon.reduce((sum, n) => sum + n, 0);

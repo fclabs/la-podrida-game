@@ -128,6 +128,7 @@ type ExpHandState = {
   tricksWon: number[];
   currentTrick: { leader: number; plays: ExpTrickPlay[] };
   lastTrick?: { winner: number; plays: ExpTrickPlay[] };
+  playedTricks?: { winner: number; plays: ExpTrickPlay[] }[];
   toAct: number;
 };
 

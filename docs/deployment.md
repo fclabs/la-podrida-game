@@ -291,6 +291,8 @@ Rollback applies to **production deployments only**: it points the production do
 
 A rolled-back production keeps the same environment variables and store; a deployment that needs a configuration fix is fixed by changing the configuration and redeploying, not by rolling back. After a rollback, Vercel stops auto-promoting new deployments to the production domain until you promote one again (dashboard, or `vercel promote <deployment>`): promote the fixed deployment when it is ready.
 
+**Rollback limit (card-play model).** `HandStateSchema` is a strict object and, from the release that adds the optional `HandState.playedTricks`, every hand records its completed tricks there. A build from before that release cannot parse a stored game that contains the field, so rolling back across that release makes every game that completed a trick since the deploy unreadable (the games are not deleted; they load again once a build that knows the field is live). Rolling back to a build that already has `playedTricks` is safe. This is why the field is released first and any change that seats a new AI strategy ships in a later release.
+
 ---
 
 ## 5. Launch record
