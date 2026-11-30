@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 5 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). The pure card tracker and deal sampler exist (Iteration 4, `src/players/tracking/`). `plan-play-v1` (Monte-Carlo rollout play policy) is registered (Iteration 5). Not yet: `eval-plays`, `simulate --strategy`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+After Iteration 6 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). The pure card tracker and deal sampler exist (Iteration 4, `src/players/tracking/`). `plan-play-v1` (Monte-Carlo rollout play policy) is registered (Iteration 5). `pnpm simulate --strategy <name>` and sim-suite coverage of the composites exist (Iteration 6). Not yet: `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
 
 Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
@@ -23,6 +23,8 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 | `tests/unit/players/tracking.test.ts` | VC-1720..VC-1724 |
 | `src/players/policies/plan-play.ts` | `ROLLOUT_WORK`, `rolloutBudget`, `scoreCandidates`, `scoreCandidatesWith` (test hook), `planPlayPolicy` (`plan-play-v1`) |
 | `tests/unit/players/plan-play.test.ts` | VC-1740..VC-1746, VC-1714, VC-1712 final, VC-1710 with plan-play-v1 |
+| `scripts/simulate.ts` | `--strategy <name>` option: parsed in `parseOptions`, validated with `getStrategy`, set on every seat |
+| `tests/sim/harness.ts` | `compositeStrategies(presetId)`, strategy-aware `simSeats/simInput/simSeed/playSimGame`, `defineSimTests` runs plain plus composite cells |
 | `src/players/registry.ts` | also `PLAY_POLICY_NAMES`, `getPlayPolicy`, composite parsing in `getStrategy` |
 | `tests/unit/players/to-bid-composition.test.ts` | VC-1710..1713, VC-1730, VC-1731 |
 | `tests/unit/support/record-decisions.ts` | `recordingStrategy(inner, onDecision)`: wraps a strategy and reports each `{view, moves, knowledge, chosen}` |
@@ -77,10 +79,12 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 ## Commands
 
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:sim` (Iterations 6, 11), `pnpm simulate`, `pnpm eval-bids`.
+- `pnpm simulate [--preset <id>] [--players <n>] [--games <n>] [--seed <prefix>] [--strategy <name>]`: `--strategy` takes a plain or composite name; unknown -> one stderr line `simulate: Unknown AI strategy "<name>" ...`, exit 1, empty stdout; absent -> seats without `strategy` (`random`).
+- `pnpm test:sim` now also runs, per preset and player count, 200 seeds (`SIM_SEEDS`) of `random+plan-play-v1` and (french-52 presets: argentina-fidepo, gamerules, mexico-bazas) `tree-bid-v1+plan-play-v1`; test names `<preset> <n>p <strategy> seed <i>`, seeds `sim-<preset>-<n>-<strategy>-<i>`; the first 10 seeds of each cell also check determinism and replay. Runtime: see `iterations/06-simulate-sim-suite.md`.
 - `pnpm eval-plays` appears in Iteration 7.
 
 ## Known gaps
 
-- `ROLLOUT_WORK = 4000` is provisional (Iteration 8 tunes it and then freezes it, BR-1701). `simulate --strategy` (6), `eval-plays` (7), seating (9), docs (10) pending.
-- `plan-play-v1` has no full-game simulation test yet (Iteration 6); only one 3-player composite game runs in the unit tests.
+- `ROLLOUT_WORK = 4000` is provisional (Iteration 8 tunes it and then freezes it, BR-1701). `eval-plays` (7), seating (9), docs (10) pending.
+- `tree-bid-v1` supports only french-52 (FR-1555), so `spain-ludoteka` (spanish-40) runs only `random+plan-play-v1` in the sim suite.
 - No test yet exercises `tableViewFor` / API responses with a hand that has `playedTricks`; existing API tests pass unchanged because views never expose it.
