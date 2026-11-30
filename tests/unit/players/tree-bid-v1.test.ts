@@ -27,7 +27,14 @@ function seatsOf(n: number, strategy?: string): SeatInfo[] {
 
 describe('VC-1507 registry', () => {
   it('STRATEGY_NAMES is the FR-1505 list and random is unchanged', () => {
-    expect(STRATEGY_NAMES).toEqual(['random', 'baseline-v1', 'baseline-v1-tobid', 'tree-bid-v1']);
+    expect(STRATEGY_NAMES).toEqual([
+      'random',
+      'baseline-v1',
+      'baseline-v1-tobid',
+      'tree-bid-v1',
+      'tree-bid-v1-explore',
+      'tree-bid-v2',
+    ]);
     expect(getStrategy('random')).toBe(randomStrategy);
     expect(getStrategy('tree-bid-v1').name).toBe('tree-bid-v1');
   });
