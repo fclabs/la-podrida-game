@@ -3,7 +3,8 @@ import { createAiPlayer } from './ai-player';
 import { createHumanPlayer } from './human-player';
 import bidTreeV1 from './models/bid-tree-v1.json';
 import { parseBidTreeModel } from './models/bid-tree-model';
-import type { AIStrategy, Player } from './player';
+import type { AIStrategy, Player, PlayPolicy } from './player';
+import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
 import { createTreeBidStrategy } from './strategies/tree-bid';
@@ -21,6 +22,12 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
 /** The registered strategy names (FR-404). Frozen. */
 export const STRATEGY_NAMES: readonly string[] = Object.freeze([...STRATEGIES.keys()]);
 
+/** Registered card-play policies by name (spec 17). Iteration 5 adds `plan-play-v1`. */
+const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([[toBidPolicy.name, toBidPolicy]]);
+
+/** The registered play-policy names (FR-1712). Frozen. */
+export const PLAY_POLICY_NAMES: readonly string[] = Object.freeze([...PLAY_POLICIES.keys()]);
+
 /** Thrown by `getStrategy` (and `createPlayers`) for a strategy name that is not registered. */
 export class UnknownStrategyError extends Error {
   constructor(message: string) {
@@ -29,19 +36,75 @@ export class UnknownStrategyError extends Error {
   }
 }
 
+/** Returns the play policy registered as `name`; throws `UnknownStrategyError` (message has the name). */
+export function getPlayPolicy(name: string): PlayPolicy {
+  const policy = PLAY_POLICIES.get(name);
+  if (policy === undefined) {
+    throw new UnknownStrategyError(
+      `Unknown play policy "${name}" (known: ${PLAY_POLICY_NAMES.join(', ')})`,
+    );
+  }
+  return policy;
+}
+
+/** `<A>+<P>` (FR-1710, FR-1711): bidding decisions go to `<A>`, every other decision to `<P>`. */
+function composeStrategy(name: string): AIStrategy {
+  const parts = name.split('+');
+  if (parts.length !== 2 || parts[0] === '' || parts[1] === '') {
+    throw new UnknownStrategyError(
+      `Unknown AI strategy "${name}" (a composite is "<bid strategy>+<play policy>")`,
+    );
+  }
+  const [left, right] = parts;
+  const bid = STRATEGIES.get(left);
+  if (bid === undefined) {
+    throw new UnknownStrategyError(
+      `Unknown AI strategy "${name}": "${left}" is not a bid strategy (known: ${STRATEGY_NAMES.join(', ')})`,
+    );
+  }
+  const play = PLAY_POLICIES.get(right);
+  if (play === undefined) {
+    throw new UnknownStrategyError(
+      `Unknown AI strategy "${name}": "${right}" is not a play policy (known: ${PLAY_POLICY_NAMES.join(', ')})`,
+    );
+  }
+  return {
+    name,
+    choose(view, moves, rng, knowledge) {
+      if (moves.length > 0 && moves[0].move.type === 'bid') {
+        return bid.choose(view, moves, rng, knowledge);
+      }
+      if (knowledge === undefined) {
+        throw new Error(`Strategy "${name}" needs PlayKnowledge for a playing decision`);
+      }
+      return play.choose(view, moves, rng, knowledge);
+    },
+  };
+}
+
+/** Composite strategies already built, so `getStrategy` returns the same object for a name. */
+const COMPOSITES = new Map<string, AIStrategy>();
+
 /**
- * Returns the strategy registered as `name` (FR-404). `undefined` or `''` returns `randomStrategy`;
- * any other unregistered name throws `UnknownStrategyError` (message contains the name).
+ * Returns the strategy registered as `name` (FR-404), or the composite `<bid>+<play>` (spec 17
+ * FR-1710). `undefined` or `''` returns `randomStrategy`; any other unknown or malformed name
+ * throws `UnknownStrategyError` (message contains the name).
  */
 export function getStrategy(name: string | undefined): AIStrategy {
   if (name === undefined || name === '') return randomStrategy;
   const strategy = STRATEGIES.get(name);
-  if (strategy === undefined) {
-    throw new UnknownStrategyError(
-      `Unknown AI strategy "${name}" (known: ${STRATEGY_NAMES.join(', ')})`,
-    );
+  if (strategy !== undefined) return strategy;
+  if (name.includes('+')) {
+    let composite = COMPOSITES.get(name);
+    if (composite === undefined) {
+      composite = composeStrategy(name);
+      COMPOSITES.set(name, composite);
+    }
+    return composite;
   }
-  return strategy;
+  throw new UnknownStrategyError(
+    `Unknown AI strategy "${name}" (known: ${STRATEGY_NAMES.join(', ')})`,
+  );
 }
 
 /**

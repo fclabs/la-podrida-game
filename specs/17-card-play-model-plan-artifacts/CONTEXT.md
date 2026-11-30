@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 2 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. Nothing else of spec 17 exists yet: no `to-bid-v1` / `plan-play-v1` policies, no composite strategy names, no tracker, no `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+After Iteration 3 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). Not yet: `plan-play-v1`, tracker, `eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
 
 Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
@@ -17,6 +17,10 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 | `src/players/ai-player.ts` | `requestDecision` passes `ctx.knowledge` as the 4th argument |
 | `src/service/ai-loop.ts` | `buildKnowledge(state)` (private) builds `PlayKnowledge`; set only when the seat's kind is `ai` |
 | `tests/unit/support/play-knowledge.ts` | `makeStubKnowledge(overrides?)`: stub `PlayKnowledge` for tests (french-52, no trump, history `[]`, `legalPlays` = all cards, `trickWinner` = first play's seat, `points` = `bid===tricks ? 10+tricks : 0`) |
+| `src/players/policies/to-bid.ts` | `cardStrength`, `chooseToBidCard` (pure rule), `toBidPolicy` (`to-bid-v1`) |
+| `src/players/registry.ts` | also `PLAY_POLICY_NAMES`, `getPlayPolicy`, composite parsing in `getStrategy` |
+| `tests/unit/players/to-bid-composition.test.ts` | VC-1710..1713, VC-1730, VC-1731 |
+| `tests/unit/support/record-decisions.ts` | `recordingStrategy(inner, onDecision)`: wraps a strategy and reports each `{view, moves, knowledge, chosen}` |
 | `tests/unit/service/ai-loop-knowledge.test.ts` | VC-1702, VC-1703, VC-1704 |
 | `src/engine/engine.ts` | `dealHand` returns `playedTricks: []`; `applyMove` appends on trick completion (see Conventions) |
 | `tests/unit/engine/played-tricks.test.ts` | VC-1700, VC-1701, VC-1771, VC-1773 |
@@ -34,7 +38,11 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 - Built per decision in `src/service/ai-loop.ts` (`buildKnowledge`), present for AI seats in every phase (bidding too), absent for human seats. `playedTricks` is a `structuredClone` of the hand's field, `null` when absent.
 - `legalPlays` wraps `engine/play.legalPlays` on a synthetic one-seat hand built from the `cards` and `trickPlays` arguments (only `trumpSuit` is captured from the hand); `trickWinner` wraps `engine/trick.trickWinner`; `points` wraps `score/formulas.handPoints(rules.scoring, ...)`.
 - Tests build a stub with `makeStubKnowledge` from `tests/unit/support/play-knowledge.ts`.
-- `PlayPolicy.choose(view, moves, rng, knowledge)` exists in `src/players/player.ts`; no registry entry yet.
+- `PlayPolicy.choose(view, moves, rng, knowledge)` in `src/players/player.ts`.
+- To-bid rule (src/players/policies/to-bid.ts), pure, for rollouts of simulated seats:
+  `chooseToBidCard(cards: readonly Card[], trickPlays: readonly TrickPlay[], trumpSuit: string | null, deck: DeckDefinition, bid: number, tricksWon: number): Card` (cards = the legal cards in legal-move order; first wins ties; no rng) and `cardStrength(card, trumpSuit, ledSuit, deck): number` (`tier*100 + rankIndex`, throws for a rank not in the deck). `toBidPolicy: PlayPolicy` named `to-bid-v1` wraps it using `view` bid/tricksWon of `view.you`.
+- Registry (src/players/registry.ts): `PLAY_POLICY_NAMES` = `['to-bid-v1']` (Iteration 5 appends `'plan-play-v1'`), `getPlayPolicy(name)` (throws `UnknownStrategyError`), `getStrategy('<A>+<P>')` returns a cached composite named `<A>+<P>` (same object per name): first legal move a bid -> `A.choose(view, moves, rng, knowledge)`, else `P.choose(...)`, same rng. Invalid composites (unknown part, >1 `+`, empty part) throw `UnknownStrategyError` with the name; `createPlayers` propagates. A playing decision with `knowledge` undefined throws a plain `Error` (D-005). `STRATEGY_NAMES` unchanged; datagen `--strategies` rejects composites (it checks `STRATEGY_NAMES`).
+- Test helper: `recordingStrategy` in `tests/unit/support/record-decisions.ts`.
 
 ## Conventions & invariants
 
@@ -53,5 +61,5 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
 ## Known gaps
 
-- Everything from Iteration 3 on (registry composition, policies, tracker, evaluation, seating, docs).
+- `plan-play-v1` pending (Iteration 5): `PLAY_POLICY_NAMES` lacks it; composite names with it are unknown until then. Tracker/sampler (4), `simulate --strategy` (6), `eval-plays` (7), seating (9), docs (10) pending.
 - No test yet exercises `tableViewFor` / API responses with a hand that has `playedTricks`; existing API tests pass unchanged because views never expose it.
