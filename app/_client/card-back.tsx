@@ -11,9 +11,6 @@ interface CardBackProps {
 export function CardBack({ className, empty = false }: CardBackProps) {
   const base = empty ? styles.empty : styles.back;
   return (
-    <span
-      className={className === undefined ? base : `${base} ${className}`}
-      aria-hidden="true"
-    />
+    <span className={className === undefined ? base : `${base} ${className}`} aria-hidden="true" />
   );
 }
