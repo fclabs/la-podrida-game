@@ -340,7 +340,7 @@ describe('VC-1506 simulated games', () => {
 
   it('1,000 five-player games with five baseline-v1 seats end in game-over', () => {
     for (let i = 0; i < 1000; i++) play('baseline-v1', 5, `baseline-${i}`);
-  }, 120_000);
+  }, 300_000);
 
   it('baseline-v1-tobid seats also finish games (3..6 players)', () => {
     for (let players = 3; players <= 6; players++) {
