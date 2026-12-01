@@ -14,18 +14,18 @@ Three things were added to make that possible, and each is useful on its own:
 - AI strategies can receive a `PlayKnowledge` object with the history and the rule helpers they need (`ctx.knowledge`);
 - a **card tracker** and **deal sampler** in `src/players/tracking/` turn the history into "which cards are unseen, who cannot hold which suit" and draw random deals that respect it.
 
-In new `argentina-fidepo` games the AI seats play **`tree-bid-v1+plan-play-v1`**: the decision-tree bid from [`bid-model.md`](./bid-model.md), then rollout card play. The other presets keep `random`.
+In new `argentina-fidepo` games the AI seats play **`tree-bid-v3+plan-play-v1`**: the bid-value model `tree-bid-v3` from [`bid-model.md`](./bid-model.md) §8 (retrained on data played with `plan-play-v1`), then rollout card play. The other presets keep `random`.
 
 ### 1.1 Strategy names
 
-A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
+A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
 
 | Part | Names | Notes |
 |---|---|---|
 | Bid part | any plain strategy name | A plain strategy used as a bid part also supplies the bid only; its own card play is ignored. |
 | Play part | `to-bid-v1`, `plan-play-v1` | `to-bid-v1` is the old play-to-the-bid rule as a stand-alone policy. `plan-play-v1` is the rollout policy. |
 
-Examples: `tree-bid-v1+plan-play-v1` (the shipped default for `argentina-fidepo`), `tree-bid-v1+to-bid-v1` (the baseline it is measured against), `random+plan-play-v1` (usable in any preset, since the random bid works with every deck). An unknown part, an empty part or more than one `+` makes the registry throw `UnknownStrategyError` with the full name. Composites are for `pnpm simulate` and `pnpm eval-plays`, and for seats stored in a game; `pnpm generate-data --strategies` still accepts plain names only.
+Examples: `tree-bid-v3+plan-play-v1` (the shipped default for `argentina-fidepo`), `tree-bid-v1+to-bid-v1` (the baseline it is measured against), `random+plan-play-v1` (usable in any preset, since the random bid works with every deck). An unknown part, an empty part or more than one `+` makes the registry throw `UnknownStrategyError` with the full name. Composites are for `pnpm simulate` and `pnpm eval-plays`, and for seats stored in a game; `pnpm generate-data --strategies` still accepts plain names only.
 
 A released strategy name never changes behaviour. A better card player is a new name (`plan-play-v2`), not an edit of `plan-play-v1`.
 
@@ -159,7 +159,9 @@ What this implies:
 
 The evaluation is self-play: all seats play the same composite, and the two composites are compared on identical seeded deals (1,000 games per cell). It ran with the shipped `ROLLOUT_WORK`, defaults of `pnpm eval-plays`, in 50 minutes.
 
-### 4.1 `argentina-fidepo` (baseline `tree-bid-v1+to-bid-v1`, new `tree-bid-v1+plan-play-v1`)
+### 4.1 `argentina-fidepo` (baseline `tree-bid-v1+to-bid-v1`, new `tree-bid-v1+plan-play-v1`; first gate evaluation, historical)
+
+This is the first gate evaluation, measured with the `tree-bid-v1` bid. The seated composite is now `tree-bid-v3+plan-play-v1`, which passed the same gate with its own evidence (§4.4).
 
 | Players | made-bid, baseline → new | made-bid difference | points difference (95 % CI) | decision ms p50 / p95 |
 |---|---|---|---|---|
@@ -189,16 +191,29 @@ Spain is not seated with the new policy (§5); the table shows the policy is not
 
 Numbers come from one 10-core laptop running Node 26 and shift with the machine.
 
+### 4.4 The seated composite (`tree-bid-v3+plan-play-v1`)
+
+`tree-bid-v2+plan-play-v1` failed the gate (3 players worse, 4 players flat; evidence in `specs/17-card-play-model-plan-artifacts/evaluation/eval-plays-argentina-tree-bid-v2.txt`), because the v2 model was trained on data played with the baseline card play. `tree-bid-v3` is the same model retrained on data played with `plan-play-v1` ([`bid-model.md`](./bid-model.md) §8). `pnpm eval-plays --preset argentina-fidepo --bid tree-bid-v3` (1,000 paired games per player count, file `specs/17-card-play-model-plan-artifacts/evaluation/eval-plays-argentina-tree-bid-v3.txt`):
+
+| Players | made-bid difference | points difference (lower CI bound) |
+|---|---|---|
+| 3 | +5.6 pp | +19.6 (+18.4) |
+| 4 | +5.0 pp | +13.5 (+12.6) |
+| 5 | +3.7 pp | +7.8 (+7.2) |
+| 6 | +2.4 pp | +4.1 (+3.7) |
+
+The 6-player decision time is p50 0.47 ms, p95 1.14 ms. The gate is met.
+
 ## 5. Where it is used
 
-`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v1+plan-play-v1`. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1` or `random` game still loads and plays exactly as before.
+`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v3+plan-play-v1`. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v2` or `random` game still loads and plays exactly as before.
 
 ### 5.1 Release order
 
 `HandStateSchema` is a strict object, so a build that does not know `playedTricks` cannot read a stored game that has it. The change therefore ships in two releases:
 
 1. **First release:** the engine writes `playedTricks`, and nothing is seated differently. If this release is rolled back, games that completed a trick since the deploy become unreadable until a build that knows the field is live again; see [`deployment.md`](./deployment.md) §4.
-2. **A later release:** the seating of `tree-bid-v1+plan-play-v1`. Rolling back from it to the first release is safe (the first release already reads `playedTricks`, and stored games keep their strategy names).
+2. **A later release:** the seating of `tree-bid-v3+plan-play-v1`. Rolling back from it to the first release is safe (the first release already reads `playedTricks`, and stored games keep their strategy names).
 
 Do not release both together: rolling back from a build that seats the new strategy to one that predates the field would make stored games unreadable.
 
@@ -231,8 +246,8 @@ The golden file changes only when the policy intentionally changes; regenerate i
 
 | Symptom | Cause and fix |
 |---|---|
-| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`; play parts: `to-bid-v1`, `plan-play-v1`. |
-| `pnpm generate-data` rejects `tree-bid-v1+plan-play-v1` | Composites are not accepted there; `--strategies` takes plain names. |
+| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`; play parts: `to-bid-v1`, `plan-play-v1`. |
+| `pnpm generate-data` rejects a composite name | `--strategies` accepts plain names and `<bid strategy>+<play policy>` composites (one `+`, both parts registered). Check the spelling. |
 | `needs PlayKnowledge for a playing decision` | A composite strategy was called outside `runAiLoop` without the fourth `choose` argument. Pass the `PlayKnowledge` or call the loop. |
 | `pnpm simulate` or `pnpm test:sim` got much slower | Rollout play does real work. Use `--games` / `SIM_SEEDS` to shrink the run, and do not raise `ROLLOUT_WORK` (§3.6). |
 | A stored game does not load after a rollback | The build you rolled back to predates `playedTricks`. Deploy a build that knows the field (§5.1; [`deployment.md`](./deployment.md) §4). |

@@ -4,9 +4,9 @@ import { PRESET_IDS, getPreset } from '@/src/domain/presets';
 import { chainSeats } from './support/replay-fixtures';
 import { makeService, playToEnd, storeHandmadeGame } from './support/service-fixtures';
 
-describe('VC-1555 createGame seats tree-bid-v2 only in argentina-fidepo', () => {
+describe('VC-1555 createGame seats tree-bid-v3+plan-play-v1 only in argentina-fidepo', () => {
   for (const presetId of PRESET_IDS) {
-    it(`${presetId}: every AI seat is ${presetId === 'argentina-fidepo' ? 'tree-bid-v2' : 'random'}`, async () => {
+    it(`${presetId}: every AI seat is ${presetId === 'argentina-fidepo' ? 'tree-bid-v3+plan-play-v1' : 'random'}`, async () => {
       const { service, state } = makeService();
       const aiCount = getPreset(presetId).players.min - 1;
       const { gameId } = await service.createGame({
@@ -17,19 +17,19 @@ describe('VC-1555 createGame seats tree-bid-v2 only in argentina-fidepo', () => 
       const meta = await state.loadMeta(gameId);
       const ais = meta.seats.filter((s) => s.kind === 'ai');
       expect(ais).toHaveLength(aiCount);
-      const expected = presetId === 'argentina-fidepo' ? 'tree-bid-v2' : 'random';
+      const expected = presetId === 'argentina-fidepo' ? 'tree-bid-v3+plan-play-v1' : 'random';
       for (const seat of ais) expect(seat.strategy).toBe(expected);
     });
   }
 
-  it('the default preset (no rulesPreset) seats tree-bid-v2', async () => {
+  it('the default preset (no rulesPreset) seats tree-bid-v3+plan-play-v1', async () => {
     const { service, state } = makeService();
     const { gameId } = await service.createGame({ humanName: 'Ana', aiCount: 3 });
     const meta = await state.loadMeta(gameId);
     expect(meta.seats.filter((s) => s.kind === 'ai').map((s) => s.strategy)).toEqual([
-      'tree-bid-v2',
-      'tree-bid-v2',
-      'tree-bid-v2',
+      'tree-bid-v3+plan-play-v1',
+      'tree-bid-v3+plan-play-v1',
+      'tree-bid-v3+plan-play-v1',
     ]);
   });
 

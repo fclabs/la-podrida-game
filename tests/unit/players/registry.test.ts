@@ -42,6 +42,7 @@ describe('VC-403 getStrategy', () => {
       'tree-bid-v1-explore',
       'tree-bid-v2',
       'tree-bid-v2-explore',
+      'tree-bid-v3',
     ]);
   });
 });

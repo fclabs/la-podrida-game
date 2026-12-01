@@ -18,6 +18,7 @@ Once a seat has bid, it wants the hand to score as many points as possible, whic
 - `pnpm eval-plays`: paired evaluation of play policies with the bid policy held fixed, `argentina-fidepo` (gated) and `spain-ludoteka` (report-only).
 - A `--strategy` option for `pnpm simulate`.
 - Seating `tree-bid-v1+plan-play-v1` in `argentina-fidepo` games, only after the evaluation gate passes (FR-1752).
+  - Note (2026-12-01): the seated composite is `tree-bid-v3+plan-play-v1` (`tree-bid-v2+plan-play-v1` failed the gate; `tree-bid-v3`, retrained on plan-play data, passed it, see `docs/bid-model.md` §8).
 
 **Out**
 

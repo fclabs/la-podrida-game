@@ -688,7 +688,7 @@ Import from each module directly (`import { runAiLoop } from '@/src/service/ai-l
 | `@/src/players/strategies/random` | `randomStrategy` | Name `'random'`; one draw `rng.int(0, moves.length − 1)` over all legal moves. Never reads the view. |
 | `@/src/players/policies/to-bid`, `@/src/players/policies/plan-play` | `toBidPolicy` (`to-bid-v1`), `chooseToBidCard`, `cardStrength`; `planPlayPolicy` (`plan-play-v1`), `ROLLOUT_WORK`, `rolloutBudget`, `scoreCandidates` | The card-play policies (`PlayPolicy`): the play-to-the-bid rule and the rollout planner ([`card-play-model.md`](./card-play-model.md)). |
 | `@/src/players/tracking` | `track`, `sampleDeal`, types `Tracker`, `Deal` | Card tracker and consistent-deal sampler used by `plan-play-v1`. |
-| `@/src/players/registry` | `STRATEGY_NAMES`, `PLAY_POLICY_NAMES`, `UnknownStrategyError`, `getStrategy(name)`, `getPlayPolicy(name)`, `createPlayers(seats)` | Strategy lookup by name (`STRATEGY_NAMES` is `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`; `PLAY_POLICY_NAMES` is `to-bid-v1`, `plan-play-v1`; `undefined` or `''` → `randomStrategy`; `<bid>+<play>` such as `tree-bid-v1+plan-play-v1` → a composite named by that string, cached per name; unknown or malformed → `UnknownStrategyError`, message `Unknown AI strategy "<name>" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1)`), and one `Player` per seat of a game. |
+| `@/src/players/registry` | `STRATEGY_NAMES`, `PLAY_POLICY_NAMES`, `UnknownStrategyError`, `getStrategy(name)`, `getPlayPolicy(name)`, `createPlayers(seats)` | Strategy lookup by name (`STRATEGY_NAMES` is `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`; `PLAY_POLICY_NAMES` is `to-bid-v1`, `plan-play-v1`; `undefined` or `''` → `randomStrategy`; `<bid>+<play>` such as `tree-bid-v1+plan-play-v1` → a composite named by that string, cached per name; unknown or malformed → `UnknownStrategyError`, message `Unknown AI strategy "<name>" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1, tree-bid-v1-explore, tree-bid-v2, tree-bid-v2-explore, tree-bid-v3)`), and one `Player` per seat of a game. |
 | `@/src/service/player-view` | `buildPlayerView(state, seat \| 'spectator')` | The only builder of a `PlayerView`: table view + `scoreboard`, plus `finalRanking` only at game over. |
 | `@/src/service/ai-loop` | `runAiLoop(state, players, options?)`, `AiLoopLimitError`, types `AiLoopOptions`, `AiLoopResult` | Plays turns until a human must act or the game ends. |
 | `scripts/simulate.ts` | – (a script) | `pnpm simulate`: plays a batch of all-AI games and prints a summary (§12.4). |
@@ -924,7 +924,7 @@ Test helpers: a stub view needs `{ … } as unknown as PlayerView`; wrap a stub 
 - **The simulator has no `--help`**; every seat plays `random` unless `--strategy` is given (one strategy for all seats). Bid strategies are compared with `pnpm eval-bids` (§22.2) and card-play policies with `pnpm eval-plays` (§12.9). Its failing-game path (`game <seed> failed`) has no automated test.
 - **Memory.** A simulated game keeps every intermediate state for replay (about a thousand for `argentina-fidepo` with 3 players: 1074). Fine at today's sizes; stream the comparison if games grow much longer.
 - **In `tests/sim/ledger.ts`, failure helpers are function declarations returning `never`**, so TypeScript narrows after them; an arrow function assigned to a `const` does not narrow. Inside callbacks, copy a narrowed `let` into a `const` first.
-- **Not here:** seed generation, seat tokens, `PlayerUpdate` assembly and versions are `GameService`'s job (§15), and persistence is the Game State Manager's (§14). `GameService.createGame` seats `tree-bid-v1+plan-play-v1` for `argentina-fidepo` and `random` for the other presets (§15, `bid-model.md`, `card-play-model.md`).
+- **Not here:** seed generation, seat tokens, `PlayerUpdate` assembly and versions are `GameService`'s job (§15), and persistence is the Game State Manager's (§14). `GameService.createGame` seats `tree-bid-v3+plan-play-v1` for `argentina-fidepo` and `random` for the other presets (§15, `bid-model.md`, `card-play-model.md`).
 
 ---
 
@@ -1571,7 +1571,7 @@ createGame(req: { rulesPreset?: string; humanName: string; aiCount: number }): P
 
 With today's presets every `aiCount` from 2 to 5 is valid for every preset; the last check protects future presets.
 
-**Seats.** Seat 0 is `{ playerId: 'human-0', name: <trimmed humanName>, kind: 'human' }`, then seat `i` (1 … `aiCount`) is `{ playerId: 'ai-<i>', name: 'AI <i>', kind: 'ai', strategy }`, where `strategy` is `'tree-bid-v1+plan-play-v1'` when the preset is `argentina-fidepo` and `'random'` for every other preset (`bid-model.md`, `card-play-model.md`). There is always exactly one human, at seat 0.
+**Seats.** Seat 0 is `{ playerId: 'human-0', name: <trimmed humanName>, kind: 'human' }`, then seat `i` (1 … `aiCount`) is `{ playerId: 'ai-<i>', name: 'AI <i>', kind: 'ai', strategy }`, where `strategy` is `'tree-bid-v3+plan-play-v1'` when the preset is `argentina-fidepo` and `'random'` for every other preset (`bid-model.md`, `card-play-model.md`). There is always exactly one human, at seat 0.
 
 **Ids and secrets.** From `randomBytes`, in order:
 
@@ -1838,7 +1838,7 @@ The mock works because `game-service.ts` imports `runAiLoop` from `./ai-loop`, w
 
 ### 15.11 Gotchas and limitations
 
-- **One human per game from `createGame`, and AI seats that are fixed by the preset** (`tree-bid-v1+plan-play-v1` for `argentina-fidepo`, `random` for the others; a stored game keeps the strategy names in its seats). Authentication and the retry check already handle several human seats (tests build such games with `storeHandmadeGame`), so multi-user games ([`architecture.md`](./architecture.md) §12) need no change here.
+- **One human per game from `createGame`, and AI seats that are fixed by the preset** (`tree-bid-v3+plan-play-v1` for `argentina-fidepo`, `random` for the others; a stored game keeps the strategy names in its seats). Authentication and the retry check already handle several human seats (tests build such games with `storeHandmadeGame`), so multi-user games ([`architecture.md`](./architecture.md) §12) need no change here.
 - **The API validates first.** The service's input checks (§15.3–§15.6) are a second line of defence: the API checks request shapes with its own strict schemas, reads the token from the `Authorization` header, and rejects any `seed` field (§16.2).
 - **A configured default preset that does not exist is a server error**, not `InvalidRequest`: `getPreset`'s `UnknownPresetError` propagates, because the caller did not choose it. (The configuration schema only allows known presets, §5.) A `rulesPreset` that is present but not a string is `InvalidRequest` without a registry lookup.
 - **Name and id lengths count UTF-16 code units**, so an emoji counts as two characters toward the 40-character `humanName` limit.
@@ -2638,7 +2638,7 @@ pnpm generate-data run --run-id <id> [--preset <id>] [--players <n>] [--games <n
 | `--players` | the preset's minimum player count | a decimal integer within the preset's player range |
 | `--games` | `1000` | a positive decimal integer |
 | `--shard-size` | `1000` | a positive decimal integer: games per shard |
-| `--strategies` | `random` for every seat | comma-separated strategy names, exactly one per player (`random`, `baseline-v1`, `baseline-v1-tobid`; `tree-bid-v1` is also known to the registry) |
+| `--strategies` | `random` for every seat | comma-separated strategy names or `<bid>+<play>` composites such as `tree-bid-v2-explore+plan-play-v1`, exactly one per player (`random`, `baseline-v1`, `baseline-v1-tobid`; `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore` and `tree-bid-v3` are also known to the registry) |
 | `--record` | `all` | `all` records every decision; `bids` records only the bid decisions, without the `hidden_*` columns (§19.12) |
 | `--workers` | `os.availableParallelism()` | a positive decimal integer: how many shards are played at once |
 | `--replay-every` | `100` | a positive decimal integer: game `i` of every shard is replayed and compared when `i` is a multiple of it |
@@ -2943,7 +2943,7 @@ The scripts are tested without a network. `tests/unit/scripts/` runs them over t
 
 ## 22. Bid model pipeline
 
-The default game's AI bids with `tree-bid-v1`, a decision tree that is trained offline (its cards are played by the policy of [`card-play-model.md`](./card-play-model.md)). This section is the developer reference: folders, commands, tests and gates. What the AI does, how it was trained, the results and how to ship a new model are in [`bid-model.md`](./bid-model.md).
+The default game's AI bids with `tree-bid-v3` (a boosted value model; its ancestor `tree-bid-v1` is a decision tree) trained offline (its cards are played by the policy of [`card-play-model.md`](./card-play-model.md)). This section is the developer reference: folders, commands, tests and gates. What the AI does, how it was trained, the results and how to ship a new model are in [`bid-model.md`](./bid-model.md).
 
 ### 22.1 Layout
 
@@ -3021,7 +3021,7 @@ Tests that play many games set explicit timeouts, as in §19.10.
 
 ### 22.5 Seat strategy
 
-`GameService.createGame` seats the AI players with `tree-bid-v1+plan-play-v1` (this bid model plus the card-play policy of [`card-play-model.md`](./card-play-model.md)) when the preset id is `argentina-fidepo` and with `random` for every other preset. The model, the feature definitions and the card plays are defined and measured only for the French 52-card deck and that preset's hand plan, so no other preset changes behaviour. The model JSON reaches the browser bundle through the registry import (286 KB).
+`GameService.createGame` seats the AI players with `tree-bid-v3+plan-play-v1` (the v3 bid model, `bid-model.md` §8, plus the card-play policy of [`card-play-model.md`](./card-play-model.md)) when the preset id is `argentina-fidepo` and with `random` for every other preset. The model, the feature definitions and the card plays are defined and measured only for the French 52-card deck and that preset's hand plan, so no other preset changes behaviour. The model JSON reaches the browser bundle through the registry import (286 KB).
 
 ### 22.6 Gates
 

@@ -2,6 +2,7 @@ import type { SeatInfo } from '@/src/domain/types';
 import { createAiPlayer } from './ai-player';
 import { createHumanPlayer } from './human-player';
 import bidQV2 from './models/bid-q-v2.json';
+import bidQV3 from './models/bid-q-v3.json';
 import bidTreeV1 from './models/bid-tree-v1.json';
 import { parseBidQModel } from './models/bid-q-model';
 import { parseBidTreeModel } from './models/bid-tree-model';
@@ -18,6 +19,7 @@ import { createTreeBidStrategy } from './strategies/tree-bid';
 const bidTreeModel = parseBidTreeModel(bidTreeV1);
 const treeBidStrategy = createTreeBidStrategy(bidTreeModel);
 const qBidStrategy = createQBidStrategy(parseBidQModel(bidQV2));
+const qBidV3Strategy = createQBidStrategy(parseBidQModel(bidQV3), 'tree-bid-v3');
 const exploreBidStrategy = createExploreBidStrategy(bidTreeModel);
 const qExploreBidStrategy = createQExploreBidStrategy(qBidStrategy);
 
@@ -30,6 +32,7 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
   [exploreBidStrategy.name, exploreBidStrategy],
   [qBidStrategy.name, qBidStrategy],
   [qExploreBidStrategy.name, qExploreBidStrategy],
+  [qBidV3Strategy.name, qBidV3Strategy],
 ]);
 
 /** The registered strategy names (FR-404). Frozen. */
