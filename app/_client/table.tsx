@@ -70,7 +70,6 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
               key={s.seat}
               seat={s.seat}
               name={s.name}
-              isYou={model.you === s.seat}
               slot={slots[s.seat] ?? 'top'}
               cardCount={s.cardCount}
               bid={s.bid}

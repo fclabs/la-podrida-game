@@ -18,7 +18,6 @@ export function Avatar({ seat, name }: { seat: number; name: string }) {
 interface SeatProps {
   seat: number;
   name: string;
-  isYou: boolean;
   slot: SeatSlot;
   cardCount: number;
   bid: number | null;
@@ -37,7 +36,6 @@ export function Seat(props: SeatProps) {
   const {
     seat,
     name,
-    isYou,
     slot,
     cardCount,
     bid,

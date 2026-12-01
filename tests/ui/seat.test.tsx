@@ -7,7 +7,6 @@ import type { SeatSlot } from '@/app/_client/seat-layout';
 const base = {
   seat: 0,
   name: 'Fede',
-  isYou: true,
   slot: 'bottom' as SeatSlot,
   cardCount: 12,
   bid: 3 as number | null,
@@ -75,7 +74,7 @@ describe('Seat (VC-1304)', () => {
   });
 
   it('rivals and you show only the name; the avatar is the first letter, the slot is exposed', () => {
-    const el = renderSeat({ isYou: false, name: 'ximena', seat: 4, slot: 'right' });
+    const el = renderSeat({ name: 'ximena', seat: 4, slot: 'right' });
     expect(el.getAttribute('aria-label')).toBe('ximena, Pedido: 3, Bazas: 0, Cartas: 12');
     expect(el.getAttribute('data-slot')).toBe('right');
     expect(el.querySelector('[data-avatar]')?.textContent).toBe('X');
