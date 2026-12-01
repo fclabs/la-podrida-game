@@ -174,7 +174,7 @@ export class GameService {
   }
 
   /**
-   * Creates a game with one human at seat 0 and `aiCount` AIs (`tree-bid-v1` for argentina-fidepo, else `random`) (FR-701–FR-705): validates
+   * Creates a game with one human at seat 0 and `aiCount` AIs (`tree-bid-v1+plan-play-v1` for argentina-fidepo, else `random`) (FR-701–FR-705): validates
    * `req` before any I/O, generates the id, seed and seat token, lets the AIs play until the human
    * must act, and writes meta + commit 0 with `state.create`.
    */
@@ -187,7 +187,7 @@ export class GameService {
 
     const seats: SeatInfo[] = [{ seat: 0, playerId: 'human-0', name: humanName, kind: 'human' }];
     // FR-1557, BR-1510: the bid model is trained on argentina-fidepo only.
-    const strategy = presetId === 'argentina-fidepo' ? 'tree-bid-v1' : 'random';
+    const strategy = presetId === 'argentina-fidepo' ? 'tree-bid-v1+plan-play-v1' : 'random';
     for (let i = 1; i <= aiCount; i++) {
       seats.push({ seat: i, playerId: `ai-${i}`, name: `AI ${i}`, kind: 'ai', strategy });
     }

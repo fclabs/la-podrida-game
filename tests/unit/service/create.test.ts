@@ -147,9 +147,9 @@ describe('VC-705: meta and commit 0 of a 4-player game', () => {
 
     const seats: SeatInfo[] = [
       { seat: 0, playerId: 'human-0', name: 'Ana', kind: 'human' },
-      { seat: 1, playerId: 'ai-1', name: 'AI 1', kind: 'ai', strategy: 'tree-bid-v1' },
-      { seat: 2, playerId: 'ai-2', name: 'AI 2', kind: 'ai', strategy: 'tree-bid-v1' },
-      { seat: 3, playerId: 'ai-3', name: 'AI 3', kind: 'ai', strategy: 'tree-bid-v1' },
+      { seat: 1, playerId: 'ai-1', name: 'AI 1', kind: 'ai', strategy: 'tree-bid-v1+plan-play-v1' },
+      { seat: 2, playerId: 'ai-2', name: 'AI 2', kind: 'ai', strategy: 'tree-bid-v1+plan-play-v1' },
+      { seat: 3, playerId: 'ai-3', name: 'AI 3', kind: 'ai', strategy: 'tree-bid-v1+plan-play-v1' },
     ];
     expect(meta.gameId).toBe(gameId);
     expect(meta.seats).toEqual(seats);
