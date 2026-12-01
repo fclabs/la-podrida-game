@@ -457,6 +457,7 @@ function Game({ id }: { id: string }) {
       )}
       <Table
         model={model}
+        scoreboard={view.scoreboard}
         toAct={queueEmpty ? view.toAct : null}
         deck={deck}
         bidBar={

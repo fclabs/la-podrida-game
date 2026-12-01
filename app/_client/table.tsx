@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ScoreBoard } from '@/src/domain/types';
 import { Banner } from './banner';
 import { CardView } from './card-view';
 import { COPY } from './copy';
@@ -19,6 +20,8 @@ interface TableProps {
   bidBar?: ReactNode;
   /** A transient notice, drawn as an overlay on the felt (FR-1334). */
   notice?: ReactNode;
+  /** The adopted view's scoreboard, for the hand banner's points and totals. */
+  scoreboard?: ScoreBoard | null;
 }
 
 /**
@@ -26,7 +29,7 @@ interface TableProps {
  * notice; all out of flow, FR-1334), then the hand region (bid bar and
  * hand) as its sibling after the felt (FR-1307). The last trick is a dialog, not part of the table.
  */
-export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) {
+export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: TableProps) {
   const slots = seatSlots(model.seats.length, model.you ?? 0);
   // The display model has no event kind, only `highlightSeat` while an event plays. A `bid-made`
   // is the one event that highlights a seat with an empty trick and no finished trick in the hand.
@@ -101,7 +104,14 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
           </div>
         </div>
 
-        {model.banner !== null && <Banner banner={model.banner} seats={model.seats} />}
+        {model.banner !== null && (
+          <Banner
+            banner={model.banner}
+            seats={model.seats}
+            scoreboard={scoreboard}
+            you={model.you}
+          />
+        )}
         {notice}
       </div>
 
