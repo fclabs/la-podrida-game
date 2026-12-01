@@ -1,0 +1,6 @@
+# NFR-1701 / VC-1761: pnpm simulate --players 5 --games 1000 --strategy <name>, ROLLOUT_WORK = 600
+# (run after the default eval-plays run, no other heavy job running; Node 26, 10-core laptop)
+tree-bid-v1               duration: 59.8 s   (wall 60 s)    made-bid rate: 63.5%
+tree-bid-v1+plan-play-v1  duration: 320.8 s  (wall 321 s)   made-bid rate: 66.7%
+ratio (duration): 320.8 / 59.8 = 5.36   (limit 6)  -> PASS
+ratio (wall):     321 / 60     = 5.35

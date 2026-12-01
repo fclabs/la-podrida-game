@@ -70,3 +70,23 @@ describe('tree-bid-v2 strategy', () => {
     }, 120_000);
   }
 });
+
+describe('tree-bid-v3 (retrained on plan-play-v1 data)', () => {
+  const model3 = parseBidQModel(
+    JSON.parse(readFileSync('src/players/models/bid-q-v3.json', 'utf8')),
+  );
+  const fixture3 = JSON.parse(
+    readFileSync('tests/fixtures/bid-q-v3-predictions.json', 'utf8'),
+  ) as typeof FIXTURE;
+  it('is registered under its name', () => {
+    expect(getStrategy('tree-bid-v3').name).toBe('tree-bid-v3');
+  });
+  it('matches the Python predictions on its fixture', () => {
+    expect(fixture3.cases.length).toBe(200);
+    for (const c of fixture3.cases) {
+      const x = bidFeaturesV2(c.input);
+      const p = predictQ(model3, [...x, ...bidCandidateFeatures(x, c.bid)]);
+      expect(Math.abs(p - c.prediction)).toBeLessThan(1e-9);
+    }
+  });
+});

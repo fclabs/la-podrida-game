@@ -248,6 +248,37 @@ describe('observer effect', () => {
     expect(calls).toBe(result.moves);
     expect(recorder.rows().length).toBe(result.moves);
   }, 120_000);
+
+  it('composite seat strategies keep their name and report play_mode to-bid for to-bid bid halves', () => {
+    const cases: [string, string | null][] = [
+      ['tree-bid-v2-explore+plan-play-v1', 'to-bid'],
+      ['tree-bid-v2+to-bid-v1', 'to-bid'],
+      ['tree-bid-v1-explore+plan-play-v1', 'to-bid'],
+      ['baseline-v1-tobid+plan-play-v1', 'to-bid'],
+      ['random+plan-play-v1', null],
+    ];
+    for (const [name, mode] of cases) {
+      const seats = seatsOf(3).map((s) => ({ ...s, strategy: name }));
+      const start = createGame({
+        gameId: 'c',
+        rules: getPreset('argentina-fidepo'),
+        seats,
+        seed: 'comp',
+      });
+      const recorder = createRecorder(start.state);
+      const players = seats.map((s) =>
+        createAiPlayer(s.seat, s.name, recorder.wrapStrategy(s.seat, getStrategy(name))),
+      );
+      const result = runAiLoop(start.state, players, { onTransition: recorder.onTransition });
+      expect(result.state.phase).toBe('game-over');
+      const rows = recorder.rows();
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(row.strategy).toBe(name);
+        expect(row.play_mode).toBe(mode);
+      }
+    }
+  }, 120_000);
 });
 
 function firstView(state: GameState): PlayerView {

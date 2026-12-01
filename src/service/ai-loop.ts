@@ -1,5 +1,15 @@
-import type { GameEvent, GameState, Transition } from '@/src/domain/types';
+import type {
+  GameEvent,
+  GameState,
+  HandState,
+  PlayKnowledge,
+  Transition,
+  TrickPlay,
+} from '@/src/domain/types';
 import { aiRng, applyMove, currentActor, legalMoves } from '@/src/engine/engine';
+import { legalPlays } from '@/src/engine/play';
+import { trickWinner } from '@/src/engine/trick';
+import { handPoints } from '@/src/score/formulas';
 import type { Player } from '@/src/players/player';
 import { buildPlayerView } from './player-view';
 
@@ -54,6 +64,46 @@ function assertPlayersMatch(state: GameState, players: readonly Player[]): void 
 }
 
 /**
+ * The `PlayKnowledge` of the hand in progress (spec 17 FR-1701), built from the engine's own
+ * functions. Holds no hand: `legalPlays` rebuilds a one-seat hand from the cards it is given.
+ */
+function buildKnowledge(state: GameState): PlayKnowledge | undefined {
+  const hand = state.hand;
+  if (hand === null) return undefined;
+  const { rules } = state;
+  const { deck, scoring, play } = rules;
+  const trumpSuit = hand.trumpSuit; // capture only this: the closures below must not hold any hand
+  return {
+    playedTricks: hand.playedTricks === undefined ? null : structuredClone(hand.playedTricks),
+    deck,
+    trumpSuit,
+    rules: {
+      mustFollowSuit: play.mustFollowSuit,
+      mustTrumpWhenVoid: play.mustTrumpWhenVoid,
+      mustOvertrump: play.mustOvertrump,
+      whenCannotOvertrump: play.whenCannotOvertrump,
+    },
+    legalPlays: (cards, trickPlays) => {
+      const probe: HandState = {
+        cardsPerPlayer: Math.max(cards.length, 1),
+        dealer: 0,
+        trumpCard: null,
+        trumpCardInDealerHand: false,
+        trumpSuit,
+        hands: [[...cards]],
+        bids: [null],
+        tricksWon: [0],
+        currentTrick: { leader: trickPlays[0]?.seat ?? 0, plays: [...trickPlays] as TrickPlay[] },
+        toAct: 0,
+      };
+      return legalPlays(probe, 0, rules, deck);
+    },
+    trickWinner: (plays) => trickWinner(plays, trumpSuit, deck),
+    points: (bid, tricks) => handPoints(scoring, bid, tricks),
+  };
+}
+
+/**
  * Plays turns until a player answers `await` or the game ends (FR-408 to FR-411). Each turn:
  * `seat = currentActor(state)` (stop at `null`); build the seat's `DecisionContext` (its view, its
  * legal moves, `aiRng(state, seat)`); ask `players[seat].requestDecision`; stop on `await`,
@@ -79,6 +129,7 @@ export function runAiLoop(
       view: buildPlayerView(current, seat),
       legalMoves: legalMoves(current, seat),
       rng: aiRng(current, seat),
+      ...(current.seats[seat].kind === 'ai' ? { knowledge: buildKnowledge(current) } : {}),
     });
     if (decision.type === 'await') break;
     const transition = applyMove(current, seat, decision.moveId);

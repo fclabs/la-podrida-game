@@ -2,7 +2,14 @@
 // buffers one pending `decisions` row per AI decision. It never changes a decision, never draws
 // from an RNG and never touches the state.
 import type { Card } from '@/src/domain/cards';
-import type { GameState, LegalMove, PlayerView, Rng, Transition } from '@/src/domain/types';
+import type {
+  GameState,
+  LegalMove,
+  PlayKnowledge,
+  PlayerView,
+  Rng,
+  Transition,
+} from '@/src/domain/types';
 import type { AIStrategy } from '@/src/players/player';
 import { playMode } from '@/src/players/strategies/baseline';
 import { cardIds, hiddenStockLeft } from './cards';
@@ -32,9 +39,23 @@ export interface Recorder {
 
 /** FR-1511: the play mode a seat's strategy used for a decision (`null` for other strategies). */
 function playModeOf(strategy: string, view: PlayerView, seat: number): 'natural' | 'to-bid' | null {
+  const plus = strategy.indexOf('+');
+  if (plus >= 0) {
+    const bid = strategy.slice(0, plus);
+    const play = strategy.slice(plus + 1);
+    const base = playModeOf(bid, view, seat);
+    if ((play === 'to-bid-v1' || play === 'plan-play-v1') && base === 'to-bid') return 'to-bid';
+    return base;
+  }
   if (strategy === 'baseline-v1') return playMode(view.gameId, view.handIndex, seat);
   if (strategy === 'baseline-v1-tobid') return 'to-bid';
-  if (strategy === 'tree-bid-v1-explore' || strategy === 'tree-bid-v2') return 'to-bid';
+  if (
+    strategy === 'tree-bid-v1-explore' ||
+    strategy === 'tree-bid-v2' ||
+    strategy === 'tree-bid-v2-explore'
+  ) {
+    return 'to-bid';
+  }
   return null;
 }
 
@@ -93,9 +114,14 @@ export function createRecorder(state: GameState, record: RecordMode = 'all'): Re
     wrapStrategy(seat, strategy) {
       return {
         name: strategy.name,
-        choose(view: PlayerView, moves: LegalMove[], rng: Rng): LegalMove {
+        choose(
+          view: PlayerView,
+          moves: LegalMove[],
+          rng: Rng,
+          knowledge?: PlayKnowledge,
+        ): LegalMove {
           const captured = capture(seat, view, moves, strategy.name);
-          const chosen = strategy.choose(view, moves, rng);
+          const chosen = strategy.choose(view, moves, rng, knowledge);
           pending = { captured, chosen, moves };
           return chosen;
         },

@@ -37,23 +37,34 @@ export function simSeeds(raw: string | undefined): number {
 export const SIM_SEEDS = simSeeds(process.env.SIM_SEEDS);
 
 /** The seed of game `i` of a combination: `sim-<presetId>-<players>-<i>`. */
-export function simSeed(presetId: PresetId, players: number, i: number): string {
-  return `sim-${presetId}-${players}-${i}`;
+export function simSeed(presetId: PresetId, players: number, i: number, strategy?: string): string {
+  return strategy === undefined
+    ? `sim-${presetId}-${players}-${i}`
+    : `sim-${presetId}-${players}-${strategy}-${i}`;
 }
 
-/** P-4 seats: seat `i` is `{ seat: i, playerId: 'ai-<i>', name: 'AI <i>', kind: 'ai' }`. */
-export function simSeats(players: number): SeatInfo[] {
+/**
+ * P-4 seats: seat `i` is `{ seat: i, playerId: 'ai-<i>', name: 'AI <i>', kind: 'ai' }`; with a
+ * `strategy` every seat also carries it (spec 17 FR-1744), otherwise the seats are `random`.
+ */
+export function simSeats(players: number, strategy?: string): SeatInfo[] {
   return Array.from({ length: players }, (_, i) => ({
     seat: i,
     playerId: `ai-${i}`,
     name: `AI ${i}`,
     kind: 'ai' as const,
+    ...(strategy === undefined ? {} : { strategy }),
   }));
 }
 
 /** The P-4 `createGame` input of a simulated game. */
-export function simInput(presetId: PresetId, players: number, seed: string): CreateGameInput {
-  return { gameId: 'sim', rules: getPreset(presetId), seats: simSeats(players), seed };
+export function simInput(
+  presetId: PresetId,
+  players: number,
+  seed: string,
+  strategy?: string,
+): CreateGameInput {
+  return { gameId: 'sim', rules: getPreset(presetId), seats: simSeats(players, strategy), seed };
 }
 
 /** One applied move: the state before it and the transition it produced. */
@@ -106,9 +117,9 @@ export function playSimGame(
   presetId: PresetId,
   players: number,
   seed: string,
-  { check }: { check: boolean },
+  { check, strategy }: { check: boolean; strategy?: string },
 ): SimGame {
-  const input = simInput(presetId, players, seed);
+  const input = simInput(presetId, players, seed, strategy);
   const start = createGame(input);
   const steps: SimStep[] = [];
   const ledger = createLedger();
@@ -177,7 +188,10 @@ export function expectDeepEqual(actual: unknown, expected: unknown, label: strin
 /** FR-416 and FR-417 for `game`: a second run's events and a replay match it step by step. */
 export function checkDeterminismAndReplay(game: SimGame, presetId: PresetId): void {
   const players = game.input.seats.length;
-  const again = playSimGame(presetId, players, game.input.seed, { check: false });
+  const again = playSimGame(presetId, players, game.input.seed, {
+    check: false,
+    strategy: game.input.seats[0].strategy,
+  });
   expectDeepEqual(again.events, game.events, 'events of a second run');
 
   const replayed = replay(game.input, game.events);
@@ -191,23 +205,44 @@ export function checkDeterminismAndReplay(game: SimGame, presetId: PresetId): vo
 }
 
 /**
+ * The composite strategies added to a preset's simulation (spec 17 FR-1744, VC-1770):
+ * `random+plan-play-v1` always; `tree-bid-v1+plan-play-v1` where the deck is french-52
+ * (`tree-bid-v1` supports only that deck, FR-1555).
+ */
+export function compositeStrategies(presetId: PresetId): string[] {
+  const french = getPreset(presetId).deck.id === 'french-52';
+  return french ? ['tree-bid-v1+plan-play-v1', 'random+plan-play-v1'] : ['random+plan-play-v1'];
+}
+
+/**
  * Registers the simulation tests of one preset (FR-413): for every valid player count and seed
  * `i < SIM_SEEDS`, one test `<presetId> <players>p seed <i>` that plays the game with every
  * per-move check and expects `game-over`; for `i < min(SIM_SEEDS, 10)` the same test also checks
- * determinism and replay.
+ * determinism and replay. The same cells run again for every composite strategy of
+ * `compositeStrategies(presetId)`, named `<presetId> <players>p <strategy> seed <i>`.
  */
 export function defineSimTests(presetId: PresetId): void {
   const { min, max } = getPreset(presetId).players;
-  for (let players = min; players <= max; players++) {
-    for (let i = 0; i < SIM_SEEDS; i++) {
-      it(`${presetId} ${players}p seed ${i}`, () => {
-        const game = playSimGame(presetId, players, simSeed(presetId, players, i), {
-          check: true,
+  const variants: (string | undefined)[] = [undefined, ...compositeStrategies(presetId)];
+  for (const strategy of variants) {
+    for (let players = min; players <= max; players++) {
+      for (let i = 0; i < SIM_SEEDS; i++) {
+        const label =
+          strategy === undefined
+            ? `${presetId} ${players}p seed ${i}`
+            : `${presetId} ${players}p ${strategy} seed ${i}`;
+        it(label, () => {
+          const game = playSimGame(presetId, players, simSeed(presetId, players, i, strategy), {
+            check: true,
+            strategy,
+          });
+          expect(game.final.phase).toBe('game-over');
+          expect(game.events.at(-1)).toEqual({ type: 'game-over' });
+          if (i < Math.min(SIM_SEEDS, DEEP_CHECK_SEEDS)) {
+            checkDeterminismAndReplay(game, presetId);
+          }
         });
-        expect(game.final.phase).toBe('game-over');
-        expect(game.events.at(-1)).toEqual({ type: 'game-over' });
-        if (i < Math.min(SIM_SEEDS, DEEP_CHECK_SEEDS)) checkDeterminismAndReplay(game, presetId);
-      });
+      }
     }
   }
 }

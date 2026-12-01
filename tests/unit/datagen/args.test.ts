@@ -153,3 +153,21 @@ describe('generate-data CLI usage errors (VC-1202)', () => {
     });
   }, 120_000);
 });
+
+describe('composite seat strategies in --strategies', () => {
+  it('accepts <strategy>+<play policy> items', () => {
+    const items = 'tree-bid-v2-explore+plan-play-v1,random,tree-bid-v1+to-bid-v1';
+    expect(parseRunArgs([...OK, '--strategies', items]).strategies).toEqual(items.split(','));
+  });
+  for (const bad of [
+    'nope+plan-play-v1',
+    'tree-bid-v2+nope',
+    'tree-bid-v2+plan-play-v1+to-bid-v1',
+  ]) {
+    it(`rejects ${bad} with a usage error`, () => {
+      expect(() => parseRunArgs([...OK, '--strategies', `${bad},random,random`])).toThrow(
+        /unknown strategy/,
+      );
+    });
+  }
+});

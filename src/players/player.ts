@@ -1,4 +1,11 @@
-import type { Decision, DecisionContext, LegalMove, PlayerView, Rng } from '@/src/domain/types';
+import type {
+  Decision,
+  DecisionContext,
+  LegalMove,
+  PlayerView,
+  PlayKnowledge,
+  Rng,
+} from '@/src/domain/types';
 
 /*
  * The player model (spec 04 FR-400). Players and strategies are plain objects built by factories;
@@ -16,5 +23,11 @@ export interface Player {
 /** An AI strategy: picks one of the legal moves from the seat's view and the seat's AI RNG. */
 export interface AIStrategy {
   name: string;
-  choose(view: PlayerView, moves: LegalMove[], rng: Rng): LegalMove;
+  choose(view: PlayerView, moves: LegalMove[], rng: Rng, knowledge?: PlayKnowledge): LegalMove;
+}
+
+/** A card-play policy (spec 17): like a strategy for play decisions, but always given knowledge. */
+export interface PlayPolicy {
+  name: string;
+  choose(view: PlayerView, moves: LegalMove[], rng: Rng, knowledge: PlayKnowledge): LegalMove;
 }

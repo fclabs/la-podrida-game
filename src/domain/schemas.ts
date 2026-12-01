@@ -188,7 +188,7 @@ export const TrickPlaySchema = z.strictObject({
   card: CardSchema,
 });
 
-/** The hand in progress. `bids[i]` is `null` until seat `i` bids; `lastTrick` is optional. */
+/** The hand in progress. `bids[i]` is `null` until seat `i` bids; `lastTrick` and `playedTricks` are optional. */
 export const HandStateSchema = z
   .strictObject({
     cardsPerPlayer: positiveInt,
@@ -202,6 +202,10 @@ export const HandStateSchema = z
     currentTrick: z.strictObject({ leader: nonNegativeInt, plays: z.array(TrickPlaySchema) }),
     lastTrick: z
       .strictObject({ winner: nonNegativeInt, plays: z.array(TrickPlaySchema) })
+      .optional(),
+    // Every completed trick of the hand in order (spec 17); absent on hands stored before it.
+    playedTricks: z
+      .array(z.strictObject({ winner: nonNegativeInt, plays: z.array(TrickPlaySchema) }))
       .optional(),
     toAct: nonNegativeInt,
   })

@@ -2,8 +2,11 @@
 // and prints a four-line summary. Usage:
 //
 //   pnpm simulate [--preset <id>] [--players <n>] [--games <n>] [--seed <prefix>]
+//                 [--strategy <name>]
 //
-// Defaults: argentina-fidepo, the preset's minimum player count, 100 games, seed prefix `sim`.
+// Defaults: argentina-fidepo, the preset's minimum player count, 100 games, seed prefix `sim`,
+// seats with the `random` strategy. `--strategy <name>` gives every seat that strategy (a plain or
+// composite name accepted by `getStrategy`, e.g. `tree-bid-v1+plan-play-v1`).
 // Game i uses seed `<prefix>-<i>`. Invalid arguments or a failing game print one line to stderr
 // and exit 1; stdout is written only after every game has been played.
 import { parseArgs } from 'node:util';
@@ -11,7 +14,7 @@ import { DEFAULT_PRESET_ID, PRESET_IDS, getPreset } from '@/src/domain/presets';
 import type { RuleSet } from '@/src/domain/rules';
 import type { SeatInfo } from '@/src/domain/types';
 import { createGame } from '@/src/engine/engine';
-import { createPlayers } from '@/src/players/registry';
+import { createPlayers, getStrategy } from '@/src/players/registry';
 import { evaluate } from '@/src/score/score-engine';
 import { runAiLoop } from '@/src/service/ai-loop';
 
@@ -24,6 +27,8 @@ interface SimulateOptions {
   players: number;
   games: number;
   seedPrefix: string;
+  /** Strategy name of every seat; `undefined` keeps the default (`random`). */
+  strategy: string | undefined;
 }
 
 /** Thrown for an invalid command line; the message is the single stderr line (without prefix). */
@@ -36,7 +41,13 @@ class UsageError extends Error {
 
 /** Parses and validates the command line (plan P-5: `parseArgs`, strict, string options). */
 function parseOptions(args: string[]): SimulateOptions {
-  let values: { preset?: string; players?: string; games?: string; seed?: string };
+  let values: {
+    preset?: string;
+    players?: string;
+    games?: string;
+    seed?: string;
+    strategy?: string;
+  };
   try {
     ({ values } = parseArgs({
       args,
@@ -47,6 +58,7 @@ function parseOptions(args: string[]): SimulateOptions {
         players: { type: 'string' },
         games: { type: 'string' },
         seed: { type: 'string' },
+        strategy: { type: 'string' },
       },
     }));
   } catch (error) {
@@ -85,16 +97,26 @@ function parseOptions(args: string[]): SimulateOptions {
     throw new UsageError('--seed must not be empty');
   }
 
-  return { rules, players, games, seedPrefix };
+  const strategy = values.strategy;
+  if (strategy !== undefined) {
+    try {
+      getStrategy(strategy);
+    } catch (error) {
+      throw new UsageError(String(error instanceof Error ? error.message : error).split('\n')[0]);
+    }
+  }
+
+  return { rules, players, games, seedPrefix, strategy };
 }
 
-/** All-AI seats per plan P-4 (no `strategy`, so `random`). */
-function aiSeats(players: number): SeatInfo[] {
+/** All-AI seats per plan P-4 (no `strategy`, so `random`, unless `--strategy` is given). */
+function aiSeats(players: number, strategy: string | undefined): SeatInfo[] {
   return Array.from({ length: players }, (_, i) => ({
     seat: i,
     playerId: `ai-${i}`,
     name: `AI ${i}`,
     kind: 'ai' as const,
+    ...(strategy === undefined ? {} : { strategy }),
   }));
 }
 
@@ -115,8 +137,8 @@ function main(args: string[]): number {
     }
     throw error;
   }
-  const { rules, players, games, seedPrefix } = options;
-  const seats = aiSeats(players);
+  const { rules, players, games, seedPrefix, strategy } = options;
+  const seats = aiSeats(players, strategy);
 
   const totals = new Array<number>(players).fill(0);
   let made = 0;

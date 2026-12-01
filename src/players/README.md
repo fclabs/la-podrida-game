@@ -29,9 +29,11 @@ Strategies are registered by name in `registry.ts`; `getStrategy(name)` resolves
 | `baseline-v1-tobid`   | same as `baseline-v1`                                                 | always `to-bid`                                 | Comparison point in evaluations                                 |
 | `tree-bid-v1`         | single decision tree predicting tricks taken                          | `to-bid` rule                                   | First learned model (still registered)                          |
 | `tree-bid-v1-explore` | like `tree-bid-v1`, but in 40 % of bids shifts the target by ±1 or ±2 | `to-bid` rule                                   | Generating training data for v2                                 |
-| **`tree-bid-v2`**     | boosted ensemble valuing every legal bid                              | `to-bid` rule                                   | **Default AI of `argentina-fidepo`**                            |
+| `tree-bid-v2`         | boosted ensemble valuing every legal bid                              | `to-bid` rule                                   | Previous default (still registered)                             |
+| `tree-bid-v2-explore` | like `tree-bid-v2`, with 40 % exploration of the bid                  | `to-bid` rule                                   | Generating training data for v3                                 |
+| **`tree-bid-v3`**     | same model family as v2, retrained on `plan-play-v1` data             | `to-bid` rule (plain name)                      | Bid half of the default AI                                      |
 
-New games in the default preset (`argentina-fidepo`) seat `tree-bid-v2`. The other presets
+New games in the default preset (`argentina-fidepo`) seat the composite **`tree-bid-v3+plan-play-v1`**: `tree-bid-v3` bids and the `plan-play-v1` policy plays the cards by Monte-Carlo rollouts over the cards still unseen (see [`docs/card-play-model.md`](../../docs/card-play-model.md)). A name `<bid>+<play>` combines any bid strategy with a play policy (`to-bid-v1` or `plan-play-v1`). The other presets
 (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the models were trained and
 measured only on that preset and the 52-card French deck.
 
@@ -99,19 +101,19 @@ v2 fixes that mismatch and changes the question being asked:
 Result vs v1 (same deals, 2,000 games per player count): made-bid rate +2 to +7 pp and
 +5 to +20 points per seat per game, strongest with 3 players. A bid takes well under a millisecond.
 
-Cards are still played with the `to-bid` rule. Counting cards, remembering voids, and reading the
-others' bids are not implemented.
+Cards are played with the `to-bid` rule unless a composite names another play policy. v2 learned only from `to-bid` hands, so it was not retrained for `plan-play-v1` until `tree-bid-v3`.
 
 ## Where things live
 
-| What                                  | Where                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------ |
-| Strategy interface, AI player wrapper | `player.ts`, `ai-player.ts`                                              |
-| Strategy registry                     | `registry.ts`                                                            |
-| Strategies                            | `strategies/` (`random`, `baseline`, `tree-bid`, `explore-bid`, `q-bid`) |
-| Feature definitions (TypeScript)      | `features/bid-features.ts`, `features/bid-features-v2.ts`                |
-| Model loaders and the shipped models  | `models/` (`bid-tree-v1.json`, `bid-q-v2.json`)                          |
-| Training code (Python, offline only)  | `ml/bid-model/`                                                          |
+| What                                  | Where                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Strategy interface, AI player wrapper | `player.ts`, `ai-player.ts`                                                               |
+| Strategy registry                     | `registry.ts`                                                                             |
+| Strategies                            | `strategies/` (`random`, `baseline`, `tree-bid`, `explore-bid`, `q-bid`, `explore-q-bid`) |
+| Play policies, card tracker           | `policies/` (`to-bid`, `plan-play`), `tracking/`                                          |
+| Feature definitions (TypeScript)      | `features/bid-features.ts`, `features/bid-features-v2.ts`                                 |
+| Model loaders and the shipped models  | `models/` (`bid-tree-v1.json`, `bid-q-v2.json`, `bid-q-v3.json`)                          |
+| Training code (Python, offline only)  | `ml/bid-model/`                                                                           |
 
 The feature code exists twice, in TypeScript (play time) and Python (training), and shared fixtures in
 `tests/fixtures/` are checked by both so they cannot drift apart.

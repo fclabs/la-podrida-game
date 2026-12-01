@@ -291,6 +291,10 @@ Rollback applies to **production deployments only**: it points the production do
 
 A rolled-back production keeps the same environment variables and store; a deployment that needs a configuration fix is fixed by changing the configuration and redeploying, not by rolling back. After a rollback, Vercel stops auto-promoting new deployments to the production domain until you promote one again (dashboard, or `vercel promote <deployment>`): promote the fixed deployment when it is ready.
 
+**Rollback limit (card-play model).** `HandStateSchema` is a strict object and, from the release that adds the optional `HandState.playedTricks`, every hand records its completed tricks there. A build from before that release cannot parse a stored game that contains the field, so rolling back across that release makes every game that completed a trick since the deploy unreadable (the games are not deleted; they load again once a build that knows the field is live). Rolling back to a build that already has `playedTricks` is safe. This is why the field is released first and any change that seats a new AI strategy ships in a later release.
+
+**Release order (card-play model).** Two changes are involved and they must not ship together: first the release that adds `HandState.playedTricks` (nothing is seated differently), then, in a later release, the seating of `tree-bid-v3+plan-play-v1` for the AI seats of `argentina-fidepo` in `GameService.createGame`. Rolling back the later release lands on a build that already reads `playedTricks`, which is safe; rolling back both at once is not (see above). A stored game keeps the strategy names in its seats, so games created before the seating release keep playing with the strategy named in their seats (`tree-bid-v1`, `tree-bid-v2` or `random`). Check which release you are deploying (`git log` for the seating commit and for the schema commit) before promoting. See [`card-play-model.md`](./card-play-model.md) §5.1.
+
 ---
 
 ## 5. Launch record
