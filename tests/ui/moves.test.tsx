@@ -394,6 +394,6 @@ describe('in-memory slot (VC-905 completion, FR-931)', () => {
     expect(move?.status).toBe(200);
     expect(move?.headers.authorization).toBe(`Bearer ${game.seatToken}`);
     // The table is still there (no access message) and shows the human.
-    expect(within(document.body).getByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(within(document.body).getByText('Ana')).toBeTruthy();
   });
 });

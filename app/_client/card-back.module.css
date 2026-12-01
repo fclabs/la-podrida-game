@@ -15,3 +15,14 @@
     inset 0 0 0 4px var(--card-back),
     var(--shadow);
 }
+
+/* Empty slot (deck exhausted): white outline over the table color, no pattern. */
+.empty {
+  display: inline-block;
+  flex: none;
+  width: var(--card-w);
+  height: var(--card-h);
+  border: 2px solid #fff;
+  border-radius: 8px;
+  background: transparent;
+}

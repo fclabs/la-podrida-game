@@ -19,7 +19,7 @@ import { Notice } from './notice';
 import { ScoreSheet } from './score-sheet';
 import { type GameSlot, clearSlot, readSlot, writeSlot } from './slot';
 import { Table } from './table';
-import { ThemeToggle } from './theme-toggle';
+import { ThemeFooter } from './theme-toggle';
 import type { PlayerView } from '@/src/domain/types';
 
 /** How the page loaded; everything but `ready` shows a message instead of the table. */
@@ -431,9 +431,13 @@ function Game({ id }: { id: string }) {
   const requestBusy = state.request !== 'idle';
   return (
     <main className={`container ${styles.ready}`}>
+      <h1 className={styles.title}>{COPY.title}</h1>
       <div className={styles.bar}>
-        <ThemeToggle />
-        <button type="button" className="btn-secondary" onClick={() => setSheetOpen(true)}>
+        <button
+          type="button"
+          className={`btn-secondary ${styles.sheetButton}`}
+          onClick={() => setSheetOpen(true)}
+        >
           {COPY.scoreSheet}
         </button>
         {model.lastTrick !== null && (
@@ -457,6 +461,7 @@ function Game({ id }: { id: string }) {
       )}
       <Table
         model={model}
+        scoreboard={view.scoreboard}
         toAct={queueEmpty ? view.toAct : null}
         deck={deck}
         bidBar={
@@ -495,6 +500,7 @@ function Game({ id }: { id: string }) {
           </button>
         </div>
       )}
+      <ThemeFooter />
     </main>
   );
 }

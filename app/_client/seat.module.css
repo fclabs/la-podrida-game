@@ -16,12 +16,10 @@
 }
 
 .seat[data-slot='bottom'] {
+  /* Phone: the same card as every other seat (avatar and name above, counts below), in the
+     middle column below the felt's centre. */
   order: 99;
-  grid-column: 1 / -1;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 10px;
+  grid-column: 2;
 }
 
 .highlight {
@@ -91,6 +89,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  /* As tall as the face-down card, so seats with no cards left keep the same size. */
+  min-height: 34px;
 }
 
 .stack {

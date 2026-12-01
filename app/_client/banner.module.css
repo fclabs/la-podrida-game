@@ -19,9 +19,66 @@
 
 .list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 4px 0 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 15rem;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.list li[data-you='true'] {
+  border-color: var(--felt-edge);
+  background: var(--felt);
+  color: #ffffff;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip,
+.points,
+.total {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.chip {
+  min-width: 2.6em;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.chip[data-result='met'] {
+  background: #1f6f4a;
+  color: #ffffff;
+}
+
+.chip[data-result='unmet'] {
+  background: #ffc928;
+  color: #000000;
+}
+
+.points {
+  min-width: 2.5ch;
+}
+
+.total {
+  min-width: 3ch;
 }

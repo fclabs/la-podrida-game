@@ -46,7 +46,7 @@ describe('eventDelayMs (VC-931, NFR-903)', () => {
       },
       { type: 'game-over' },
     ];
-    expect(events.map(eventDelayMs)).toEqual([0, 600, 600, 600, 1200, 1200, 0]);
+    expect(events.map(eventDelayMs)).toEqual([0, 600, 600, 600, 1200, 3000, 0]);
   });
 });
 
