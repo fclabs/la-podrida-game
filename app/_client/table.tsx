@@ -103,7 +103,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
               </div>
               <div className={styles.trumpCol} data-part="deck-pile">
                 <span>{COPY.deckCount(deckLeft)}</span>
-                <CardBack />
+                <CardBack empty={deckLeft === 0} />
               </div>
             </div>
           )}
