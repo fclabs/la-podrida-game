@@ -56,21 +56,12 @@ export function Seat(props: SeatProps) {
       data-slot={slot}
       data-highlight={highlighted ? 'true' : undefined}
       data-turn={isTurn ? 'true' : 'false'}
-      aria-label={COPY.seatAria(
-        isYou ? `${name} ${COPY.you}` : name,
-        bid,
-        tricksWon,
-        cardCount,
-        flags,
-      )}
+      aria-label={COPY.seatAria(name, bid, tricksWon, cardCount, flags)}
       className={`${styles.seat} ${highlighted ? styles.highlight : ''} ${isTurn ? styles.turn : ''}`}
     >
       <span className={styles.who}>
         <Avatar seat={seat} name={name} />
-        <span className={styles.name}>
-          {name}
-          {isYou ? ` ${COPY.you}` : ''}
-        </span>
+        <span className={styles.name}>{name}</span>
       </span>
       <span className={styles.stats}>
         <span className={styles.stack} data-part="stack" aria-hidden="true">

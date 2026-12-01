@@ -50,7 +50,7 @@ describe('load (VC-911, FR-906)', () => {
     const game = await createStoredGame(api);
     api.calls.length = 0;
     renderWithDeps(<GamePage id={game.gameId} />, { api });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls).toHaveLength(1);
     expect(api.calls[0]?.method).toBe('GET');
     expect(api.calls[0]?.path).toBe(`/api/games/${game.gameId}`);
@@ -63,13 +63,13 @@ describe('load (VC-911, FR-906)', () => {
     api.calls.length = 0;
     keepUpdate(game.gameId, game.update);
     const first = renderWithDeps(<GamePage id={game.gameId} />, { api });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls).toHaveLength(0);
     first.unmount();
 
     // Client-side navigation away and back: the kept update was taken, so the page loads.
     renderWithDeps(<GamePage id={game.gameId} />, { api });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls.map((c) => c.method)).toEqual(['GET']);
   });
 
@@ -80,7 +80,7 @@ describe('load (VC-911, FR-906)', () => {
     api.calls.length = 0;
     keepUpdate(a.gameId, a.update);
     renderWithDeps(<GamePage id={b.gameId} />, { api });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls.map((c) => c.path)).toEqual([`/api/games/${b.gameId}`]);
     expect(takeKeptUpdate(a.gameId)).toBeNull();
   });
@@ -91,7 +91,7 @@ describe('load (VC-911, FR-906)', () => {
     api.calls.length = 0;
     keepUpdate(game.gameId, game.update);
     renderWithDeps(<GamePage id={game.gameId} />, { api, strict: true });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls).toHaveLength(0);
   });
 
@@ -100,7 +100,7 @@ describe('load (VC-911, FR-906)', () => {
     const game = await createStoredGame(api);
     api.calls.length = 0;
     renderWithDeps(<GamePage id={game.gameId} />, { api, strict: true });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls).toHaveLength(1);
   });
 });
@@ -159,7 +159,7 @@ describe('transport failures (VC-913, FR-908)', () => {
     expect(readSlot(window.localStorage)).toEqual(game.slot);
 
     await user.click(screen.getByRole('button', { name: COPY.retry }));
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls.map((c) => c.path)).toEqual(Array(3).fill(`/api/games/${game.gameId}`));
   });
 
@@ -208,7 +208,7 @@ describe('in-memory slot (VC-905, FR-931)', () => {
       api,
       overrides: { storage: () => throwing },
     });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls).toHaveLength(0);
     game.unmount();
 
@@ -217,7 +217,7 @@ describe('in-memory slot (VC-905, FR-931)', () => {
       api,
       overrides: { storage: () => throwing },
     });
-    expect(await screen.findByText(`Ana ${COPY.you}`)).toBeTruthy();
+    expect(await screen.findByText('Ana')).toBeTruthy();
     expect(api.calls).toHaveLength(1);
     expect(api.calls[0]?.headers.authorization).toMatch(/^Bearer .{43}$/);
     again.unmount();
@@ -243,7 +243,7 @@ describe('FR-932 (VC-906, GamePage)', () => {
     }
     renderWithDeps(<Probe />, { api });
     expect(seen[0]).toBe(0);
-    await screen.findByText(`Ana ${COPY.you}`);
+    await screen.findByText('Ana');
     expect(getItem.mock.calls.length).toBeGreaterThan(0);
     expect(within(document.body).queryByText(COPY.noAccess)).toBeNull();
   });

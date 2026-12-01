@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { ScoreBoard } from '@/src/domain/types';
 import { Banner } from './banner';
+import { CardBack } from './card-back';
+import { cardsInDeck } from './cards';
 import { CardView } from './card-view';
 import { COPY } from './copy';
 import type { DisplayModel } from './display';
@@ -42,6 +44,13 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
   // The trump slot exists for a trump card or, on a dealt no-trump hand, its label (FR-1504).
   const hasTrumpSlot = model.trumpCard !== null || (model.dealt && !model.over);
 
+  const deckLeft = cardsInDeck(
+    deck,
+    model.seats.length,
+    model.handPlan[model.handIndex] ?? 0,
+    model.trumpCard !== null && !model.trumpCardInDealerHand,
+  );
+
   return (
     <section className={styles.table}>
       <div className={styles.felt} data-part="felt">
@@ -80,16 +89,23 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
           data-part="center"
           data-has-trump={hasTrumpSlot ? 'true' : undefined}
         >
-          {model.trumpCard !== null && (
+          {hasTrumpSlot && (
             <div className={styles.trump} data-part="trump">
-              <span>{COPY.trumpLabel}</span>
-              <CardView card={model.trumpCard} deck={deck} />
-              {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
-            </div>
-          )}
-          {model.trumpCard === null && model.dealt && !model.over && (
-            <div className={styles.trump} data-part="trump">
-              <span>{COPY.noTrump}</span>
+              <div className={styles.trumpCol}>
+                {model.trumpCard !== null ? (
+                  <>
+                    <span>{COPY.trumpLabel}</span>
+                    <CardView card={model.trumpCard} deck={deck} />
+                    {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
+                  </>
+                ) : (
+                  <span>{COPY.noTrump}</span>
+                )}
+              </div>
+              <div className={styles.trumpCol} data-part="deck-pile">
+                <span>{COPY.deckCount(deckLeft)}</span>
+                <CardBack />
+              </div>
             </div>
           )}
 

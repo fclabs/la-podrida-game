@@ -29,6 +29,8 @@ export const COPY = {
   seatTricks: 'Bazas',
   trumpLabel: 'Triunfo',
   noTrump: 'Sin triunfo',
+  /** Label of the draw pile shown beside the trump card. */
+  deckCount: (n: number): string => `Mazo: ${n}`,
   currentTrickLabel: 'Baza actual',
   lastTrickLabel: 'Última baza',
   lastTrickWinner: (name: string): string => `Ganó ${name}`,
@@ -64,7 +66,6 @@ export const COPY = {
   handCompleted: (handIndex: number): string => `Fin de la mano ${handIndex + 1}`,
 
   // Table (FR-925)
-  you: '(vos)',
   noBid: '—',
   trumpInDealerHand: 'En mano del repartidor',
   /** `bid` is the tricks asked so far (grows during bidding); `cards` the tricks in the hand. */

@@ -52,33 +52,29 @@ describe('Seat (VC-1304)', () => {
   it('shows tricksWon / bid and the accessible name', () => {
     const el = renderSeat({ bid: 12, tricksWon: 1 });
     expect(screen.getByText('1 / 12')).toBeTruthy();
-    expect(el.getAttribute('aria-label')).toBe('Fede (vos), Pedido: 12, Bazas: 1, Cartas: 12');
+    expect(el.getAttribute('aria-label')).toBe('Fede, Pedido: 12, Bazas: 1, Cartas: 12');
   });
 
   it('shows 0 / — before a bid', () => {
     const el = renderSeat({ bid: null });
     expect(screen.getByText(`0 / ${COPY.noBid}`)).toBeTruthy();
-    expect(el.getAttribute('aria-label')).toBe(
-      `Fede (vos), Pedido: ${COPY.noBid}, Bazas: 0, Cartas: 12`,
-    );
+    expect(el.getAttribute('aria-label')).toBe(`Fede, Pedido: ${COPY.noBid}, Bazas: 0, Cartas: 12`);
   });
 
   it('name matches the spec example and appends Repartidor / Turno', () => {
-    expect(renderSeat().getAttribute('aria-label')).toBe(
-      'Fede (vos), Pedido: 3, Bazas: 0, Cartas: 12',
-    );
+    expect(renderSeat().getAttribute('aria-label')).toBe('Fede, Pedido: 3, Bazas: 0, Cartas: 12');
   });
 
   it('appends Repartidor and Turno and shows their badges', () => {
     const el = renderSeat({ isDealer: true, isTurn: true });
     expect(el.getAttribute('aria-label')).toBe(
-      'Fede (vos), Pedido: 3, Bazas: 0, Cartas: 12, Repartidor, Turno',
+      'Fede, Pedido: 3, Bazas: 0, Cartas: 12, Repartidor, Turno',
     );
     expect(screen.getByRole('img', { name: COPY.dealerMarker }).textContent).toBe('R');
     expect(document.querySelector('[data-turn="true"]')).not.toBeNull();
   });
 
-  it('rivals have no (vos); the avatar is the first letter, the slot is exposed', () => {
+  it('rivals and you show only the name; the avatar is the first letter, the slot is exposed', () => {
     const el = renderSeat({ isYou: false, name: 'ximena', seat: 4, slot: 'right' });
     expect(el.getAttribute('aria-label')).toBe('ximena, Pedido: 3, Bazas: 0, Cartas: 12');
     expect(el.getAttribute('data-slot')).toBe('right');

@@ -58,3 +58,17 @@ export function cardLabel(card: Card, deck: string | undefined): CardLabel {
     colour: suitInfo.colour,
   };
 }
+
+/**
+ * Cards left in the draw pile: the deck (52 french; 40 spanish, 36 for 3 or 6 players) minus the
+ * cards dealt and the turned-up trump card (unless that card is the dealer's last one).
+ */
+export function cardsInDeck(
+  deck: string | undefined,
+  players: number,
+  cardsPerPlayer: number,
+  trumpTurnedUp: boolean,
+): number {
+  const size = deck === 'spanish-40' ? (players === 3 || players === 6 ? 36 : 40) : 52;
+  return Math.max(0, size - players * cardsPerPlayer - (trumpTurnedUp ? 1 : 0));
+}

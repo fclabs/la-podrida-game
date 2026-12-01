@@ -64,7 +64,7 @@
 }
 
 .center[data-has-trump='true'] {
-  padding-left: 76px;
+  padding-left: 140px;
 }
 
 .cards {
@@ -87,14 +87,22 @@
   left: 0;
   z-index: 1;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 72px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  width: max-content;
   font-size: 0.75rem;
   line-height: 1.2;
   text-align: center;
   transform: translateY(-50%);
+}
+
+.trumpCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 72px;
 }
 
 .pile {
@@ -179,15 +187,15 @@
   }
 
   .trump {
-    /* Centre of the slot at 22 % of the felt width and 76 % of its height: the empty bottom-left
+    /* Centre of the slot at 22 % of the felt width and 80 % of its height: the empty bottom-left
        corner, clear of the played cards so it is not mistaken for one of them. */
     --card-w: clamp(53px, 4.95vw, 64px);
     --card-h: calc(var(--card-w) * 1.4375);
 
-    top: 76%;
+    top: 80%;
     left: 22%;
     width: max-content;
-    max-width: 90px;
+    max-width: none;
     transform: translate(-50%, -50%);
   }
 
