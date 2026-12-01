@@ -104,3 +104,37 @@ describe('FR-1751 and FR-1753 verdict', () => {
     ]);
   });
 });
+
+describe('--bid selects the argentina-fidepo bid model', () => {
+  it.each([[['--bid', 'nope']], [['--bid', 'tree-bid-v1+plan-play-v1']], [['--bid', '']]])(
+    '%j prints one stderr line, exit 1, nothing on stdout',
+    (args) => {
+      const r = run(args);
+      expect(r.code).toBe(1);
+      expect(r.out).toBe('');
+      expect(r.err.trimEnd().split('\n')).toHaveLength(1);
+      expect(r.err).toMatch(/^eval-plays: /);
+    },
+  );
+
+  it(
+    'tree-bid-v2 composites head the block and tag the verdict lines; the default is unchanged',
+    () => {
+      const base = ['--preset', 'argentina-fidepo', '--players', '3', '--games', '2'];
+      const v2 = run([...base, '--bid', 'tree-bid-v2']);
+      expect(v2.code).toBe(0);
+      const lines = v2.out.trimEnd().split('\n');
+      expect(lines[0]).toBe(
+        'preset: argentina-fidepo  players: 3  games: 2  baseline: tree-bid-v2+to-bid-v1',
+      );
+      expect(lines[2]).toMatch(/^tree-bid-v2\+to-bid-v1 /);
+      expect(lines[3]).toMatch(/^tree-bid-v2\+plan-play-v1 /);
+      expect(lines.at(-2)).toBe('gate: not evaluated (partial run) [bid: tree-bid-v2]');
+      const explicit = run([...base, '--bid', 'tree-bid-v1']);
+      const implicit = run(base);
+      expect(mask(explicit.out)).toBe(mask(implicit.out));
+      expect(implicit.out).toContain('baseline: tree-bid-v1+to-bid-v1');
+    },
+    TIMEOUT,
+  );
+});
