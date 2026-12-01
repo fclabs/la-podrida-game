@@ -1,8 +1,12 @@
-# CONTEXT: spec 17 card-play model (rewritten each iteration)
+# CONTEXT: spec 17 card-play model (shipped system)
 
 ## Current state
 
-After Iteration 9 of 10. SEATING APPLIED (FR-1752): `GameService.createGame` seats `tree-bid-v1+plan-play-v1` on AI seats of `argentina-fidepo` (superseding spec 15 FR-1557); `spain-ludoteka`, `gamerules`, `mexico-bazas` stay `random`; stored games keep their stored names (a `tree-bid-v1` or `random` stored game still loads and plays; tested in `tests/unit/service/seat-strategy.test.ts`). RELEASE ORDERING (BR-1707): this seating commit must ship in a release AFTER the one containing Iteration 1's `playedTricks` field; `docs/deployment.md` already has the rollback-limit note. Operator must be told. Earlier state: `ROLLOUT_WORK = 600` is FINAL and frozen (BR-1701, D-013). The evaluation gate (FR-1751) is MET: `evaluation/eval-plays-default.txt`; so Iteration 9 (seating) proceeds. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). The pure card tracker and deal sampler exist (Iteration 4, `src/players/tracking/`). `plan-play-v1` (Monte-Carlo rollout play policy) is registered (Iteration 5). `pnpm simulate --strategy <name>` and sim-suite coverage of the composites exist (Iteration 6). `pnpm eval-plays` exists (Iteration 7). The full default evaluation, simulate ratio and golden file exist (Iteration 8). `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+SHIPPED (all 10 iterations complete). The AI seats of `argentina-fidepo` play `tree-bid-v1+plan-play-v1` (`GameService.createGame`); `spain-ludoteka`, `gamerules`, `mexico-bazas` stay `random`; stored games keep their stored names. The evaluation gate is MET (`evaluation/eval-plays-default.txt`). `ROLLOUT_WORK = 600` is final and frozen (BR-1701, D-013). Human documentation: `docs/card-play-model.md` (new), plus sections in `docs/architecture.md`, `docs/development.md` (§12, §22), `docs/deployment.md` (release order), `docs/bid-model.md`, `README.md`.
+
+What exists: `HandState.playedTricks` (engine records every completed trick); `PlayKnowledge` passed by `runAiLoop` to AI seats and forwarded by `createAiPlayer` as the 4th `choose` argument; the `to-bid-v1` and `plan-play-v1` play policies and composite names `<bid>+<play>`; the pure tracker and deal sampler (`src/players/tracking/`); `pnpm simulate --strategy`; sim-suite coverage of the composites; `pnpm eval-plays`. `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+
+OPEN FOLLOW-UPS: (1) RELEASE ORDERING (BR-1707): the seating commit must ship in a release AFTER the one containing `playedTricks`; the operator must be told (`docs/deployment.md` has the note). (2) Deferred review items R-019..R-027 (`specs/17-card-play-model.review.md`). (3) `pnpm test:sim` now takes about 10 min locally, the same as the CI budget of its step. (4) A stronger play policy is a new spec (`plan-play-v2`).
 
 Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
@@ -38,7 +42,8 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 | `src/engine/engine.ts` | `dealHand` returns `playedTricks: []`; `applyMove` appends on trick completion (see Conventions) |
 | `tests/unit/engine/played-tricks.test.ts` | VC-1700, VC-1701, VC-1771, VC-1773 |
 | `tests/unit/domain/types.test.ts` | `ExpHandState` gained `playedTricks?` (type-equality pin) |
-| `docs/deployment.md` | section 4 ends with the "Rollback limit (card-play model)" paragraph (BR-1707) |
+| `docs/card-play-model.md` | human documentation of the whole feature |
+| `docs/deployment.md` | section 4 ends with the "Rollback limit" and "Release order" paragraphs (BR-1707) |
 | `specs/17-card-play-model.md`, `.review.md`, `-plan.md` | spec, review and plan (committed in Iteration 1) |
 | `specs/17-card-play-model-plan-artifacts/` | this directory |
 
@@ -85,15 +90,15 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
 ## Commands
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:sim` (Iterations 6, 11), `pnpm simulate`, `pnpm eval-bids`, `pnpm eval-plays`.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:sim`, `pnpm simulate`, `pnpm eval-bids`, `pnpm eval-plays`.
 - `pnpm simulate [--preset <id>] [--players <n>] [--games <n>] [--seed <prefix>] [--strategy <name>]`: `--strategy` takes a plain or composite name; unknown -> one stderr line `simulate: Unknown AI strategy "<name>" ...`, exit 1, empty stdout; absent -> seats without `strategy` (`random`).
-- `pnpm test:sim` now also runs, per preset and player count, 200 seeds (`SIM_SEEDS`) of `random+plan-play-v1` and (french-52 presets: argentina-fidepo, gamerules, mexico-bazas) `tree-bid-v1+plan-play-v1`; test names `<preset> <n>p <strategy> seed <i>`, seeds `sim-<preset>-<n>-<strategy>-<i>`; the first 10 seeds of each cell also check determinism and replay. Runtime: see `iterations/06-simulate-sim-suite.md`.
+- `pnpm test:sim` now also runs, per preset and player count, 200 seeds (`SIM_SEEDS`) of `random+plan-play-v1` and (french-52 presets: argentina-fidepo, gamerules, mexico-bazas) `tree-bid-v1+plan-play-v1`; test names `<preset> <n>p <strategy> seed <i>`, seeds `sim-<preset>-<n>-<strategy>-<i>`; the first 10 seeds of each cell also check determinism and replay. Runtime: about 10 min locally (588 s at `ROLLOUT_WORK = 600`; 1,523 s at 4000).
 - `pnpm eval-plays [--preset argentina-fidepo|spain-ludoteka] [--players 3..6] [--games g] [--seed-prefix p]` (defaults: both presets, 3,4,5,6, 1000, `eval-plays`). Invalid arguments: one stderr line `eval-plays: ...`, exit 1, empty stdout. Each cell's block is written to stdout as it finishes; after the tables: `gate: met|not met|not evaluated (partial run)` (FR-1751) and the FR-1753 line. Deterministic except the decision-time column.
 
 ## Known gaps
 
 - `ROLLOUT_WORK = 600` is final and frozen. It is limited by NFR-1701 (simulate ratio 5.36 measured; ratio is about 19 at 4000, 6.8 at 1000, 4.5 at the K floor), not by decision time (p95 is far below 10 ms), so the policy runs with K near its floor of 8 for most mid-hand decisions. A stronger policy would need a cheaper rollout or a relaxed NFR-1701 (new spec).
-- Gate MET (FR-1751), FR-1753 met (+3.2 pp at 5p). Seating (9), docs (10) pending.
+- Gate MET (FR-1751), FR-1753 met (+3.2 pp at 5p). Seating applied, docs written.
 - Golden file (`plan-play-golden.json`) must be regenerated only if the policy intentionally changes (new spec); regenerate with `recordGolden` in `tests/unit/support/plan-play-golden.ts`.
 - `tree-bid-v1` supports only french-52 (FR-1555), so `spain-ludoteka` (spanish-40) runs only `random+plan-play-v1` in the sim suite.
 - No test yet exercises `tableViewFor` / API responses with a hand that has `playedTricks`; existing API tests pass unchanged because views never expose it.

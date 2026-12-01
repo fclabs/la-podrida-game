@@ -112,7 +112,8 @@ src/
   score/       score-engine.ts, formulas.ts
   players/     player.ts, human-player.ts, ai-player.ts, registry.ts,
                strategies/{random,baseline,tree-bid}.ts, features/bid-features.ts,
-               models/{bid-tree-model.ts,bid-tree-v1.json}
+               models/{bid-tree-model.ts,bid-tree-v1.json},
+               policies/{to-bid,plan-play}.ts, tracking/{track,sample}.ts
   state/       game-state-manager.ts, keys.ts, schemas.ts, errors.ts
   storage/     object-store.ts, memory-store.ts, file-store.ts, vercel-blob-store.ts, index.ts (factory)
   service/     game-service.ts, errors.ts, replay.ts, player-view.ts, ai-loop.ts
@@ -123,12 +124,15 @@ scripts/
   simulate.ts  CLI: run N all-AI games and print stats
   generate-data.ts  CLI: record all-AI games as a training dataset (modules in datagen/)
   eval-bids.ts  CLI: compare the bid strategies on the same deals
+  eval-plays.ts  CLI: compare card-play policies on the same deals (paired, with a gate)
   make-bid-fixtures.ts  writes the feature fixture shared with the Python side
 ml/
   bid-model/   offline Python project (uv): extract features, train and export the bid tree
 ```
 
-**The bid AI and the offline pipeline.** AI seats in `argentina-fidepo` games use `tree-bid-v1`, a strategy in the pure `players` layer that bids from a small decision tree stored as a JSON file in the repository (`src/players/models/bid-tree-v1.json`, 286 KB, bundled with the app). The tree is produced offline: `scripts/generate-data.ts` plays seeded all-AI games with a heuristic strategy and records the bids, `ml/bid-model` (Python, scikit-learn) turns them into features and fits the tree, and an export step writes the JSON. The JSON file is the only bridge between the two worlds: the app never runs Python, never imports from `ml/` and never reads the datasets, which are git-ignored under `.data/`. The strategy reads only the player's view, so it cannot see hidden cards, and it makes no random draws, so games stay replayable from the seed and the logged moves. Choosing a bid takes about 2 microseconds, so AI moves stay far inside the request budget of §1.2. Games already stored keep the strategy names in their seats. See [`bid-model.md`](./bid-model.md).
+**The bid AI and the offline pipeline.** AI seats in `argentina-fidepo` games bid with `tree-bid-v1` (and play cards with `plan-play-v1`, see below), a strategy in the pure `players` layer that bids from a small decision tree stored as a JSON file in the repository (`src/players/models/bid-tree-v1.json`, 286 KB, bundled with the app). The tree is produced offline: `scripts/generate-data.ts` plays seeded all-AI games with a heuristic strategy and records the bids, `ml/bid-model` (Python, scikit-learn) turns them into features and fits the tree, and an export step writes the JSON. The JSON file is the only bridge between the two worlds: the app never runs Python, never imports from `ml/` and never reads the datasets, which are git-ignored under `.data/`. The strategy reads only the player's view, so it cannot see hidden cards, and it makes no random draws, so games stay replayable from the seed and the logged moves. Choosing a bid takes about 2 microseconds, so AI moves stay far inside the request budget of §1.2. Games already stored keep the strategy names in their seats. See [`bid-model.md`](./bid-model.md).
+
+**The card-play AI.** AI seats in `argentina-fidepo` play as the composite strategy `tree-bid-v1+plan-play-v1`: the part before the `+` bids, the part after plays cards. `plan-play-v1` is a pure policy in `src/players/policies/` that chooses a card by Monte-Carlo rollouts: it tracks the cards that can still be anywhere (`src/players/tracking/`), draws random consistent deals and plays each candidate card out on them. It needs two things the earlier strategies did not: the hand's completed tricks, which the engine now records in the optional `HandState.playedTricks`, and the engine's legality, trick-winner and scoring rules. The `players` layer may import only `domain`, so `runAiLoop` (in `service`) builds a `PlayKnowledge` object per AI decision that carries the history and those rules as plain functions, and `createAiPlayer` passes it as the fourth argument of `AIStrategy.choose`; no hidden hand is in it. Everything stays deterministic (all random numbers come from the seeded `rng` handed to the policy) and a decision takes about 2 ms at most, inside the request budget of §1.2. Because the hand history is persisted in the strict game schema, the release that adds the field must precede the release that seats the new strategy (rollback limit in [`deployment.md`](./deployment.md) §4). See [`card-play-model.md`](./card-play-model.md).
 
 ---
 

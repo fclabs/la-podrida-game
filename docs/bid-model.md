@@ -6,7 +6,7 @@
 
 The first AI strategy, `random`, picks a uniformly random legal move, bids included. It makes its bid in about 15 % of the hands. The default game now seats a better opponent: **`tree-bid-v1`**, a strategy that decides its bid with a small decision tree and plays its cards with a hand-written rule.
 
-New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v1`. The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` still plays `random` on every seat.
+New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v1+plan-play-v1`: this model's bid with the card-play policy of [`card-play-model.md`](./card-play-model.md). The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
 
 ### 1.1 How a bid is chosen
 
@@ -39,6 +39,8 @@ The exact definitions live in code, in two places that must agree: `src/players/
 ### 1.3 How the cards are played
 
 `tree-bid-v1` plays its cards as the heuristic strategy does when it plays "to its bid" (§2.1): it tries to win tricks while it has taken fewer than it bid, and to lose them once it has taken as many. Card play is not learned.
+
+Seats in new `argentina-fidepo` games no longer play their cards this way: they use the card-play policy `plan-play-v1`, which counts the cards played and plans by simulation, and keep the `tree-bid-v1` bid. The composite is named `tree-bid-v1+plan-play-v1`. The plain `tree-bid-v1` strategy keeps the play rule above and is what stored games with that name use. See [`card-play-model.md`](./card-play-model.md).
 
 ## 2. Where the model came from
 
@@ -219,7 +221,7 @@ The model file holds the tree (arrays indexed by node, as in scikit-learn: for a
 
 - **Trained on `natural` play.** The data shows the tricks a seat takes when it tries to win every trick. The AI plays to its bid, so the model slightly over-predicts. The calibration offsets only correct rounding and regression to the mean _inside_ the `natural` data; they cannot correct this shift. The head-to-head evaluation (§3.2) is the only real check on it.
 - **One preset, one deck.** Trained and measured only on `argentina-fidepo` with the French 52-card deck. Other presets keep `random`; a Spanish-deck card throws `UnsupportedDeckError`.
-- **Card play is still a heuristic.** Only the bid is learned. The play rule does not count cards, remember who is void, or read the other seats' bids.
+- **Card play is not learned.** Only the bid is learned. The plain `tree-bid-v1` play rule does not count cards or remember who is void; the composite `tree-bid-v1+plan-play-v1` does (see [`card-play-model.md`](./card-play-model.md)).
 - **One tree.** No exploration, no retraining on the model's own games, no boosted trees or neural networks. Those are later steps. About 80 % of the generated `natural` rows were not used by the first training.
 - **The three-player dataset is below the intended band.** 29.8 % of 3-player bids were made by `baseline-v1`, just under the 30 % target; it is stable across runs and did not stop the work.
 - **Numbers depend on the machine.** All timings come from one 10-core laptop, partly loaded by other work.
