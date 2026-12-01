@@ -138,6 +138,10 @@
       'top-left top top-right'
       'left center right'
       '. bottom .';
+    /* Fixed height (about 20 % taller than the content): the felt never resizes with its content,
+       and the middle row absorbs the slack so the drop area clears the bottom seat. */
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 360px;
     gap: 4px 16px;
     padding: 10px clamp(16px, 3.2vw, 40px);
     border-radius: 80px;
