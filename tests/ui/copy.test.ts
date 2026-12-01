@@ -35,10 +35,9 @@ describe('COPY (FR texts, verbatim)', () => {
     expect(COPY.skip).toBe('Saltar');
     expect(COPY.handCompleted(0)).toBe('Fin de la mano 1');
     expect(COPY.handCompleted(4)).toBe('Fin de la mano 5');
-    expect(COPY.you).toBe('(vos)');
     expect(COPY.noBid).toBe('—');
     expect(COPY.trumpInDealerHand).toBe('En mano del repartidor');
-    expect(COPY.handLine(2, 28, 3)).toBe('Mano 3 de 28 · 3 cartas');
+    expect(COPY.handLine(2, 28, 2, 3)).toBe('Mano 3 de 28 · Basas 2/3');
   });
 
   it('score sheet: FR-927, FR-928', () => {

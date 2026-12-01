@@ -17,7 +17,7 @@
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-display), 'Playfair Display', Georgia, serif;
-  font-size: 0.85rem;
+  font-size: 1.0625rem;
   white-space: nowrap;
   pointer-events: none;
   transform: translate(-50%, -50%);
@@ -28,7 +28,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  padding: 12px;
+  /* Extra top padding keeps the top seats clear of the hand-line chip on the felt's edge. */
+  padding: 28px 12px 12px;
   border: 3px solid var(--felt-edge);
   border-radius: 24px;
   background: var(--felt);
@@ -49,8 +50,10 @@
 }
 
 .center {
-  /* Never positioned: the trump slot is placed against the felt at every width (FR-1504), so
-     nothing that changes the band or the seats during a hand can move it. */
+  /* Phone: positioned, so the trump slot sits at the left of the discard row, on its own height.
+     The min-height gives the slot room above and below the row of played cards. */
+  position: relative;
+  min-height: 116px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,14 +64,7 @@
 }
 
 .center[data-has-trump='true'] {
-  padding-left: 76px;
-}
-
-.felt:not(:has(.seats > :nth-child(5))) .center[data-has-trump='true'] {
-  /* Phone, up to 4 seats: one row of rivals is far shorter than the human's side, so the felt's
-     centre would sit too close to that row for the slot (about 120 px tall with the dealer line)
-     to clear it. The extra height goes above the band and moves the centre down (FR-1504). */
-  padding-top: 60px;
+  padding-left: 140px;
 }
 
 .cards {
@@ -81,24 +77,32 @@
 }
 
 .trump {
-  /* Phone: the slot sits at the felt's left edge, vertically centred on the felt (FR-1504). The
+  /* Phone: the slot sits at the left edge of the discard row, vertically centred on it. The
      band reserves the slot's width only when the slot exists (`data-has-trump`). */
   --card-w: 53px;
   --card-h: 76px;
 
   position: absolute;
   top: 50%;
-  left: 12px;
+  left: 0;
   z-index: 1;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 72px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  width: max-content;
   font-size: 0.75rem;
   line-height: 1.2;
   text-align: center;
   transform: translateY(-50%);
+}
+
+.trumpCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 72px;
 }
 
 .pile {
@@ -138,8 +142,12 @@
       'top-left top top-right'
       'left center right'
       '. bottom .';
+    /* Fixed height (about 20 % taller than the content): the felt never resizes with its content,
+       and the middle row absorbs the slack so the drop area clears the bottom seat. */
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 360px;
     gap: 4px 16px;
-    padding: 10px clamp(16px, 3.2vw, 40px);
+    padding: 28px clamp(16px, 3.2vw, 40px) 10px;
     border-radius: 80px;
   }
 
@@ -166,6 +174,9 @@
   }
 
   .center {
+    /* Desktop: the trump slot is placed against the felt, not the band (FR-1504). */
+    position: static;
+    min-height: 0;
     grid-area: center;
     order: 0;
   }
@@ -176,15 +187,15 @@
   }
 
   .trump {
-    /* Centre of the slot at 22 % of the felt width and 76 % of its height: the empty bottom-left
+    /* Centre of the slot at 22 % of the felt width and 80 % of its height: the empty bottom-left
        corner, clear of the played cards so it is not mistaken for one of them. */
     --card-w: clamp(53px, 4.95vw, 64px);
     --card-h: calc(var(--card-w) * 1.4375);
 
-    top: 76%;
+    top: 80%;
     left: 22%;
     width: max-content;
-    max-width: 90px;
+    max-width: none;
     transform: translate(-50%, -50%);
   }
 

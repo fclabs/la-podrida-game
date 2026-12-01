@@ -179,7 +179,9 @@ export function eventDelayMs(event: GameEvent): number {
     case 'card-played':
       return 600;
     case 'trick-won':
-    case 'hand-completed':
       return 1200;
+    case 'hand-completed':
+      // The hand-end banner (scores table) stays up for 3 s.
+      return 3000;
   }
 }

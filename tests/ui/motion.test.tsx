@@ -104,7 +104,7 @@ describe('motion classes follow the playing event (FR-1360-FR-1362)', () => {
     expect(motion()).toHaveLength(0);
 
     await flush(1200); // hand-completed -> hand-dealt
-    await flush(1200);
+    await flush(3000);
     expect(motion()).toHaveLength(0);
 
     await flush(600); // bid-made by seat 1: its indicator pops

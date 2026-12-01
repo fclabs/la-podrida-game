@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import type { ScoreBoard } from '@/src/domain/types';
 import { Banner } from './banner';
+import { CardBack } from './card-back';
+import { cardsInDeck } from './cards';
 import { CardView } from './card-view';
 import { COPY } from './copy';
 import type { DisplayModel } from './display';
@@ -19,6 +22,8 @@ interface TableProps {
   bidBar?: ReactNode;
   /** A transient notice, drawn as an overlay on the felt (FR-1334). */
   notice?: ReactNode;
+  /** The adopted view's scoreboard, for the hand banner's points and totals. */
+  scoreboard?: ScoreBoard | null;
 }
 
 /**
@@ -26,7 +31,7 @@ interface TableProps {
  * notice; all out of flow, FR-1334), then the hand region (bid bar and
  * hand) as its sibling after the felt (FR-1307). The last trick is a dialog, not part of the table.
  */
-export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) {
+export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: TableProps) {
   const slots = seatSlots(model.seats.length, model.you ?? 0);
   // The display model has no event kind, only `highlightSeat` while an event plays. A `bid-made`
   // is the one event that highlights a seat with an empty trick and no finished trick in the hand.
@@ -39,6 +44,13 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
   // The trump slot exists for a trump card or, on a dealt no-trump hand, its label (FR-1504).
   const hasTrumpSlot = model.trumpCard !== null || (model.dealt && !model.over);
 
+  const deckLeft = cardsInDeck(
+    deck,
+    model.seats.length,
+    model.handPlan[model.handIndex] ?? 0,
+    model.trumpCard !== null && !model.trumpCardInDealerHand,
+  );
+
   return (
     <section className={styles.table}>
       <div className={styles.felt} data-part="felt">
@@ -47,6 +59,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
             {COPY.handLine(
               model.handIndex,
               model.handPlan.length,
+              model.seats.reduce((sum, s) => sum + (s.bid ?? 0), 0),
               model.handPlan[model.handIndex] ?? 0,
             )}
           </h2>
@@ -57,7 +70,6 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
               key={s.seat}
               seat={s.seat}
               name={s.name}
-              isYou={model.you === s.seat}
               slot={slots[s.seat] ?? 'top'}
               cardCount={s.cardCount}
               bid={s.bid}
@@ -76,16 +88,23 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
           data-part="center"
           data-has-trump={hasTrumpSlot ? 'true' : undefined}
         >
-          {model.trumpCard !== null && (
+          {hasTrumpSlot && (
             <div className={styles.trump} data-part="trump">
-              <span>{COPY.trumpLabel}</span>
-              <CardView card={model.trumpCard} deck={deck} />
-              {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
-            </div>
-          )}
-          {model.trumpCard === null && model.dealt && !model.over && (
-            <div className={styles.trump} data-part="trump">
-              <span>{COPY.noTrump}</span>
+              <div className={styles.trumpCol}>
+                {model.trumpCard !== null ? (
+                  <>
+                    <span>{COPY.trumpLabel}</span>
+                    <CardView card={model.trumpCard} deck={deck} />
+                    {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
+                  </>
+                ) : (
+                  <span>{COPY.noTrump}</span>
+                )}
+              </div>
+              <div className={styles.trumpCol} data-part="deck-pile">
+                <span>{COPY.deckCount(deckLeft)}</span>
+                <CardBack />
+              </div>
             </div>
           )}
 
@@ -101,7 +120,14 @@ export function Table({ model, toAct, deck, hand, bidBar, notice }: TableProps) 
           </div>
         </div>
 
-        {model.banner !== null && <Banner banner={model.banner} seats={model.seats} />}
+        {model.banner !== null && (
+          <Banner
+            banner={model.banner}
+            seats={model.seats}
+            scoreboard={scoreboard}
+            you={model.you}
+          />
+        )}
         {notice}
       </div>
 

@@ -2,6 +2,7 @@
   /* Phone (< 768px): cards wrap in rows and never overlap: a small gap between cards and rows. */
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   margin: 0;
   padding: 0;

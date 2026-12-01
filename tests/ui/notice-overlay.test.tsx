@@ -74,7 +74,7 @@ describe('overlays do not touch the flow (VC-1308, VC-1353)', () => {
     expect(screen.getByText(COPY.handCompleted(0))).toBeTruthy();
     expect(screen.getByText('Aviso')).toBeTruthy();
     // The `Mano N de M` line is an overlay too, inside the felt.
-    expect(felt.contains(screen.getByText(COPY.handLine(0, 2, 2)))).toBe(true);
+    expect(felt.contains(screen.getByText(COPY.handLine(0, 2, 3, 2)))).toBe(true);
   });
 
   it('keeps the hand region after the felt with a last-trick dialog, banner and notice at once', () => {
