@@ -39,8 +39,8 @@ describe('Table (VC-940, FR-925)', () => {
     const view = fixture();
     const { container } = render(<Table model={viewToDisplay(view)} toAct={1} deck="french-52" />);
 
-    expect(screen.getByText('Mano 3 de 28 · 3 cartas')).toBeTruthy();
-    expect(COPY.handLine(2, 28, 3)).toBe('Mano 3 de 28 · 3 cartas');
+    expect(screen.getByText('Mano 3 de 28 · Basas 3/3')).toBeTruthy();
+    expect(COPY.handLine(2, 28, 2, 3)).toBe('Mano 3 de 28 · Basas 2/3');
 
     const seat = (n: number) => container.querySelector<HTMLElement>(`[data-seat="${n}"]`)!;
     expect(within(seat(0)).getByText(`Ana ${COPY.you}`)).toBeTruthy();

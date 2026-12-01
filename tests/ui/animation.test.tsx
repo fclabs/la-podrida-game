@@ -181,7 +181,7 @@ describe('VC-932: the 7-event queue on a 200', () => {
     expect(screen.getByText(COPY.handCompleted(0))).toBeTruthy();
     await flush(1); // t = 6000: next hand dealt, banner gone, hand = adopted yourHand
     expect(screen.queryByText(COPY.handCompleted(0))).toBeNull();
-    expect(screen.getByText(COPY.handLine(1, 3, 2))).toBeTruthy();
+    expect(screen.getByText(COPY.handLine(1, 3, 0, 2))).toBeTruthy();
     expect(screen.getAllByRole('img', { name: '3 de picas' })).toHaveLength(1);
     expect(screen.getAllByRole('img', { name: '4 de diamantes' })).toHaveLength(1);
     expect(seatText(1)).toContain(`${COPY.seatBid}: ${COPY.noBid}`);

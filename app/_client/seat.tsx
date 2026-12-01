@@ -74,7 +74,7 @@ export function Seat(props: SeatProps) {
       </span>
       <span className={styles.stats}>
         <span className={styles.stack} data-part="stack" aria-hidden="true">
-          {cardCount > 0 && <CardBack />}
+          <CardBack />
           <span className={styles.count}>{cardCount}</span>
         </span>
         <span

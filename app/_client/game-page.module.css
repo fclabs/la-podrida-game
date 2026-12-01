@@ -60,6 +60,18 @@
   }
 }
 
+.title {
+  margin: 8px 0 4px;
+  font-family: var(--font-display), 'Playfair Display', Georgia, serif;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.sheetButton {
+  /* Pushed to the right edge of the bar. */
+  margin-left: auto;
+}
+
 .bar {
   /* The bottom margin leaves room for the hand-line chip that straddles the felt's top edge. */
   display: flex;

@@ -11,7 +11,7 @@ import styles from './new-game-page.module.css';
 import { Logo } from './logo';
 import { RulesDialog } from './rules-dialog';
 import { type GameSlot, readSlot, writeSlot } from './slot';
-import { ThemeToggle } from './theme-toggle';
+import { ThemeFooter } from './theme-toggle';
 
 const AI_COUNTS = [2, 3, 4, 5] as const;
 
@@ -69,9 +69,6 @@ function NewGameForm() {
 
   return (
     <main className={`container-narrow ${styles.page}`}>
-      <header className={styles.header}>
-        <ThemeToggle />
-      </header>
       <Logo />
       {continueSlot !== null && !continueSlot.finished && (
         <div className={styles.continue}>
@@ -125,6 +122,7 @@ function NewGameForm() {
       <div className={styles.rules}>
         <RulesDialog />
       </div>
+      <ThemeFooter />
     </main>
   );
 }

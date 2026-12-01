@@ -67,8 +67,9 @@ export const COPY = {
   you: '(vos)',
   noBid: '—',
   trumpInDealerHand: 'En mano del repartidor',
-  handLine: (handIndex: number, handCount: number, cards: number): string =>
-    `Mano ${handIndex + 1} de ${handCount} · ${cards} cartas`,
+  /** `bid` is the tricks asked so far (grows during bidding); `cards` the tricks in the hand. */
+  handLine: (handIndex: number, handCount: number, bid: number, cards: number): string =>
+    `Mano ${handIndex + 1} de ${handCount} · Basas ${bid}/${cards}`,
 
   // Bid bar (FR-1320)
   bidPrompt: 'Tu pedido',

@@ -50,6 +50,7 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
             {COPY.handLine(
               model.handIndex,
               model.handPlan.length,
+              model.seats.reduce((sum, s) => sum + (s.bid ?? 0), 0),
               model.handPlan[model.handIndex] ?? 0,
             )}
           </h2>

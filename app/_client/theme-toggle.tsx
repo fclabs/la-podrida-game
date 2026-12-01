@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { COPY } from './copy';
 import { useClientDeps } from './deps';
+import { ICONS } from './theme-icons';
 import { readTheme, type ThemeChoice, writeTheme } from './theme';
 import styles from './theme-toggle.module.css';
 
@@ -12,7 +13,7 @@ const OPTIONS: readonly { choice: ThemeChoice; label: string }[] = [
   { choice: 'system', label: COPY.themeSystem },
 ];
 
-/** `Claro / Oscuro / Sistema` (FR-1353). First render shows `Sistema`; the stored choice is read after mount (FR-1355). */
+/** Icon buttons `Claro / Oscuro / Sistema` (FR-1353), named by `aria-label`. First render shows `Sistema`; the stored choice is read after mount (FR-1355). */
 export function ThemeToggle() {
   const deps = useClientDeps();
   const [choice, setChoice] = useState<ThemeChoice>('system');
@@ -35,12 +36,36 @@ export function ThemeToggle() {
           key={o.choice}
           type="button"
           className={styles.option}
+          aria-label={o.label}
+          title={o.label}
           aria-pressed={choice === o.choice}
           onClick={() => pick(o.choice)}
         >
-          {o.label}
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            {ICONS[o.choice]}
+          </svg>
         </button>
       ))}
     </div>
+  );
+}
+
+/** The page footer: the theme icons at the bottom right. */
+export function ThemeFooter() {
+  return (
+    <footer className={styles.footer}>
+      <ThemeToggle />
+    </footer>
   );
 }

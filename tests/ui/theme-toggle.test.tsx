@@ -106,8 +106,8 @@ describe('ThemeToggle first render and mount (VC-1352)', () => {
         <ThemeToggle />
       </ClientDepsProvider>,
     );
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Sistema</);
-    expect(html).not.toMatch(/aria-pressed="true"[^>]*>Oscuro</);
+    expect(html).toMatch(/aria-label="Sistema"[^>]*aria-pressed="true"/);
+    expect(html).not.toMatch(/aria-label="Oscuro"[^>]*aria-pressed="true"/);
   });
 
   it('shows the stored choice after mount', async () => {

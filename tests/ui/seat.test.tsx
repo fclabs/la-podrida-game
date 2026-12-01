@@ -86,9 +86,9 @@ describe('Seat (VC-1304)', () => {
     expect(el.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('4');
   });
 
-  it('draws no face-down stack when it holds no cards', () => {
+  it('keeps the face-down card drawing when it holds no cards', () => {
     expect(
       renderSeat({ cardCount: 0 }).querySelector('[data-part="stack"] span[aria-hidden]'),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 });
