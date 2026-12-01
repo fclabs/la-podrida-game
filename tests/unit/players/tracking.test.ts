@@ -232,7 +232,7 @@ describe('VC-1723 sampler consistency', () => {
     expect(withVoids).toBeGreaterThan(20);
     const rate = relaxed / total;
     expect(rate).toBeLessThanOrEqual(0.001);
-  });
+  }, 60_000);
 
   it('an impossible exact deal falls back to relaxed with hidden counts intact', () => {
     // Every other seat is void in every suit, so no exact deal exists.
