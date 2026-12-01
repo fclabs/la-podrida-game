@@ -2,7 +2,7 @@
 
 ## Current state
 
-After Iteration 7 of 10. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). The pure card tracker and deal sampler exist (Iteration 4, `src/players/tracking/`). `plan-play-v1` (Monte-Carlo rollout play policy) is registered (Iteration 5). `pnpm simulate --strategy <name>` and sim-suite coverage of the composites exist (Iteration 6). `pnpm eval-plays` exists (Iteration 7). `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
+After Iteration 8 of 10. `ROLLOUT_WORK = 600` is FINAL and frozen (BR-1701, D-013). The evaluation gate (FR-1751) is MET: `evaluation/eval-plays-default.txt`; so Iteration 9 (seating) proceeds. The engine records every completed trick of a hand in the optional `HandState.playedTricks`, and `runAiLoop` passes every AI decision a `PlayKnowledge` (`ctx.knowledge`), which `createAiPlayer` forwards as the 4th argument of `AIStrategy.choose`; existing strategies ignore it. The `to-bid-v1` play policy and composite strategy names (`<bid>+<play>`, e.g. `tree-bid-v1+to-bid-v1`) exist (Iteration 3). The pure card tracker and deal sampler exist (Iteration 4, `src/players/tracking/`). `plan-play-v1` (Monte-Carlo rollout play policy) is registered (Iteration 5). `pnpm simulate --strategy <name>` and sim-suite coverage of the composites exist (Iteration 6). `pnpm eval-plays` exists (Iteration 7). The full default evaluation, simulate ratio and golden file exist (Iteration 8). `STRATEGY_NAMES` is unchanged (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`).
 
 Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
@@ -21,6 +21,10 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 | `src/players/tracking/` | `track.ts` (`track`, `Tracker`), `sample.ts` (`sampleDeal`, `Deal`, `MAX_ATTEMPTS`), `index.ts` |
 | `tests/unit/support/recorded-views.ts` | `recordMidHandViews(count, seed?)`: real mid-hand `{view, knowledge}` pairs |
 | `tests/unit/players/tracking.test.ts` | VC-1720..VC-1724 |
+| `tests/fixtures/plan-play-golden.json` | 50 recorded plan-play-v1 decisions (VC-1772), `{rolloutWork, decisions[]}` |
+| `tests/unit/players/plan-play-golden.test.ts` | golden replay test (`plan-play-v1 golden decisions (VC-1772)`) |
+| `tests/unit/support/plan-play-golden.ts` | `knowledgeFor` (rebuilds `PlayKnowledge` from stored data), `replayGolden`, `recordGolden` (regenerator) |
+| `specs/17-card-play-model-plan-artifacts/evaluation/` | `eval-plays-default.txt` (default run), `simulate-ratio.txt` |
 | `src/players/policies/plan-play.ts` | `ROLLOUT_WORK`, `rolloutBudget`, `scoreCandidates`, `scoreCandidatesWith` (test hook), `planPlayPolicy` (`plan-play-v1`) |
 | `tests/unit/players/plan-play.test.ts` | VC-1740..VC-1746, VC-1714, VC-1712 final, VC-1710 with plan-play-v1 |
 | `scripts/eval-plays.ts` | `pnpm eval-plays`: paired evaluation (see Public interfaces) |
@@ -60,11 +64,11 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
   Measured relaxed rate: 1 in 100,000 samples (2,000 recorded views x 50) = 0.001 %.
   With `rules.mustFollowSuit === false` no voids/noTrump are inferred (D-007).
 - plan-play-v1 (src/players/policies/plan-play.ts):
-  `ROLLOUT_WORK = 4000` (exported const, PROVISIONAL, tuned in Iteration 8; BR-1701 freezes it when the policy ships). `rolloutBudget(L, R) = clamp(floor(ROLLOUT_WORK / (L*R)), 8, 128)`, pure (L legal cards, R = sum of `view.seats[].cardCount`).
+  `ROLLOUT_WORK = 600` (exported const, FINAL since Iteration 8; frozen by BR-1701; was 4000 provisional). `rolloutBudget(L, R) = clamp(floor(ROLLOUT_WORK / (L*R)), 8, 128)`, pure (L legal cards, R = sum of `view.seats[].cardCount`).
   `scoreCandidates(view, moves, rng, knowledge): { scores: { move: LegalMove; mean: number }[]; samples: Deal[] }`: `scores` in `moves` order, `samples` the K shared deals (the only rng reads, inside `tracker.sample`). `planPlayPolicy.choose`: one move -> returned, no rng; `playedTricks === null` -> `to-bid-v1`; else the first move with the strictly highest mean.
   `scoreCandidatesWith(view, moves, rng, knowledge, rule)` is the test hook with an injectable per-seat rule (type `SeatRule = typeof chooseToBidCard`); the policy and `scoreCandidates` pass `chooseToBidCard`.
   Rollouts use only `knowledge.legalPlays`, `knowledge.trickWinner`, `knowledge.points`; bookkeeping rules in D-008.
-  Measured cost (random-play 3/4/6-player argentina-fidepo games, mid-hand decisions with >= 2 legal moves): mean 1.4 / 1.5 / 1.8 ms, p95 1.9 / 2.0 / 2.3 ms, max 5.3 / 4.8 / 9.2 ms (Node 26, laptop). Iteration 8 retunes.
+  Measured cost (random-play 3/4/6-player argentina-fidepo games, mid-hand decisions with >= 2 legal moves): mean 1.4 / 1.5 / 1.8 ms, p95 1.9 / 2.0 / 2.3 ms, max 5.3 / 4.8 / 9.2 ms (Node 26, laptop). Measured at 4000; at 600 the default run reports p95 0.79-2.23 ms (6p: 1.13 argentina, 0.79 spain).
 - eval-plays (scripts/eval-plays.ts): `runCli(args, io): number`; exports `COMPOSITES`, `playComposite(preset, name, players, games, seedPrefix): {madeRate[], pointsPerSeat[], decisionMs[]}`, `playCell`, `formatCell`, `verdict(cells): string[]`. No new stats helper: the paired interval is `pairedDifference(a, b): {mean, low, high}` exported by `scripts/eval-bids.ts` (sample sd, n-1, mean +- 1.96 sd/sqrt(n)); percentiles use `percentile` from `scripts/lib/stats.ts` (nearest rank). Timing: the script builds its own composite (same routing as the registry's) around the play policy and records `performance.now()` deltas of every play-policy `choose` call (single-move included); the clock exists only in the script. Decision ms is the LAST column of each composite row, so a diff mask is `sed -E 's/[0-9]+\.[0-9][0-9] \/ [0-9]+\.[0-9][0-9]$/T/'`. Measured runtime per cell, `--games 100` (laptop, 3 jobs running concurrently): argentina-fidepo 3p/4p/5p/6p = 220/168/119/90 s; spain-ludoteka = 82/84/71/54 s; total 887 s, so the defaults (1,000 games) take about 2.5 h.
 - Tests build mid-hand views with `recordMidHandViews(count, seed?)` (tests/unit/support/recorded-views.ts): all-AI random games of `argentina-fidepo`, 3..6 players, capturing playing decisions with non-empty `playedTricks` via `recordingStrategy`. Hand-made views: cast a minimal `PlayerView` (see `makeView` in tracking.test.ts) plus `makeStubKnowledge`.
 - Test helper: `recordingStrategy` in `tests/unit/support/record-decisions.ts`.
@@ -88,6 +92,8 @@ Branch: `fedecasta-ai/ai-card-play-bid` (do not switch; never push).
 
 ## Known gaps
 
-- `ROLLOUT_WORK = 4000` is provisional (Iteration 8 tunes it and then freezes it, BR-1701). seating (9), docs (10) pending.
+- `ROLLOUT_WORK = 600` is final and frozen. It is limited by NFR-1701 (simulate ratio 5.36 measured; ratio is about 19 at 4000, 6.8 at 1000, 4.5 at the K floor), not by decision time (p95 is far below 10 ms), so the policy runs with K near its floor of 8 for most mid-hand decisions. A stronger policy would need a cheaper rollout or a relaxed NFR-1701 (new spec).
+- Gate MET (FR-1751), FR-1753 met (+3.2 pp at 5p). Seating (9), docs (10) pending.
+- Golden file (`plan-play-golden.json`) must be regenerated only if the policy intentionally changes (new spec); regenerate with `recordGolden` in `tests/unit/support/plan-play-golden.ts`.
 - `tree-bid-v1` supports only french-52 (FR-1555), so `spain-ludoteka` (spanish-40) runs only `random+plan-play-v1` in the sim suite.
 - No test yet exercises `tableViewFor` / API responses with a hand that has `playedTricks`; existing API tests pass unchanged because views never expose it.

@@ -231,7 +231,7 @@ describe('VC-1740 recorded decisions', () => {
 
 describe('VC-1741 budget and forbidden APIs', () => {
   it('K = clamp(floor(ROLLOUT_WORK / (L x R)), 8, 128)', () => {
-    expect(ROLLOUT_WORK).toBe(4000);
+    expect(ROLLOUT_WORK).toBe(600);
     const clamp = (l: number, r: number) =>
       Math.min(128, Math.max(8, Math.floor(ROLLOUT_WORK / (l * r))));
     for (const [l, r] of [
@@ -247,7 +247,7 @@ describe('VC-1741 budget and forbidden APIs', () => {
       rolloutBudget(3, 30),
       rolloutBudget(8, 48),
       rolloutBudget(2, 2),
-    ]).toEqual([66, 44, 10, 128]);
+    ]).toEqual([10, 8, 8, 128]);
   });
 
   it('the policy and tracker read no clock and no Math.random', () => {

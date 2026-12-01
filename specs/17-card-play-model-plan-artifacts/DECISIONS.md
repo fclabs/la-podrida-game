@@ -66,3 +66,9 @@
 **Context**: Section 7.4 says one decimal but illustrates decision ms as `x.xx`; gate output format is unspecified; the two composites cannot share work (their games diverge at the first play decision).
 **Decision**: Rates, points and differences use one decimal; decision ms uses two (`x.xx / x.xx`, nearest-rank p50/p95). Gate lines: `gate: met (FR-1751)`, `gate: not met (FR-1751; failing: 3p, ...)`, `gate: not evaluated (partial run)`; FR-1753 line likewise. Only the seeds are shared between composites. Each cell block is printed as soon as it finishes.
 **Consequences**: The timing column is last, so masking it is a one-line sed.
+
+## D-013: Final ROLLOUT_WORK = 600, set by NFR-1701  (Iteration 8)
+**Context**: NFR-1700 (decision p95 <= 10 ms) was already met at 4000 (p95 about 2 ms), but NFR-1701 (simulate ratio <= 6) was not: `simulate --players 5 --games 50` measured about 19x at 4000 (58 s vs 3.0 s), 6.8x at 1000 and 4.5x at the K floor (ROLLOUT_WORK <= 250, K = 8 everywhere). 1000-game runs: 700 -> 5.76x (340 s / 59 s).
+**Decision**: ROLLOUT_WORK = 600, the highest round value that keeps the ratio under 6 with margin (measured 5.36x, 320.8 s vs 59.8 s). Frozen (BR-1701). Gate at this value is met, so the lower K does not block seating.
+**Rejected**: 4000 or 8000 (decision time would allow them, but the ratio would be 19x or more; ratio is a Must-level NFR in the spec); 700 (5.76x leaves no margin for machine noise).
+**Consequences**: Eval run takes about 50 min (not 2.5 h). K is near 8-10 for most decisions. Sim-suite runtime shrinks versus Iteration 6. The golden file was recorded at 600.

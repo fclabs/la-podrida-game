@@ -16,8 +16,8 @@ import { chooseToBidCard, toBidPolicy } from './to-bid';
  * `view.seats[].tricksWon`, remaining cards from `view.seats[].cardCount` / `view.yourHand`.
  */
 
-/** Rollout work per decision: `K = clamp(floor(ROLLOUT_WORK / (L x R)), 8, 128)`. Provisional (Iteration 8 tunes it). */
-export const ROLLOUT_WORK = 4000;
+/** Rollout work per decision: `K = clamp(floor(ROLLOUT_WORK / (L x R)), 8, 128)`. Final since spec 17 Iteration 8 (frozen, BR-1701). */
+export const ROLLOUT_WORK = 600;
 
 const MIN_SAMPLES = 8;
 const MAX_SAMPLES = 128;
