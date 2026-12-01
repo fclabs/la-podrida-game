@@ -98,6 +98,7 @@ describe('VC-1710..1712 registry', () => {
       'tree-bid-v1',
       'tree-bid-v1-explore',
       'tree-bid-v2',
+      'tree-bid-v2-explore',
     ]);
     expect(getStrategy('random')).toBe(randomStrategy);
     expect(getStrategy('random')).toBe(getStrategy('random'));
@@ -121,7 +122,7 @@ describe('VC-1710..1712 registry', () => {
     }
   });
 
-  it('VC-1712 datagen rejects a composite name', () => {
+  it('VC-1712 datagen accepts a composite name (since the v3 retraining change) and rejects bad halves', () => {
     const base = [
       '--run-id',
       'x',
@@ -132,9 +133,12 @@ describe('VC-1710..1712 registry', () => {
       '--games',
       '1',
     ];
-    expect(() =>
-      parseRunArgs([...base, '--strategies', 'tree-bid-v1+to-bid-v1,random,random']),
-    ).toThrow(/unknown strategy "tree-bid-v1\+to-bid-v1"/);
+    expect(
+      parseRunArgs([...base, '--strategies', 'tree-bid-v1+to-bid-v1,random,random']).strategies,
+    ).toEqual(['tree-bid-v1+to-bid-v1', 'random', 'random']);
+    expect(() => parseRunArgs([...base, '--strategies', 'tree-bid-v1+nope,random,random'])).toThrow(
+      /unknown strategy "tree-bid-v1\+nope"/,
+    );
   });
 
   it('VC-1710 composite: bid decisions go to the bid strategy, others to the policy, same rng', () => {

@@ -34,6 +34,7 @@ describe('VC-1507 registry', () => {
       'tree-bid-v1',
       'tree-bid-v1-explore',
       'tree-bid-v2',
+      'tree-bid-v2-explore',
     ]);
     expect(getStrategy('random')).toBe(randomStrategy);
     expect(getStrategy('tree-bid-v1').name).toBe('tree-bid-v1');

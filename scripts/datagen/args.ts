@@ -2,7 +2,7 @@
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { DEFAULT_PRESET_ID, PRESET_IDS, getPreset } from '@/src/domain/presets';
-import { STRATEGY_NAMES } from '@/src/players/registry';
+import { PLAY_POLICY_NAMES, STRATEGY_NAMES } from '@/src/players/registry';
 import {
   DEFAULT_GAMES,
   DEFAULT_OUT,
@@ -137,9 +137,19 @@ export function parseRunArgs(argv: readonly string[]): RunOptions {
     if (strategies.some((name) => name === '')) {
       throw new UsageError('--strategies must not contain an empty item');
     }
-    const unknown = strategies.find((name) => !STRATEGY_NAMES.includes(name));
+    const unknown = strategies.find((name) => {
+      const parts = name.split('+');
+      if (parts.length === 1) return !STRATEGY_NAMES.includes(name);
+      return (
+        parts.length !== 2 ||
+        !STRATEGY_NAMES.includes(parts[0]) ||
+        !PLAY_POLICY_NAMES.includes(parts[1])
+      );
+    });
     if (unknown !== undefined) {
-      throw new UsageError(`unknown strategy "${unknown}" (known: ${STRATEGY_NAMES.join(', ')})`);
+      throw new UsageError(
+        `unknown strategy "${unknown}" (known: ${STRATEGY_NAMES.join(', ')}; composite "<strategy>+<play policy>" with play policy ${PLAY_POLICY_NAMES.join(', ')})`,
+      );
     }
   }
 

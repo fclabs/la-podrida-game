@@ -11,6 +11,7 @@ import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
 import { createExploreBidStrategy } from './strategies/explore-bid';
+import { createQExploreBidStrategy } from './strategies/explore-q-bid';
 import { createQBidStrategy } from './strategies/q-bid';
 import { createTreeBidStrategy } from './strategies/tree-bid';
 
@@ -18,6 +19,7 @@ const bidTreeModel = parseBidTreeModel(bidTreeV1);
 const treeBidStrategy = createTreeBidStrategy(bidTreeModel);
 const qBidStrategy = createQBidStrategy(parseBidQModel(bidQV2));
 const exploreBidStrategy = createExploreBidStrategy(bidTreeModel);
+const qExploreBidStrategy = createQExploreBidStrategy(qBidStrategy);
 
 /** Registered strategies by name. A `Map`, so inherited names such as `'constructor'` are never found. */
 const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
@@ -27,6 +29,7 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
   [treeBidStrategy.name, treeBidStrategy],
   [exploreBidStrategy.name, exploreBidStrategy],
   [qBidStrategy.name, qBidStrategy],
+  [qExploreBidStrategy.name, qExploreBidStrategy],
 ]);
 
 /** The registered strategy names (FR-404). Frozen. */

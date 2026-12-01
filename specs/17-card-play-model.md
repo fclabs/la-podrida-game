@@ -25,6 +25,7 @@ Once a seat has bid, it wants the hand to score as many points as possible, whic
 - A rule-based play policy between `to-bid-v1` and `plan-play-v1` (deferred: reconsidered only if the rollout policy fails its gate, FR-1752).
 - Changing bidding, `random`, `baseline-v1`, `baseline-v1-tobid` or `tree-bid-v1` (BR-1701).
 - Composite names in the data generator: `pnpm generate-data --strategies` keeps accepting plain names only (`STRATEGY_NAMES`).
+  - Note (2026-12-01): `pnpm generate-data --strategies` has accepted composite names (`<bid strategy>+<play policy>`) since the v3 bid-model retraining change; the line above describes this spec's original scope.
 - Changing `PlayerView`, the HTTP API, the UI or the engine's rules and events. `buildPlayerView` is untouched.
 - Rank-bound inference (for example "this seat played a low card of the led suit although it had to beat the table, so it holds nothing higher"). Only suit voids and trump voids are inferred (FR-1721).
 - Modeling opponents as anything other than `to-bid` players (BR-1705).
