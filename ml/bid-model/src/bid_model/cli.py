@@ -11,6 +11,7 @@ from typing import NoReturn
 from bid_model.export import DEFAULT_FIXTURE, export_model
 from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
+from bid_model.q_model import export_q, extract_q, train_q
 from bid_model.train import train
 
 __all__ = ["DEFAULT_DATASETS", "build_parser", "main"]
@@ -46,6 +47,26 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument("--out", type=Path, required=True)
     exp.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE)
     exp.add_argument("--smoke", action="store_true")
+    qx = commands.add_parser("q-extract", help="Q model: extract features")
+    qx.add_argument("--run-id", action="append", required=True, dest="run_ids")
+    qx.add_argument("--datasets", type=Path, default=DEFAULT_DATASETS)
+    qx.add_argument("--out", type=Path, required=True)
+    qx.add_argument("--fraction", type=float, default=0.4)
+    qx.add_argument("--seed", type=int, default=1)
+    qt = commands.add_parser("q-train", help="Q model: train gradient-boosted trees")
+    qt.add_argument("--features", type=Path, required=True)
+    qt.add_argument("--out", type=Path, required=True)
+    qt.add_argument("--seed", type=int, default=1)
+    qt.add_argument("--run-id", action="append", default=[], dest="run_ids")
+    qt.add_argument("--max-iter", type=int, default=400)
+    qt.add_argument("--max-leaf-nodes", type=int, default=31)
+    qt.add_argument("--learning-rate", type=float, default=0.08)
+    qt.add_argument("--min-samples-leaf", type=int, default=200)
+    qt.add_argument("--smoke", action="store_true")
+    qe = commands.add_parser("q-export", help="Q model: write the JSON and fixture")
+    qe.add_argument("--model", type=Path, required=True)
+    qe.add_argument("--out", type=Path, required=True)
+    qe.add_argument("--fixture", type=Path, required=True)
     return parser
 
 
@@ -73,6 +94,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"validation_mse={res.validation_mse:.4f} test_mse={res.test_mse:.4f} "
                 f"ratio={res.mse_ratio:.3f}"
             )
+        elif args.command == "q-extract":
+            summary_q = extract_q(
+                args.run_ids, args.datasets, args.out, args.fraction, args.seed
+            )
+            print(f"q-extract: kept {summary_q.rows} of {summary_q.candidates} rows")
+        elif args.command == "q-train":
+            r = train_q(
+                args.features, args.out, args.seed, args.run_ids, args.max_iter,
+                args.max_leaf_nodes, args.learning_rate, args.min_samples_leaf, args.smoke,
+            )  # fmt: skip
+            print(
+                f"q-train: trees={r.iterations} leaves<={r.max_leaf_nodes} "
+                f"validation_mse={r.validation_mse:.3f} test_mse={r.test_mse:.3f} "
+                f"cell_mean_mse={r.baseline_mse:.3f} json_bytes={r.json_bytes}"
+            )
+        elif args.command == "q-export":
+            export_q(args.model, args.out, args.fixture)
+            print(f"q-export: wrote {args.out} and {args.fixture}")
         elif args.command == "export":
             checked = export_model(args.model, args.out, args.fixture, args.smoke)
             print(

@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { CardView } from './card-view';
 import { cardLabel } from './cards';
 import { COPY } from './copy';
-import { playRotationDeg, seatSlots } from './seat-layout';
+import { seatSlots } from './seat-layout';
 import styles from './trick-pile.module.css';
 
 type Play = PlayerView['currentTrick'][number];
@@ -27,10 +27,9 @@ interface TrickPileProps {
 }
 
 /**
- * The current trick (FR-1501): each play sits in a drop spot of the seat that played it, a span
- * with `data-part="seat-drop"` and `data-drop-seat`. CSS places the spot between that seat's box
- * and the felt centre by the seat's slot; the DOM is the same at every width. A play keeps its
- * tilt from `playRotationDeg(seat)` and its accessible name carries the player's name. An empty
+ * The current trick (FR-1501): one line in the middle of the table, plays in order of play from
+ * the left whoever played them. Each play sits in a span with `data-part="seat-drop"` and
+ * `data-drop-seat`; the winning card shows its player's name below. Same at every width. Plays are not tilted. A play's accessible name carries the player's name. An empty
  * trick renders only the visually hidden heading.
  */
 export function TrickPile({
@@ -52,7 +51,11 @@ export function TrickPile({
   // has more than one play, the others are dimmed. An unknown leader marks and dims nothing.
   const known = leader !== null && plays.some((p) => p.seat === leader);
   return (
-    <div className={styles.pile} data-part="pile">
+    <div
+      className={styles.pile}
+      data-part="pile"
+      style={{ '--slots': Math.max(seats.length, 1) } as CSSProperties}
+    >
       <h3 className={styles.title}>{COPY.currentTrickLabel}</h3>
       {plays.map((p, i) => {
         const isLeader = known && p.seat === leader;
@@ -74,7 +77,6 @@ export function TrickPile({
               data-leader={isLeader ? 'true' : undefined}
               data-dimmed={dimmed ? 'true' : undefined}
               data-slot={slots[p.seat] ?? 'top'}
-              style={{ '--rot': `${playRotationDeg(p.seat)}deg` } as CSSProperties}
               role="img"
               aria-label={isLeader ? `${name}${COPY.leaderAriaSuffix}` : name}
             >
@@ -82,6 +84,11 @@ export function TrickPile({
                 <CardView card={p.card} deck={deck} />
               </span>
             </span>
+            {isLeader && (
+              <span className={styles.winner} data-part="winner-name" aria-hidden="true">
+                {nameOf(p.seat)}
+              </span>
+            )}
           </span>
         );
       })}

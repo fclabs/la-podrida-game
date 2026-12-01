@@ -1,19 +1,24 @@
 .pile {
-  /* The play card size is local: smaller than the hand so seats, spots and hand fit on one screen.
-     The pile is a band as wide as the centre; drop spots are absolutely placed inside it. */
-  --card-w: 40px;
-  --card-h: 58px;
-  /* A tilted card (at most 8 degrees) reaches 0.1 of its height beyond its box sideways and 0.06
-     of its width up and down: neighbours stay apart by about twice that. */
-  --spot-gap: calc(var(--card-w) * 0.25);
-  --row-gap: 10px;
-  --edge-top: 0px;
-  --edge: 0px;
+  /* The play card size is local: smaller than the hand so seats, trick and hand fit on one screen.
+     The trick is one line in the middle of the table (same on phone and desktop): plays go in order
+     of play from the left, whoever played them. The band is as wide as a full trick (`--slots`
+     cards), so the first card stays put while the others arrive to its right. */
+  --card-w: 44px;
+  --card-h: 64px;
+  --play-gap: 8px;
+  --name-h: 22px;
 
   position: relative;
-  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--play-gap);
+  box-sizing: content-box;
+  width: calc(var(--slots, 6) * var(--card-w) + (var(--slots, 6) - 1) * var(--play-gap));
+  max-width: 100%;
   min-width: 0;
-  height: calc(var(--card-h) * 2 + var(--row-gap) + var(--edge-top) + var(--edge));
+  height: calc(var(--card-h) + var(--name-h));
+  margin-inline: auto;
 }
 
 .title {
@@ -27,51 +32,31 @@
 }
 
 .drop {
-  /* One seat's drop spot (FR-1501/FR-1502): a card-sized box placed by the seat's slot, the same
-     arrangement as the seats: top row, left and right at the sides, the human at the bottom. */
-  position: absolute;
-  display: block;
+  /* One play and, under the winning card, the name of whoever played it. */
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   width: var(--card-w);
-  height: var(--card-h);
 }
 
-.drop[data-slot='bottom'] {
-  bottom: var(--edge);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.drop[data-slot='top'] {
-  top: var(--edge-top);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.drop[data-slot='top-left'] {
-  top: var(--edge-top);
-  left: calc(50% - var(--card-w) * 1.5 - var(--spot-gap));
-}
-
-.drop[data-slot='top-right'] {
-  top: var(--edge-top);
-  left: calc(50% + var(--card-w) * 0.5 + var(--spot-gap));
-}
-
-.drop[data-slot='left'] {
-  top: calc(50% - var(--card-h) / 2);
-  left: 0;
-}
-
-.drop[data-slot='right'] {
-  top: calc(50% - var(--card-h) / 2);
-  right: 0;
+.winner {
+  max-width: calc(var(--card-w) + 24px);
+  overflow: hidden;
+  color: var(--text-on-felt, #ffffff);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .play {
-  /* The single wrapper of one play; the leader mark attaches here. A deterministic tilt only. */
+  /* The single wrapper of one play; the leader mark attaches here. No tilt. */
   position: relative;
   display: block;
-  transform: rotate(var(--rot, 0deg));
 }
 
 .face {
@@ -84,12 +69,8 @@
 }
 
 .play[data-leader='true'] {
-  /* FR-1505: two-tone ring, no animation. Inner line against the card face, outer ring against
-     the felt (one colour cannot meet 3:1 against both in the light theme). */
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 2px var(--leader-edge),
-    0 0 0 5px var(--leader);
+  /* FR-1505: the winning card gets a yellow face instead of a ring; no animation. */
+  --card-face: color-mix(in srgb, var(--leader) 65%, white);
 }
 
 .entering .face {
@@ -141,13 +122,9 @@
 
 @media (min-width: 768px) {
   .pile {
-    /* Fluid between 48 px (768 wide) and 58 px (1280 wide): one breakpoint only. */
-    --card-w: clamp(48px, 4.5vw, 58px);
+    /* Fluid between 53 px (768 wide) and 64 px (1280 wide): one breakpoint only. */
+    --card-w: clamp(53px, 4.95vw, 64px);
     --card-h: calc(var(--card-w) * 1.4375);
-    /* The top row and the human's spot also clear the seat boxes around the band (the tilt reaches
-       3.6 px up or down). */
-    --row-gap: 12px;
-    --edge-top: 4px;
-    --edge: 6px;
+    --play-gap: 12px;
   }
 }

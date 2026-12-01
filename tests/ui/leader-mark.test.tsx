@@ -151,7 +151,7 @@ describe('Table', () => {
     const { container } = render(<Table model={model} toAct={1} deck="french-52" />);
     expect(marked(container).map((e) => e.dataset.playSeat)).toEqual(['1']);
     expect(container.querySelector('[data-seat="1"][data-highlight="true"]')).not.toBeNull();
-    expect(screen.getByText(COPY.turnMarker)).toBeTruthy();
+    expect(document.querySelector('[data-turn="true"]')).not.toBeNull();
   });
 });
 
@@ -273,8 +273,8 @@ describe('leader tokens (VC-1522)', () => {
       path.resolve(__dirname, '../../app/_client/trick-pile.module.css'),
       'utf8',
     );
-    expect(css).toContain('var(--leader)');
-    expect(css).toContain('var(--leader-edge)');
+    expect(css).toContain('--card-face: color-mix(in srgb, var(--leader)');
+    expect(css).not.toContain('box-shadow');
     expect(css).not.toMatch(/\.tag\b/);
     expect(light['--highlight']).toBe('#ffe9a8');
     expect(dark['--highlight']).toBe('#4a3d12');

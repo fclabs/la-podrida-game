@@ -1,4 +1,5 @@
 .seat {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -26,6 +27,19 @@
 .highlight {
   background: var(--highlight);
   box-shadow: 0 0 0 3px var(--text);
+}
+
+.turn {
+  /* The seat that must act: a white ring thicker than the bid highlight's. */
+  box-shadow: 0 0 0 5px var(--text);
+}
+
+.who {
+  /* Avatar and name side by side, the same for every seat. */
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .avatar {
@@ -72,6 +86,13 @@
   white-space: nowrap;
 }
 
+.stats {
+  /* Card count and won / bid on one row, the indicator to the right of the count. */
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .stack {
   display: inline-flex;
   align-items: center;
@@ -89,17 +110,47 @@
   font-variant-numeric: tabular-nums;
 }
 
+.indicator[data-result='met'],
+.indicator[data-result='unmet'] {
+  /* Once play starts: a slightly rounded square with won / bid; green when met, yellow if not. */
+  min-width: 2.6em;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.indicator[data-result='met'] {
+  background: #1f6f4a;
+  color: #ffffff;
+}
+
+.indicator[data-result='unmet'] {
+  background: #ffc928;
+  color: #000000;
+}
+
 .pop {
   /* FR-1362 / NFR-1306: scale 1 -> 1.15 -> 1 in 280 ms (transform only). */
   animation: bidPop 280ms ease-in-out;
 }
 
-.badge {
-  padding: 0 6px;
-  border-radius: 4px;
+.dealer {
+  /* Dealer mark: an "R" in an accent-green circle straddling the seat's top-left corner, so it
+     stays clear of the avatar. */
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 @keyframes bidPop {

@@ -1,17 +1,15 @@
 .cards {
-  /* Phone (< 768px): cards wrap in rows; each card overlaps its neighbour by 10px and each row the
-     previous by 34px, so every card keeps a visible area of at least 46 x 46px (FR-1308, BR-1307).
-     The container padding cancels the negative margins of the first card and the first row. */
+  /* Phone (< 768px): cards wrap in rows and never overlap: a small gap between cards and rows. */
   display: flex;
   flex-wrap: wrap;
-  gap: 0;
+  gap: 6px;
   margin: 0;
-  padding: 34px 0 0 10px;
+  padding: 0;
   list-style: none;
 }
 
 .cards > li {
-  margin: -34px 0 0 -10px;
+  margin: 0;
 }
 
 /* Desktop: one centered row; items shrink (cards overlap) only when the row does not fit. */

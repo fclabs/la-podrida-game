@@ -26,6 +26,28 @@ function renderSeat(over: Partial<typeof base> = {}) {
   return container.querySelector<HTMLElement>('[data-seat]')!;
 }
 
+describe('Seat indicator result', () => {
+  const result = (el: HTMLElement) =>
+    el.querySelector('[data-part="indicator"]')?.getAttribute('data-result');
+
+  it('is neutral until play starts, then met (green) or unmet (yellow)', () => {
+    expect(result(renderSeat({ bid: 1, tricksWon: 1 }))).toBe('none');
+  });
+
+  it('marks met when won equals bid, unmet otherwise, during play', () => {
+    const { container } = render(
+      <ul>
+        <Seat {...base} bid={2} tricksWon={2} playing />
+        <Seat {...base} seat={1} bid={2} tricksWon={1} playing />
+      </ul>,
+    );
+    const marks = [...container.querySelectorAll('[data-part="indicator"]')].map((e) =>
+      e.getAttribute('data-result'),
+    );
+    expect(marks).toEqual(['met', 'unmet']);
+  });
+});
+
 describe('Seat (VC-1304)', () => {
   it('shows tricksWon / bid and the accessible name', () => {
     const el = renderSeat({ bid: 12, tricksWon: 1 });
@@ -52,8 +74,8 @@ describe('Seat (VC-1304)', () => {
     expect(el.getAttribute('aria-label')).toBe(
       'Fede (vos), Pedido: 3, Bazas: 0, Cartas: 12, Repartidor, Turno',
     );
-    expect(screen.getByText(COPY.dealerMarker)).toBeTruthy();
-    expect(screen.getByText(COPY.turnMarker)).toBeTruthy();
+    expect(screen.getByRole('img', { name: COPY.dealerMarker }).textContent).toBe('R');
+    expect(document.querySelector('[data-turn="true"]')).not.toBeNull();
   });
 
   it('rivals have no (vos); the avatar is the first letter, the slot is exposed', () => {

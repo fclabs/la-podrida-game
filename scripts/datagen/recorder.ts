@@ -34,6 +34,7 @@ export interface Recorder {
 function playModeOf(strategy: string, view: PlayerView, seat: number): 'natural' | 'to-bid' | null {
   if (strategy === 'baseline-v1') return playMode(view.gameId, view.handIndex, seat);
   if (strategy === 'baseline-v1-tobid') return 'to-bid';
+  if (strategy === 'tree-bid-v1-explore' || strategy === 'tree-bid-v2') return 'to-bid';
   return null;
 }
 

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DECISION_COLUMNS",
+    "Q_DECISION_COLUMNS",
     "EXPECTED_GENERATOR_VERSION",
     "EXPECTED_SCHEMA_VERSION",
     "BidModelError",
@@ -117,15 +118,26 @@ def verify_run(run: Run) -> None:
             )
 
 
-def read_bid_rows(path: Path) -> pl.DataFrame:
+Q_DECISION_COLUMNS: Final[dict[str, Any]] = {
+    **DECISION_COLUMNS,
+    "hand_bid": pl.Int64,
+    "hand_points": pl.Int64,
+}
+
+
+def read_bid_rows(
+    path: Path, columns: dict[str, Any] = DECISION_COLUMNS
+) -> pl.DataFrame:
     """One decisions shard as its ``bid`` rows (allow-listed columns only)."""
-    schema: SchemaDict = dict(DECISION_COLUMNS)
+    schema: SchemaDict = dict(columns)
     data = gzip.decompress(path.read_bytes())
     frame = pl.read_ndjson(data, schema=schema)
     return frame.filter(pl.col("decision_type") == "bid")
 
 
-def iter_bid_shards(run: Run) -> Iterator[tuple[int, pl.DataFrame]]:
+def iter_bid_shards(
+    run: Run, columns: dict[str, Any] = DECISION_COLUMNS
+) -> Iterator[tuple[int, pl.DataFrame]]:
     """Yields ``(shard, bid rows)`` one shard at a time (NFR-1502)."""
     for shard, path, _sha in run.decision_files:
-        yield shard, read_bid_rows(path)
+        yield shard, read_bid_rows(path, columns)

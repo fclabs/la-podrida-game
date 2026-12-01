@@ -24,6 +24,8 @@ interface SeatProps {
   bid: number | null;
   tricksWon: number;
   isDealer: boolean;
+  /** Every bid is in: the indicator shows whether the seat is on target. */
+  playing?: boolean;
   isTurn: boolean;
   highlighted: boolean;
   /** A `bid-made` event for this seat is playing: its indicator pops (FR-1362). */
@@ -41,16 +43,19 @@ export function Seat(props: SeatProps) {
     bid,
     tricksWon,
     isDealer,
+    playing = false,
     isTurn,
     highlighted,
     popping,
   } = props;
   const flags = [...(isDealer ? [COPY.dealerMarker] : []), ...(isTurn ? [COPY.turnMarker] : [])];
+  const result = !playing ? 'none' : tricksWon === bid ? 'met' : 'unmet';
   return (
     <li
       data-seat={seat}
       data-slot={slot}
       data-highlight={highlighted ? 'true' : undefined}
+      data-turn={isTurn ? 'true' : 'false'}
       aria-label={COPY.seatAria(
         isYou ? `${name} ${COPY.you}` : name,
         bid,
@@ -58,26 +63,34 @@ export function Seat(props: SeatProps) {
         cardCount,
         flags,
       )}
-      className={`${styles.seat} ${highlighted ? styles.highlight : ''}`}
+      className={`${styles.seat} ${highlighted ? styles.highlight : ''} ${isTurn ? styles.turn : ''}`}
     >
-      <Avatar seat={seat} name={name} />
-      <span className={styles.name}>
-        {name}
-        {isYou ? ` ${COPY.you}` : ''}
+      <span className={styles.who}>
+        <Avatar seat={seat} name={name} />
+        <span className={styles.name}>
+          {name}
+          {isYou ? ` ${COPY.you}` : ''}
+        </span>
       </span>
-      <span className={styles.stack} data-part="stack" aria-hidden="true">
-        {cardCount > 0 && <CardBack />}
-        <span className={styles.count}>{cardCount}</span>
+      <span className={styles.stats}>
+        <span className={styles.stack} data-part="stack" aria-hidden="true">
+          {cardCount > 0 && <CardBack />}
+          <span className={styles.count}>{cardCount}</span>
+        </span>
+        <span
+          className={`${styles.indicator} ${popping ? styles.pop : ''}`}
+          data-part="indicator"
+          data-result={result}
+          data-motion={popping ? 'pop' : undefined}
+        >
+          {COPY.seatIndicator(tricksWon, bid)}
+        </span>
       </span>
-      <span
-        className={`${styles.indicator} ${popping ? styles.pop : ''}`}
-        data-part="indicator"
-        data-motion={popping ? 'pop' : undefined}
-      >
-        {COPY.seatIndicator(tricksWon, bid)}
-      </span>
-      {isDealer && <span className={styles.badge}>{COPY.dealerMarker}</span>}
-      {isTurn && <span className={styles.badge}>{COPY.turnMarker}</span>}
+      {isDealer && (
+        <span className={styles.dealer} role="img" aria-label={COPY.dealerMarker}>
+          {COPY.dealerInitial}
+        </span>
+      )}
     </li>
   );
 }
