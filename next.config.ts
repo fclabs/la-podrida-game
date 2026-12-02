@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Self-contained server bundle for the Docker image (`.next/standalone`); harmless on Vercel.
+  output: process.env.DOCKER_BUILD ? 'standalone' : undefined,
   // Stop `next dev` from writing an untracked AGENTS.md into the repo root.
   agentRules: false,
   // Dev only: hosts (e.g. a LAN IP) allowed to load `/_next/` dev resources, comma-separated in
