@@ -1,7 +1,7 @@
 // eval-plays (spec 17 VC-1750, VC-1754, FR-1751, FR-1753). Drives `runCli` in process.
 import { describe, expect, it } from 'vitest';
 import { pairedDifference } from '@/scripts/eval-bids';
-import { type Cell, runCli, verdict } from '@/scripts/eval-plays';
+import { type Cell, compositesFor, runCli, verdict } from '@/scripts/eval-plays';
 
 function run(args: string[]): { code: number; out: string; err: string } {
   let out = '';
@@ -134,6 +134,165 @@ describe('--bid selects the argentina-fidepo bid model', () => {
       const implicit = run(base);
       expect(mask(explicit.out)).toBe(mask(implicit.out));
       expect(implicit.out).toContain('baseline: tree-bid-v1+to-bid-v1');
+    },
+    TIMEOUT,
+  );
+});
+
+describe('spec 19 pair, ablations and ESS (VC-1910, VC-1912, VC-1913)', () => {
+  const iv = (mean: number, low: number) => ({ mean, low, high: mean + (mean - low) });
+  const cell = (players: number, made: number, pointsLow: number): Cell =>
+    ({
+      preset: 'argentina-fidepo',
+      players,
+      games: 1,
+      madeDiff: iv(made, made - 0.01),
+      pointsDiff: iv(1, pointsLow),
+    }) as Cell;
+  const pair = { baseline: 'plan-play-v1', candidate: 'plan-play-v2' };
+
+  it('compositesFor builds the named pair; Spain keeps random', () => {
+    expect(
+      compositesFor('argentina-fidepo', 'tree-bid-v3', 'plan-play-v1', 'plan-play-v2'),
+    ).toEqual({
+      baseline: 'tree-bid-v3+plan-play-v1',
+      candidate: 'tree-bid-v3+plan-play-v2',
+    });
+    expect(compositesFor('spain-ludoteka', 'tree-bid-v3', 'plan-play-v1', 'plan-play-v2')).toEqual({
+      baseline: 'random+plan-play-v1',
+      candidate: 'random+plan-play-v2',
+    });
+    expect(compositesFor('argentina-fidepo')).toEqual({
+      baseline: 'tree-bid-v1+to-bid-v1',
+      candidate: 'tree-bid-v1+plan-play-v1',
+    });
+  });
+
+  it('non-default pair reads FR-1906, has no FR-1753 line, keeps the bid suffix', () => {
+    const met = [3, 4, 5, 6].map((n) => cell(n, 0.02, 0.5));
+    expect(verdict(met, 'tree-bid-v3', pair)).toEqual(['gate: met (FR-1906) [bid: tree-bid-v3]']);
+    const bad = [cell(3, 0.02, 0), cell(4, -0.001, 0.5), cell(5, 0.01, 0.5), cell(6, 0.02, 0.5)];
+    expect(verdict(bad, 'tree-bid-v1', pair)).toEqual(['gate: not met (FR-1906; failing: 3p, 4p)']);
+    expect(verdict([cell(4, 0.02, 0.5)], 'tree-bid-v1', pair)).toEqual([
+      'gate: not evaluated (partial run)',
+    ]);
+    expect(verdict(met, 'tree-bid-v1', { ...pair, ablate: 'rules' })).toEqual([
+      'gate: not evaluated (ablation)',
+    ]);
+  });
+
+  it.each([
+    [['--baseline', 'nope'], 'eval-plays: unknown play policy nope\n'],
+    [['--candidate', 'plan-play-v3'], 'eval-plays: unknown play policy plan-play-v3\n'],
+    [
+      ['--ablate', 'both', '--candidate', 'plan-play-v2'],
+      'eval-plays: --ablate must be rules or weights and needs --candidate plan-play-v2\n',
+    ],
+    [
+      ['--ablate', 'rules', '--candidate', 'plan-play-v1'],
+      'eval-plays: --ablate must be rules or weights and needs --candidate plan-play-v2\n',
+    ],
+    [
+      ['--ablate', 'rules'],
+      'eval-plays: --ablate must be rules or weights and needs --candidate plan-play-v2\n',
+    ],
+  ])('%j prints its message, exit 1, nothing on stdout, no game played', (args, message) => {
+    const r = run(args);
+    expect(r.code).toBe(1);
+    expect(r.out).toBe('');
+    expect(r.err).toBe(message);
+  });
+
+  it(
+    'baseline equal to candidate: both rates, interval containing 0, gate not met (FR-1906)',
+    () => {
+      const r = run([
+        '--preset',
+        'argentina-fidepo',
+        '--players',
+        '3',
+        '--games',
+        '2',
+        '--seed-prefix',
+        's',
+        '--baseline',
+        'plan-play-v1',
+        '--candidate',
+        'plan-play-v1',
+      ]);
+      expect(r.code).toBe(0);
+      const lines = r.out.trimEnd().split('\n');
+      expect(lines[0]).toBe(
+        'preset: argentina-fidepo  players: 3  games: 2  baseline: tree-bid-v1+plan-play-v1',
+      );
+      expect(lines[2]).toMatch(/^tree-bid-v1\+plan-play-v1 .*\d+\.\d\d \/ \d+\.\d\d$/);
+      expect(lines[3]).toMatch(/\+0\.0 pp \[\+0\.0, \+0\.0\]\s+\+0\.0 \[\+0\.0, \+0\.0\]\s+\d/);
+      // Partial run (3 players only); the criterion itself is covered by the verdict tests.
+      expect(lines.at(-1)).toBe('gate: not evaluated (partial run)');
+      expect(r.out).not.toContain('FR-1753');
+      expect(r.out).not.toContain('ess:');
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'candidate plan-play-v2 prints the gate line then ess; --players 4 is a partial run',
+    () => {
+      const r = run([
+        '--preset',
+        'argentina-fidepo',
+        '--players',
+        '4',
+        '--games',
+        '1',
+        '--seed-prefix',
+        's',
+        '--bid',
+        'tree-bid-v3',
+        '--baseline',
+        'plan-play-v1',
+        '--candidate',
+        'plan-play-v2',
+      ]);
+      expect(r.code).toBe(0);
+      const lines = r.out.trimEnd().split('\n');
+      expect(lines[0]).toBe(
+        'preset: argentina-fidepo  players: 4  games: 1  baseline: tree-bid-v3+plan-play-v1',
+      );
+      expect(lines[3]).toMatch(/^tree-bid-v3\+plan-play-v2 /);
+      expect(lines.at(-2)).toBe('gate: not evaluated (partial run) [bid: tree-bid-v3]');
+      expect(lines.at(-1)).toMatch(/^ess: \d+\.\d$/);
+    },
+    TIMEOUT,
+  );
+
+  it.each([
+    ['rules', /^ess: \d+\.\d$/],
+    ['weights', /^ess: n\/a$/],
+  ])(
+    '--ablate %s prints gate not evaluated (ablation) and an ess line',
+    (ablate, essRe) => {
+      const r = run([
+        '--preset',
+        'argentina-fidepo',
+        '--players',
+        '3',
+        '--games',
+        '1',
+        '--seed-prefix',
+        's',
+        '--baseline',
+        'plan-play-v1',
+        '--candidate',
+        'plan-play-v2',
+        '--ablate',
+        ablate,
+      ]);
+      expect(r.code).toBe(0);
+      const lines = r.out.trimEnd().split('\n');
+      expect(lines[0]).toContain(`  ablate: ${ablate}`);
+      expect(lines.at(-2)).toBe('gate: not evaluated (ablation)');
+      expect(lines.at(-1)).toMatch(essRe);
     },
     TIMEOUT,
   );

@@ -1,7 +1,7 @@
 import { cardId, type Card } from '@/src/domain/cards';
 import { buildDeck } from '@/src/domain/decks';
 import type { PlayerView, PlayKnowledge, Rng, TrickPlay } from '@/src/domain/types';
-import { chooseRolloutV2Card } from '@/src/players/policies/rollout-v2';
+import { chooseRolloutV2Card, type RolloutV2Context } from '@/src/players/policies/rollout-v2';
 import type { Deal } from './sample';
 
 /*
@@ -35,12 +35,15 @@ interface Observed {
  * seat's reconstructed hand. Needs `knowledge.playedTricks`, `view.currentTrick` (the current trick
  * is index `playedTricks.length`) and `view.seats[].bid` (`null` counts as 0). With no observed
  * opponent play the result is 0. A `null` `playedTricks` is treated as no completed tricks.
+ * `rule` is the seat rule the likelihood assumes (default `chooseRolloutV2Card`; the `rules`
+ * ablation of `plan-play-v2` passes a `to-bid-v1` rule).
  */
 export function logWeight(
   deal: Deal,
   view: PlayerView,
   knowledge: PlayKnowledge,
   eps: number,
+  rule: (ctx: RolloutV2Context) => Card = chooseRolloutV2Card,
 ): number {
   const completed = knowledge.playedTricks ?? [];
   const tricks: TrickPlay[][] = [...completed.map((tr) => tr.plays), view.currentTrick];
@@ -74,7 +77,7 @@ export function logWeight(
     for (let u = 0; u < t; u += 1) for (const play of tricks[u]) playedIds.add(cardId(play.card));
     for (const play of playsBefore) playedIds.add(cardId(play.card));
     const legal = knowledge.legalPlays(hand, playsBefore);
-    const best = chooseRolloutV2Card({
+    const best = rule({
       legal,
       hand,
       trickPlays: playsBefore,

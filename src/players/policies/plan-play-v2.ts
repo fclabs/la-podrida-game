@@ -3,8 +3,8 @@ import { buildDeck } from '@/src/domain/decks';
 import type { LegalMove, PlayerView, PlayKnowledge, Rng, TrickPlay } from '@/src/domain/types';
 import type { PlayPolicy } from '../player';
 import { EPS, logWeight, POOL_FACTOR, resample, track, type Deal } from '../tracking';
-import { chooseRolloutV2Card } from './rollout-v2';
-import { toBidPolicy } from './to-bid';
+import { chooseRolloutV2Card, type RolloutV2Context as RuleContext } from './rollout-v2';
+import { chooseToBidCard, toBidPolicy } from './to-bid';
 
 /*
  * `plan-play-v2` (spec 19 FR-1901..1904): Monte-Carlo rollouts like `plan-play-v1`, with three
@@ -78,8 +78,27 @@ function remove(hand: Card[], card: Card): void {
   hand.splice(i, 1);
 }
 
-/** The straightforward rollout loop (the shape the reference oracle also has). */
-export const rolloutV2Straight: RolloutV2Fn = (view, knowledge, deals, candidates, ctx) => {
+/** The seat rule used in rollouts and in the likelihood. */
+export type SeatRule = (ctx: RuleContext) => Card;
+
+/** `to-bid-v1`'s card choice as a seat rule (the `rules` ablation). */
+const toBidRule: SeatRule = (c) =>
+  chooseToBidCard(c.legal, c.trickPlays, c.trumpSuit, c.deck, c.bid, c.tricksWon);
+
+/** The straightforward rollout loop (the shape the reference oracle also has), for a seat rule. */
+export function makeRolloutStraight(rule: SeatRule): RolloutV2Fn {
+  return (view, knowledge, deals, candidates, ctx) =>
+    rolloutStraight(view, knowledge, deals, candidates, ctx, rule);
+}
+
+function rolloutStraight(
+  view: PlayerView,
+  knowledge: PlayKnowledge,
+  deals: readonly Deal[],
+  candidates: readonly Card[],
+  ctx: RolloutV2Context,
+  rule: SeatRule,
+): number[] {
   const { me, players: n, bids, tricksSoFar, deckCards } = ctx;
   const { deck, trumpSuit, legalPlays, trickWinner, points } = knowledge;
   const totals = new Array<number>(candidates.length).fill(0);
@@ -103,7 +122,7 @@ export const rolloutV2Straight: RolloutV2Fn = (view, knowledge, deals, candidate
         while (plays.length < n) {
           const hand = hands[seat];
           const legal = legalPlays(hand, plays);
-          const chosen = chooseRolloutV2Card({
+          const chosen = rule({
             legal,
             hand,
             trickPlays: plays,
@@ -129,7 +148,20 @@ export const rolloutV2Straight: RolloutV2Fn = (view, knowledge, deals, candidate
     }
   }
   return totals.map((t) => t / deals.length);
-};
+}
+
+/** The straightforward rollout loop with `rollout-v2` at every seat. */
+export const rolloutV2Straight: RolloutV2Fn = makeRolloutStraight(chooseRolloutV2Card);
+
+/** Experiment switches of `plan-play-v2` (spec 19 FR-1908). Not registered names. */
+export interface PlanPlayV2Options {
+  /** `'v2'` (default): `rollout-v2` in rollouts and likelihood; `'to-bid'`: `to-bid-v1`'s rule in both. */
+  rules?: 'v2' | 'to-bid';
+  /** `false`: draw exactly K proposals from the tracker (no pool, no weights, no resampling rng call). */
+  weights?: boolean;
+  /** Receives the effective sample size of each weighted decision (the `ess` `resample` returns). */
+  onEss?: (ess: number) => void;
+}
 
 /**
  * Scores each legal move by its mean rollout score over K importance-resampled deals (FR-1903).
@@ -141,6 +173,7 @@ export function scoreCandidatesWith(
   rng: Rng,
   knowledge: PlayKnowledge,
   rollout: RolloutV2Fn,
+  options: Pick<PlanPlayV2Options, 'weights' | 'onEss'> & { rule?: SeatRule } = {},
 ): CandidateScores {
   const me = view.you;
   if (me === null) throw new Error('plan-play-v2: view.you is null');
@@ -162,10 +195,18 @@ export function scoreCandidatesWith(
   const tracker = track(view, knowledge);
 
   // M proposals, weighted by the plays already seen, resampled to K (spec 19 §7.2).
-  const pool: Deal[] = [];
-  for (let i = 0; i < POOL_FACTOR * k; i += 1) pool.push(tracker.sample(rng));
-  const logWeights = pool.map((deal) => logWeight(deal, view, knowledge, EPS));
-  const samples = resample(pool, logWeights, k, rng).deals;
+  let samples: Deal[];
+  if (options.weights === false) {
+    samples = [];
+    for (let i = 0; i < k; i += 1) samples.push(tracker.sample(rng));
+  } else {
+    const pool: Deal[] = [];
+    for (let i = 0; i < POOL_FACTOR * k; i += 1) pool.push(tracker.sample(rng));
+    const logWeights = pool.map((deal) => logWeight(deal, view, knowledge, EPS, options.rule));
+    const resampled = resample(pool, logWeights, k, rng);
+    options.onEss?.(resampled.ess);
+    samples = resampled.deals;
+  }
 
   const playedIds = new Set<string>();
   for (const trick of knowledge.playedTricks ?? []) {
@@ -200,16 +241,44 @@ export function scoreCandidates(
   return scoreCandidatesWith(view, moves, rng, knowledge, rolloutV2Straight);
 }
 
+function makePolicy(
+  name: string,
+  score: (
+    view: PlayerView,
+    moves: readonly LegalMove[],
+    rng: Rng,
+    knowledge: PlayKnowledge,
+  ) => CandidateScores,
+): PlayPolicy {
+  return {
+    name,
+    choose(view, moves, rng, knowledge) {
+      if (moves.length === 0) throw new Error('plan-play-v2: no legal move');
+      if (moves.length === 1) return moves[0];
+      if (knowledge.playedTricks === null) return toBidPolicy.choose(view, moves, rng, knowledge);
+      const { scores } = score(view, moves, rng, knowledge);
+      let best = scores[0];
+      for (const s of scores) if (s.mean > best.mean) best = s;
+      return best.move;
+    },
+  };
+}
+
+/**
+ * A `plan-play-v2` policy with optional experiment switches (FR-1908). With no options it is the
+ * full policy. Ablated policies are never registered; `onEss` is a measurement hook only.
+ */
+export function createPlanPlayV2Policy(options: PlanPlayV2Options = {}): PlayPolicy {
+  const rule: SeatRule = options.rules === 'to-bid' ? toBidRule : chooseRolloutV2Card;
+  const rollout = makeRolloutStraight(rule);
+  return makePolicy('plan-play-v2', (view, moves, rng, knowledge) =>
+    scoreCandidatesWith(view, moves, rng, knowledge, rollout, {
+      rule,
+      weights: options.weights,
+      onEss: options.onEss,
+    }),
+  );
+}
+
 /** The `plan-play-v2` play policy (FR-1901..1904). */
-export const planPlayV2Policy: PlayPolicy = {
-  name: 'plan-play-v2',
-  choose(view, moves, rng, knowledge) {
-    if (moves.length === 0) throw new Error('plan-play-v2: no legal move');
-    if (moves.length === 1) return moves[0];
-    if (knowledge.playedTricks === null) return toBidPolicy.choose(view, moves, rng, knowledge);
-    const { scores } = scoreCandidates(view, moves, rng, knowledge);
-    let best = scores[0];
-    for (const s of scores) if (s.mean > best.mean) best = s;
-    return best.move;
-  },
-};
+export const planPlayV2Policy: PlayPolicy = makePolicy('plan-play-v2', scoreCandidates);

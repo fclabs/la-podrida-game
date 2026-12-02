@@ -25,3 +25,13 @@
 
 ## D-005: v2 golden fixture self-creates and stores `rolloutWorkV2`
 - Decision: `tests/fixtures/plan-play-v2-golden.json` is recorded with the provisional `ROLLOUT_WORK_V2 = 600`; the test fails if the stored constant differs from the source. Iteration 5 must regenerate it (`UPDATE_GOLDEN_V2=1`) after fixing the final constant, before the policy is released (BR-1901).
+
+## D-006: FR-1753 line only for the default pair; ESS also in a plain v2 run
+- Context: FR-1753 is a spec 17 criterion about `plan-play-v1` vs `to-bid-v1` (5-player made-bid +1.5 pp). It means nothing for other pairs.
+- Decision: the `FR-1753` line is printed only for the default pair (`to-bid-v1` vs `plan-play-v1`); other pairs print only the gate line (`FR-1906`). `ess:` is printed whenever the candidate is `plan-play-v2` (gate run too, per FR-1908 "for the full candidate"), after the gate line; `n/a` for `--ablate weights`.
+- Rejected: printing FR-1753 for every pair (wrong criterion); printing `ess:` only under `--ablate`.
+- Consequences: the gate output's last line is `ess: …`, not the gate line.
+
+## D-007: `logWeight` gets an optional rule parameter (approved amendment)
+- Decision: `logWeight(deal, view, knowledge, eps, rule = chooseRolloutV2Card)`; default results bit-identical, `weights.test.ts` unchanged. The `rules` ablation passes a `to-bid-v1` rule. `scoreCandidatesWith` gained a trailing optional `options` argument; `createPlanPlayV2Policy` builds the policy.
+- Consequences: ablated policies are never registered; `plan-play-v2` in `eval-plays` is always built through `createPlanPlayV2Policy` (same decisions as the registered object, verified by a test).

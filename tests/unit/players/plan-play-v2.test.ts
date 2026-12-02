@@ -6,8 +6,13 @@ import type { LegalMove, PlayerView, PlayKnowledge, Rng, SeatInfo } from '@/src/
 import { createGame } from '@/src/engine/engine';
 import { deriveRng } from '@/src/engine/rng';
 import { createAiPlayer } from '@/src/players/ai-player';
+import { chooseToBidCard } from '@/src/players/policies/to-bid';
+import { planPlayPolicy, ROLLOUT_WORK } from '@/src/players/policies/plan-play';
+import type { RolloutV2Context as RuleContext } from '@/src/players/policies/rollout-v2';
+import { EPS, logWeight, POOL_FACTOR, resample, track } from '@/src/players/tracking';
 import {
   ROLLOUT_WORK_V2,
+  createPlanPlayV2Policy,
   planPlayV2Policy,
   rolloutBudgetV2,
   scoreCandidates,
@@ -259,4 +264,132 @@ describe('plan-play-v2 full games and VC-1915', () => {
       /"(samples?|weights?|logWeights?|proposals?|deals?|pool|relaxed|ess)"/,
     );
   }, 600_000);
+});
+
+describe('VC-1912 ablations (createPlanPlayV2Policy)', () => {
+  const countingRng = (seed: string) => {
+    const inner = deriveRng(seed);
+    const calls = { sample: 0, other: 0 };
+    const kind = () => (/tracking\/sample\.ts/.test(new Error().stack ?? '') ? 'sample' : 'other');
+    const rng: Rng = {
+      int: (x, y) => {
+        calls[kind()] += 1;
+        return inner.int(x, y);
+      },
+      shuffle: (items) => {
+        calls[kind()] += 1;
+        return inner.shuffle(items);
+      },
+    };
+    return { rng, calls };
+  };
+
+  it('no options is the registered policy (same moves, same name)', () => {
+    const full = createPlanPlayV2Policy();
+    expect(full.name).toBe('plan-play-v2');
+    for (const rec of recorded.slice(0, 15)) {
+      expect(full.choose(rec.view, rec.moves, deriveRng('a'), rec.knowledge)).toBe(
+        planPlayV2Policy.choose(rec.view, rec.moves, deriveRng('a'), rec.knowledge),
+      );
+    }
+  });
+
+  it('weights: false draws exactly K proposals, no resampling call, no ess', () => {
+    for (const rec of recorded.slice(0, 15)) {
+      const remaining = rec.view.seats.reduce((a, s) => a + s.cardCount, 0);
+      const k = rolloutBudgetV2(rec.moves.length, remaining);
+      // Reference stream: exactly K tracker.sample calls on the same seed.
+      const ref = countingRng('w');
+      const tracker = track(rec.view, rec.knowledge);
+      for (let i = 0; i < k; i += 1) tracker.sample(ref.rng);
+      const esses: number[] = [];
+      const { rng, calls } = countingRng('w');
+      createPlanPlayV2Policy({ weights: false, onEss: (e) => esses.push(e) }).choose(
+        rec.view,
+        rec.moves,
+        rng,
+        rec.knowledge,
+      );
+      expect(calls.other).toBe(0);
+      expect(calls.sample).toBe(ref.calls.sample);
+      expect(esses).toEqual([]);
+    }
+  });
+
+  it('full policy reports one ess per weighted decision, in [1, M]', () => {
+    for (const rec of recorded.slice(0, 10)) {
+      const esses: number[] = [];
+      createPlanPlayV2Policy({ onEss: (e) => esses.push(e) }).choose(
+        rec.view,
+        rec.moves,
+        deriveRng('e'),
+        rec.knowledge,
+      );
+      const remaining = rec.view.seats.reduce((a, s) => a + s.cardCount, 0);
+      const m = POOL_FACTOR * rolloutBudgetV2(rec.moves.length, remaining);
+      expect(esses).toHaveLength(1);
+      expect(esses[0]).toBeGreaterThanOrEqual(1 - 1e-9);
+      expect(esses[0]).toBeLessThanOrEqual(m + 1e-9);
+    }
+    const none: number[] = [];
+    createPlanPlayV2Policy({ onEss: (e) => none.push(e) }).choose(
+      recorded[0].view,
+      [recorded[0].moves[0]],
+      boom,
+      recorded[0].knowledge,
+    );
+    expect(none).toEqual([]);
+  });
+
+  it('rules: to-bid uses to-bid in the likelihood (ess matches a manual to-bid weighting)', () => {
+    const toBid = (c: RuleContext) =>
+      chooseToBidCard(c.legal, c.trickPlays, c.trumpSuit, c.deck, c.bid, c.tricksWon);
+    let differs = 0;
+    for (const rec of recorded.slice(0, 20)) {
+      const { view, moves, knowledge } = rec;
+      const remaining = view.seats.reduce((a, s) => a + s.cardCount, 0);
+      const k = rolloutBudgetV2(moves.length, remaining);
+      const rng = deriveRng('l');
+      const tracker = track(view, knowledge);
+      const pool = Array.from({ length: POOL_FACTOR * k }, () => tracker.sample(rng));
+      const lw = pool.map((d) => logWeight(d, view, knowledge, EPS, toBid));
+      const expected = resample(pool, lw, k, rng).ess;
+      const defaults = resample(
+        pool,
+        pool.map((d) => logWeight(d, view, knowledge, EPS)),
+        k,
+        deriveRng('l2'),
+      ).ess;
+      const esses: number[] = [];
+      createPlanPlayV2Policy({ rules: 'to-bid', onEss: (e) => esses.push(e) }).choose(
+        view,
+        moves,
+        deriveRng('l'),
+        knowledge,
+      );
+      expect(esses).toHaveLength(1);
+      expect(esses[0]).toBeCloseTo(expected, 12);
+      if (Math.abs(expected - defaults) > 1e-9) differs += 1;
+    }
+    expect(differs).toBeGreaterThan(0);
+  });
+
+  it('rules: to-bid with weights: false rolls out exactly like plan-play-v1', () => {
+    // Same K (both budgets are 600 now), K tracker samples, to-bid at every seat: v1's choice.
+    // If Iteration 5 moves ROLLOUT_WORK_V2 this precondition must be revisited.
+    expect(ROLLOUT_WORK_V2).toBe(ROLLOUT_WORK);
+    const ablated = createPlanPlayV2Policy({ rules: 'to-bid', weights: false });
+    for (const rec of recorded) {
+      expect(ablated.choose(rec.view, rec.moves, deriveRng('v1'), rec.knowledge)).toBe(
+        planPlayPolicy.choose(rec.view, rec.moves, deriveRng('v1'), rec.knowledge),
+      );
+    }
+  });
+
+  it('ablated variants are not registered', () => {
+    for (const name of ['plan-play-v2-rules', 'plan-play-v2-weights', 'plan-play-v2:rules']) {
+      expect(() => getPlayPolicy(name)).toThrow(/Unknown play policy/);
+    }
+    expect(getPlayPolicy('plan-play-v2')).toBe(planPlayV2Policy);
+  });
 });
