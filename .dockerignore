@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.data
+.github
+specs
+docs
+ml
+tests
+*.md
