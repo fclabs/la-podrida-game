@@ -8,6 +8,7 @@ import { parseBidQModel } from './models/bid-q-model';
 import { parseBidTreeModel } from './models/bid-tree-model';
 import type { AIStrategy, Player, PlayPolicy } from './player';
 import { planPlayPolicy } from './policies/plan-play';
+import { planPlayV2Policy } from './policies/plan-play-v2';
 import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
@@ -42,6 +43,7 @@ export const STRATEGY_NAMES: readonly string[] = Object.freeze([...STRATEGIES.ke
 const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([
   [toBidPolicy.name, toBidPolicy],
   [planPlayPolicy.name, planPlayPolicy],
+  [planPlayV2Policy.name, planPlayV2Policy],
 ]);
 
 /** The registered play-policy names (FR-1712). Frozen. */

@@ -17,3 +17,11 @@
 - Decision: `logWeight` treats a `null` history as no completed tricks (the policy must return the `to-bid-v1` choice before calling it, per VC-1906). The VC-1904 fixture is synthetic (24 tricks x 6 seats cycling the deck, stub `legalPlays`) and a separate test runs real recorded decisions.
 - Rejected: throwing on null (adds an error path the policy never reaches); capping VC-1904 at a real hand (cannot reach 100).
 - Consequences: none for it. 3.
+
+## D-004: Update the two PLAY_POLICY_NAMES pins when registering plan-play-v2
+- Context: Iteration 3 must register `plan-play-v2` before any gate, but `tests/unit/players/to-bid-composition.test.ts:93` and `tests/unit/players/plan-play.test.ts:467` pinned `PLAY_POLICY_NAMES` to `['to-bid-v1','plan-play-v1']`, while the plan said to-bid-composition must pass unchanged. `registry.test.ts` did not pin it.
+- Decision (approved by the user via the orchestrator): change only those two name-list assertions to `['to-bid-v1','plan-play-v1','plan-play-v2']`; add a v2 assertion to `registry.test.ts`. v1 golden files untouched. No datagen/eval test pinned the name list.
+- Consequences: future new play policies update these pins too.
+
+## D-005: v2 golden fixture self-creates and stores `rolloutWorkV2`
+- Decision: `tests/fixtures/plan-play-v2-golden.json` is recorded with the provisional `ROLLOUT_WORK_V2 = 600`; the test fails if the stored constant differs from the source. Iteration 5 must regenerate it (`UPDATE_GOLDEN_V2=1`) after fixing the final constant, before the policy is released (BR-1901).

@@ -464,7 +464,7 @@ describe('VC-1746 the rollout rule is the real to-bid rule', () => {
 
 describe('VC-1712 final, VC-1710 with plan-play-v1', () => {
   it('PLAY_POLICY_NAMES and the composite split bids from plays', () => {
-    expect(PLAY_POLICY_NAMES).toEqual(['to-bid-v1', 'plan-play-v1']);
+    expect(PLAY_POLICY_NAMES).toEqual(['to-bid-v1', 'plan-play-v1', 'plan-play-v2']);
     const composite = getStrategy('tree-bid-v1+plan-play-v1');
     expect(composite.name).toBe('tree-bid-v1+plan-play-v1');
     const treeBid = getStrategy('tree-bid-v1');

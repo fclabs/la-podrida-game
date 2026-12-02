@@ -1,7 +1,7 @@
 # CONTEXT: card-play v2 (`plan-play-v2`)
 
 ## Current state
-After Iteration 2. Done: artifact directory; pure `rollout-v2` seat rule (`chooseRolloutV2Card`, `isMaster`); pure importance weights and systematic resampling (`logWeight`, `resample`, `EPS`, `POOL_FACTOR`), each with tests. Not started: `plan-play-v2` policy (3), `eval-plays` flags (4), optimized rollout (5), gate + seating (6), docs (7). `plan-play-v1`, `to-bid-v1`, their goldens are untouched and must stay so (BR-1901).
+After Iteration 3. Done: artifact directory; pure `rollout-v2` seat rule; importance weights and resampling; the registered `plan-play-v2` policy with a straightforward rollout, reference oracle and golden decisions. Not started: `eval-plays` flags (4), optimized rollout + final `ROLLOUT_WORK_V2` (5), gate + seating (6), docs (7). `game-service.ts` still seats `tree-bid-v3+plan-play-v1`. `plan-play-v1`, `to-bid-v1`, their goldens are untouched and must stay so (BR-1901).
 
 ## File map
 - `src/players/policies/to-bid.ts`: `cardStrength`, `chooseToBidCard`, `toBidPolicy` (v1, frozen).
@@ -9,6 +9,9 @@ After Iteration 2. Done: artifact directory; pure `rollout-v2` seat rule (`choos
 - `src/players/policies/rollout-v2.ts` (new, it. 1): `RolloutV2Context`, `isMaster`, `chooseRolloutV2Card`.
 - `tests/unit/players/rollout-v2.test.ts` (new, it. 1).
 - `src/players/tracking/weights.ts` (new, it. 2): `EPS`, `POOL_FACTOR`, `logWeight`, `resample`; re-exported from `tracking/index.ts`. Test: `tests/unit/players/weights.test.ts`.
+- `src/players/policies/plan-play-v2.ts` (new, it. 3): see "Public interfaces". Registered in `PLAY_POLICIES` (`PLAY_POLICY_NAMES` = `['to-bid-v1','plan-play-v1','plan-play-v2']`).
+- `tests/unit/support/reference-rollout.ts` (it. 3): `rolloutReference(view, knowledge, deals, candidateCards) -> number[]`, the independent oracle (rebuilds the played-id set per choice; the deciding seat's first card is the candidate). Tests: `tests/unit/players/plan-play-v2.test.ts`.
+- v2 goldens (it. 3): `tests/unit/players/plan-play-v2-golden.test.ts`, `tests/unit/support/plan-play-v2-golden.ts` (`recordGoldenV2`, `replayGoldenV2`; reuses `knowledgeFor`/`GoldenDecision` from the v1 support file), fixture `tests/fixtures/plan-play-v2-golden.json` (50 decisions, stores `rolloutWorkV2`; regenerate with `UPDATE_GOLDEN_V2=1 pnpm vitest run tests/unit/players/plan-play-v2-golden.test.ts`, also auto-created when missing). Any change to `ROLLOUT_WORK_V2` (Iteration 5) or to the policy requires regenerating it (plan-play-v2 is not released yet).
 - `src/players/tracking/{track,sample,index}.ts`: `track(view, knowledge)` -> `Tracker.sample(rng): Deal` (`{hands: Map<seat, Card[]>, stock, relaxed}`).
 - `src/players/registry.ts`: `PLAY_POLICIES` Map, `PLAY_POLICY_NAMES`, `getPlayPolicy`, composite `<bid>+<play>`.
 - `scripts/eval-plays.ts` (+ `tests/unit/scripts/eval-plays.test.ts`); `src/service/game-service.ts` seats `tree-bid-v3+plan-play-v1` for `argentina-fidepo` (~line 190), pinned by `tests/unit/service/seat-strategy.test.ts`; registry names pinned by `tests/unit/players/registry.test.ts`; v1 goldens in `tests/unit/players/plan-play-golden.test.ts` and `tests/unit/support/plan-play-golden.ts`.
@@ -42,6 +45,19 @@ export function resample(proposals: readonly Deal[], logWeights: readonly number
 ```
 - `logWeight` (spec 19 §7.2): sum of `ln((1-eps)[card==c*] + eps/|legal|)` over every opponent play in `knowledge.playedTricks` then `view.currentTrick` (current trick index = `playedTricks.length`; plays of `view.you` skipped). It NEEDS `knowledge.playedTricks` (null is treated as no completed tricks, so the caller must handle null history first), `view.currentTrick`, `view.seats[].bid` (null -> 0). `Deal.hands` is each opponent's CURRENT full hand; the hand at an earlier play is rebuilt by adding back that seat's cards from that trick on. Reads no rng; returns 0 when there are no observed opponent plays.
 - `resample`: weights `exp(logw - max)` normalized; exactly ONE `rng.int(0, 2**30 - 1)` call (u = int / 2**30); point i = (u+i)/k; first proposal (generation order) with cumulative weight >= point, clamped to the last index; returns the k deals in point order (same object references, duplicates allowed) and `ess = (sum w)^2 / sum w^2` on the normalized pool (1..proposals.length), to be printed by the policy/eval later. Caller: draw `M = POOL_FACTOR*K` with `tracker.sample`, `logWeight` each, `resample(pool, lw, K, rng)`.
+```ts
+// src/players/policies/plan-play-v2.ts
+export const ROLLOUT_WORK_V2 = 600;                    // provisional
+export function rolloutBudgetV2(legal: number, remaining: number): number;
+export interface CandidateScores { scores: { move: LegalMove; mean: number }[]; samples: Deal[] }
+export interface RolloutV2Context { me; players; bids; tricksSoFar; deckCards; playedIds: ReadonlySet<string> }
+export type RolloutV2Fn = (view, knowledge, deals, candidates: readonly Card[], ctx: RolloutV2Context) => number[]; // means per candidate
+export const rolloutV2Straight: RolloutV2Fn;           // the straightforward loop
+export function scoreCandidatesWith(view, moves, rng, knowledge, rollout: RolloutV2Fn): CandidateScores;
+export function scoreCandidates(view, moves, rng, knowledge): CandidateScores; // = scoreCandidatesWith(..., rolloutV2Straight)
+export const planPlayV2Policy: PlayPolicy;             // name 'plan-play-v2'
+```
+- Flow in `scoreCandidatesWith`: K from budget; `track`; M = POOL_FACTOR*K `tracker.sample`; `logWeight` each; one `resample` int; build `RolloutV2Context` (bids, tricksSoFar from `view.seats`, `deckCards`, `playedIds` of history + current trick); call `rollout(...)`. Iteration 4 can add options (ablations: bypass the pool / swap rule) in `scoreCandidatesWith` and the weighting step; Iteration 5 can replace `rolloutV2Straight` by an optimized `RolloutV2Fn` and compare it with `rolloutReference` (exact equality, VC-1909).
 - Also: `PlayKnowledge` (`src/domain/types.ts`): `playedTricks | null`, `deck`, `trumpSuit`, `rules`, `legalPlays(cards, trickPlays)`, `trickWinner(plays)`, `points(bid, tricks)`. `Rng` = `int(min,max)` inclusive + `shuffle`. `buildDeck`, `cardId` in `src/domain/{decks,cards}.ts`.
 
 ## Conventions & invariants
@@ -54,4 +70,4 @@ export function resample(proposals: readonly Deal[], logWeights: readonly number
 `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:sim`, `pnpm simulate --players 5 --games 1000 --strategy <name>`, `pnpm eval-plays …` (`DEFAULT_BID = 'tree-bid-v1'`, `DEFAULT_SEED_PREFIX = 'eval-plays'`, player counts 3..6; verdict lines `gate: met (FR-1751)` / `gate: not met (FR-1751; failing: …)` / `gate: not evaluated (partial run)` with ` [bid: <name>]` suffix for non-default bid), `pnpm bench-moves`. Focused: `pnpm vitest run tests/unit/players/rollout-v2.test.ts`.
 
 ## Known gaps
-- `rollout-v2` and the weights are not wired anywhere yet; `plan-play-v2`, `--baseline/--candidate/--ablate` flags do not exist.
+- `--baseline/--candidate/--ablate` flags do not exist yet; `ROLLOUT_WORK_V2` is provisional; the rollout is not optimized.
