@@ -12,3 +12,9 @@ Decision: positions 1..38 = v2's 38 situation names, same order; 39..44 = `trump
 No-trump rule: with `trump_card` null, `trump_run` and `top_trump_run` are 0 and every suit counts as off-suit for `n_ak_suits`. `trump_run` counts runs of consecutive `rankValue`s (2..14, no ace-low); `last_bid_before` is 0 for the first bidder (pos 0) and otherwise the bid of seat `(seat-1) mod n`; `bid_spread_before` is the population sd.
 Rejected: appending the six after the 5 candidate features (x could not be built once with only the tail changing).
 Consequences: spec 18 numbering (#44..49) is by definition order, not vector position.
+
+## D-003: Gate verdict precedence and `playPolicy` on `AIStrategy` (Iteration 4)
+Context: FR-1808 / BR-1801 require a play-policy mismatch to make the gate `not met`; a partial run or failing cells can coincide.
+Decision: (1) Optional `readonly playPolicy?: string` on `AIStrategy` (src/players/player.ts); Iteration 5's v4 factory sets it from the model's `play_policy`. (2) The registry is NOT changed: composites do not copy the field; `eval-bids-q` reads it from the bid part of the candidate composite resolved separately (`resolve(name.split('+')[0]).playPolicy`), compared with the part after `+`. `runCli` takes an injectable resolver (default `getStrategy`) so tests use a stub. (3) Precedence of the final line: play-policy mismatch > partial run > failing counts > met; the mismatch line is printed before the gate line. Plain-name candidate: no check; baseline: never checked. (4) Exit code stays 0 whatever the verdict.
+Rejected: copying `playPolicy` into `composeStrategy` (touches the registry, which this iteration must not change); letting a partial run mask a mismatch.
+Consequences: Iteration 5 only has to set `playPolicy` on the bid strategy it registers.

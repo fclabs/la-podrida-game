@@ -5,8 +5,14 @@
 // the points of v2 minus v1 per seat per game with a 95 % interval. Usage:
 //
 //   pnpm eval-bids-q --model <q-model.json> [--players 3..6] [--games g] [--seed-prefix p]
+//
+// Pair mode (spec 18 FR-1808): `--baseline <name> --candidate <name>` plays only the mixed table
+// candidate − baseline per player count and prints the gate verdict:
+//
+//   pnpm eval-bids-q --baseline tree-bid-v3+plan-play-v1 --candidate tree-bid-v4+plan-play-v1
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { getPreset } from '@/src/domain/presets';
 import type { SeatInfo } from '@/src/domain/types';
 import { createGame } from '@/src/engine/engine';
@@ -25,7 +31,11 @@ const OPTIONS = {
   games: { type: 'integer', min: 1, max: 100_000_000, default: 2000 },
   'seed-prefix': { type: 'string', default: 'eval-q' },
   model: { type: 'string' },
+  baseline: { type: 'string' },
+  candidate: { type: 'string' },
 } as const;
+
+const GATE_COUNTS = [3, 4, 5, 6] as const;
 
 const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 
@@ -84,27 +94,117 @@ function homogeneous(strategy: AIStrategy, players: number, games: number, prefi
   return { made: mean(made) * 100, points: mean(pts) };
 }
 
+/**
+ * Mixed table: seats alternate between `a` and `b`, parity flipping every game. Seats are told apart
+ * by index (never by strategy object), so `a === b` still works.
+ */
 function mixed(a: AIStrategy, b: AIStrategy, players: number, games: number, prefix: string) {
   const diff: number[] = [];
   const madeDiff: number[] = [];
+  const madeA: number[] = [];
+  const madeB: number[] = [];
   for (let g = 0; g < games; g++) {
     const flip = g % 2;
-    const strategies = Array.from({ length: players }, (_, s) => ((s + flip) % 2 === 0 ? a : b));
+    const isA = (s: number): boolean => (s + flip) % 2 === 0;
+    const strategies = Array.from({ length: players }, (_, s) => (isA(s) ? a : b));
     const r = play(strategies, g, `${prefix}-${g}`);
-    const idxA = strategies.flatMap((s, i) => (s === a ? [i] : []));
-    const idxB = strategies.flatMap((s, i) => (s === b ? [i] : []));
+    const idxA = strategies.flatMap((_, i) => (isA(i) ? [i] : []));
+    const idxB = strategies.flatMap((_, i) => (isA(i) ? [] : [i]));
     diff.push(mean(idxA.map((i) => r[i])) - mean(idxB.map((i) => r[i])));
-    madeDiff.push(mean(idxA.map((i) => r.made[i])) - mean(idxB.map((i) => r.made[i])));
+    const ma = mean(idxA.map((i) => r.made[i]));
+    const mb = mean(idxB.map((i) => r.made[i]));
+    madeDiff.push(ma - mb);
+    madeA.push(ma);
+    madeB.push(mb);
   }
-  return { points: interval(diff), made: interval(madeDiff.map((d) => d * 100)) };
+  return {
+    points: interval(diff),
+    made: interval(madeDiff.map((d) => d * 100)),
+    madeA: mean(madeA) * 100,
+    madeB: mean(madeB) * 100,
+  };
 }
 
 const f1 = (v: number): string => v.toFixed(1);
 const s1 = (v: number): string => (v >= 0 ? `+${f1(v)}` : f1(v));
 
-function main(): number {
+export interface CliIo {
+  stdout(text: string): void;
+  stderr(text: string): void;
+}
+
+/** Resolves a strategy name; `getStrategy` by default, replaceable in tests. */
+export type Resolve = (name: string) => AIStrategy;
+
+/** The `<P>` of a composite name `<bid>+<P>` and its bid part, or `undefined` for a plain name. */
+function splitComposite(name: string): { bid: string; play: string } | undefined {
+  const i = name.indexOf('+');
+  return i < 0 ? undefined : { bid: name.slice(0, i), play: name.slice(i + 1) };
+}
+
+function runPair(
+  o: { players?: number; games: number; 'seed-prefix': string },
+  baselineName: string,
+  candidateName: string,
+  resolve: Resolve,
+  io: CliIo,
+): void {
+  const baseline = resolve(baselineName);
+  const candidate = resolve(candidateName);
+  const counts = o.players === undefined ? [...GATE_COUNTS] : [o.players];
+  const prefix = o['seed-prefix'];
+  const failing: string[] = [];
+  for (const n of counts) {
+    io.stdout(
+      `eval-bids-q: players ${n}  games ${o.games}  seed-prefix ${prefix}  candidate ${candidateName}  baseline ${baselineName}\n`,
+    );
+    const m = mixed(candidate, baseline, n, o.games, prefix);
+    io.stdout(
+      `  made-bid candidate ${f1(m.madeA)}%  baseline ${f1(m.madeB)}%  diff ${s1(m.made.mean)} pp [${s1(m.made.low)}, ${s1(m.made.high)}]\n`,
+    );
+    io.stdout(
+      `  points/seat/game candidate − baseline ${s1(m.points.mean)} [${s1(m.points.low)}, ${s1(m.points.high)}]\n`,
+    );
+    const pass = m.points.low > 0 && m.made.mean >= 0;
+    io.stdout(`  ${n}p: ${pass ? 'pass' : 'fail'}\n\n`);
+    if (!pass) failing.push(`${n}p`);
+  }
+  // Baseline mismatches are not checked; a plain-name candidate has no composite to compare.
+  let mismatch = false;
+  const parts = splitComposite(candidateName);
+  if (parts !== undefined) {
+    const modelPolicy = resolve(parts.bid).playPolicy;
+    if (modelPolicy !== undefined && modelPolicy !== parts.play) {
+      mismatch = true;
+      io.stdout(`play-policy mismatch: model ${modelPolicy}, composite ${parts.play}\n`);
+    }
+  }
+  const complete = GATE_COUNTS.every((c) => counts.includes(c));
+  if (mismatch) io.stdout('gate: not met (play-policy mismatch)\n');
+  else if (!complete) io.stdout('gate: not evaluated (partial run)\n');
+  else if (failing.length > 0) io.stdout(`gate: not met (failing: ${failing.join(', ')})\n`);
+  else io.stdout('gate: met\n');
+}
+
+/** Runs the CLI; returns the exit code. `resolve` is injectable for tests. */
+export function runCli(argv: readonly string[], io: CliIo, resolve: Resolve = getStrategy): number {
   try {
-    const o = parseStrict(process.argv.slice(2), OPTIONS);
+    const o = parseStrict(argv, OPTIONS);
+    if ((o.baseline === undefined) !== (o.candidate === undefined)) {
+      throw new UsageError('--baseline and --candidate must be given together');
+    }
+    if (o.baseline !== undefined && o.candidate !== undefined) {
+      for (const name of [o.baseline, o.candidate]) {
+        try {
+          resolve(name);
+        } catch {
+          io.stderr(`eval-bids-q: unknown strategy ${name}\n`);
+          return 1;
+        }
+      }
+      runPair(o, o.baseline, o.candidate, resolve, io);
+      return 0;
+    }
     if (o.model === undefined) throw new UsageError('--model is required');
     const v2 = createQBidStrategy(
       parseBidQModel(JSON.parse(readFileSync(path.resolve(o.model), 'utf8'))),
@@ -113,24 +213,28 @@ function main(): number {
     const counts = o.players === undefined ? [3, 4, 5, 6] : [o.players];
     for (const n of counts) {
       const prefix = o['seed-prefix'];
-      console.log(`eval-bids-q: players ${n}  games ${o.games}  seed-prefix ${prefix}`);
+      io.stdout(`eval-bids-q: players ${n}  games ${o.games}  seed-prefix ${prefix}\n`);
       for (const s of [baselineToBidStrategy, v1, v2]) {
         const r = homogeneous(s, n, o.games, prefix);
-        console.log(
-          `${(s.name + ':').padEnd(19)} made-bid ${f1(r.made)}%  points/seat/game ${f1(r.points)}`,
+        io.stdout(
+          `${(s.name + ':').padEnd(19)} made-bid ${f1(r.made)}%  points/seat/game ${f1(r.points)}\n`,
         );
       }
       const m = mixed(v2, v1, n, o.games, prefix);
-      console.log(
-        `mixed table v2 − v1: points/seat/game ${s1(m.points.mean)} [${s1(m.points.low)}, ${s1(m.points.high)}]  made-bid ${s1(m.made.mean)} pp [${s1(m.made.low)}, ${s1(m.made.high)}]`,
+      io.stdout(
+        `mixed table v2 − v1: points/seat/game ${s1(m.points.mean)} [${s1(m.points.low)}, ${s1(m.points.high)}]  made-bid ${s1(m.made.mean)} pp [${s1(m.made.low)}, ${s1(m.made.high)}]\n\n`,
       );
-      console.log('');
     }
     return 0;
   } catch (e) {
-    console.error(`eval-bids-q: ${e instanceof Error ? e.message : String(e)}`);
+    io.stderr(`eval-bids-q: ${e instanceof Error ? e.message : String(e)}\n`);
     return 1;
   }
 }
 
-process.exitCode = main();
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = runCli(process.argv.slice(2), {
+    stdout: (t) => void process.stdout.write(t),
+    stderr: (t) => void process.stderr.write(t),
+  });
+}

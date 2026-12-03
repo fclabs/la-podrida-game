@@ -1,10 +1,10 @@
-# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 3
+# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 4
 
 Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`. Artifacts carry state only.
 
 ## Current state
 
-- Iterations 1-3 done: data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. Nothing else of spec 18 exists yet (no q4 model, no pair mode in `eval-bids-q`, no `tree-bid-v4`).
+- Iterations 1-4 done: data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. `eval-bids-q` has the paired gate mode (Iteration 4). Nothing else of spec 18 exists yet (no q4 model, no `tree-bid-v4`).
 - Seated AI for `argentina-fidepo` is still `tree-bid-v3+plan-play-v1` (`src/service/game-service.ts` ~line 190, pinned by `tests/unit/service/seat-strategy.test.ts`).
 - `plan-play-v2` exists and stays registered, not seated; do not touch it. `plan-play-v1` is the play policy `<P>` (spec A-1801).
 - `tree-bid-v1/v2/v3`, their JSON files and `plan-play-v1` must never change.
@@ -19,7 +19,7 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 - `src/players/features/bid-features-v3.ts` (Iteration 2; `FEATURES_V3_VERSION = 3`, `EXTRA_FEATURE_NAMES_V3`, `SITUATION_NAMES_V3` (44), `FEATURE_NAMES_V3` (49), `bidFeaturesV3`, `bidCandidateFeaturesV3`); order in DECISIONS D-002.
 - `src/players/features/bid-features-v2.ts` (`FEATURES_V2_VERSION`, `FEATURE_NAMES_V2`, `bidFeaturesV2`, `bidCandidateFeatures(x, bid)`) over `BidInput` from `bid-features.ts`.
 - Tests added/changed in Iteration 1: `tests/unit/players/tree-bid-v3-explore.test.ts` (new), and the pinned `STRATEGY_NAMES` lists in `registry.test.ts`, `to-bid-composition.test.ts`, `tree-bid-v1.test.ts`. Any later strategy registration must update all three.
-- `scripts/eval-bids-q.ts`: options `players`, `games` (2000), `seed-prefix` (`eval-q`), `model` (required today); `mixed(a, b, players, games, prefix)`, `interval(xs)`; args via `scripts/lib/args.ts`.
+- `scripts/eval-bids-q.ts` (Iteration 4): exports `runCli(argv, io, resolve = getStrategy)`, `CliIo`, `Resolve`; options `players`, `games` (2000), `seed-prefix` (`eval-q`), `model`, `baseline`, `candidate`; `mixed(a, b, players, games, prefix)` identifies seats by index (so `a === b` works) and returns points/made intervals plus both made rates; `interval(xs)`; runs as a script only when it is the entry point. Test: `tests/unit/scripts/eval-bids-q.test.ts` (legacy output literal, pair mode, mismatch via a stub resolver).
 - Fixtures: `tests/fixtures/bid-q4-features.json` (`{features_version: 3, names, rows: [{input, bid, x}]}`, 240 rows, generator `scripts/make-bid-q4-fixture.ts`, prettier-ignored; read by Python in Iteration 3), `tests/fixtures/bid-features.json`, `bid-q-predictions.json`, `bid-q-v3-predictions.json` (`{features_version, cases}`), generator `scripts/make-bid-fixtures.ts`.
 - Python `ml/bid-model/` (uv, `scikit-learn~=1.7.0`, Python 3.14): `cli.py` (extract, train, export, q-extract, q-train, q-export), `features.py`, `features_v2.py`, `features_v3.py` (Iteration 3: `FEATURES_V3_VERSION`, `EXTRA_FEATURE_NAMES_V3`, `SITUATION_NAMES_V3`, `FEATURE_NAMES_V3`, `bid_features_v3(bid) -> 44 numbers`, `bid_candidate_features_v3(x, bid) -> 5 numbers`), `q_model.py` (`extract_q`, `_split` by `fnv1a32(game_id) % 100`, `_tree_arrays`, `walk_q`, `train_q`, `export_q`), `export.py`, `io.py`, `train.py`; tests in `ml/bid-model/tests/` (`test_features_v3.py` reads `tests/fixtures/bid-q4-features.json`, includes VC-1805 cases and a sabotage test).
 
@@ -27,7 +27,8 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 
 - `createQExploreBidStrategy(base: AIStrategy, name = 'tree-bid-v2-explore'): AIStrategy`. rng use: explore when `rng.int(0, 99) < EXPLORE_PERCENT`; offset `OFFSETS[rng.int(0, 3)]` over `[-2,-1,1,2]`; target clamped to `0..cards`; nearest legal bid, ties to the lower (legal bids ascend, first nearest wins). Non-bid decisions pass through to `base`.
 - `getStrategy('tree-bid-v3-explore')` and composites such as `tree-bid-v3-explore+plan-play-v1` resolve.
-- `AIStrategy.choose(view, moves, rng, knowledge?)`.
+- `AIStrategy.choose(view, moves, rng, knowledge?)`; optional `readonly playPolicy?: string` (Iteration 4; the play policy a bid model was trained for, set by the v4 factory in Iteration 5; the registry's composites do NOT copy it).
+- `pnpm eval-bids-q --baseline <n> --candidate <n> [--players k] [--games g] [--seed-prefix p]`: both given together, validated with the resolver (`eval-bids-q: unknown strategy <n>`, exit 1, no game). Per count prints a header line, `made-bid candidate x%  baseline y%  diff ...pp [lo, hi]`, `points/seat/game candidate − baseline +d [lo, hi]`, `<n>p: pass|fail` (pass = points low > 0 and made diff >= 0); then optional `play-policy mismatch: model <x>, composite <y>` and one of `gate: met`, `gate: not met (failing: 3p, ...)`, `gate: not met (play-policy mismatch)`, `gate: not evaluated (partial run)`. Mismatch beats partial and failing. Exit code 0 whatever the verdict. Mismatch check: `resolve(<bid part of candidate composite>).playPolicy` vs `<P>`; plain candidate: no check; baseline never checked.
 
 ## Conventions & invariants
 
@@ -45,4 +46,4 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 
 ## Known gaps
 
-- Everything after Iteration 3 of the plan (q4 train/export, pair gate, `tree-bid-v4`, data round 4, docs).
+- Everything after Iteration 4 of the plan (q4 train/export, pair gate, `tree-bid-v4`, data round 4, docs).
