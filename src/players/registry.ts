@@ -23,6 +23,7 @@ const qBidStrategy = createQBidStrategy(parseBidQModel(bidQV2));
 const qBidV3Strategy = createQBidStrategy(parseBidQModel(bidQV3), 'tree-bid-v3');
 const exploreBidStrategy = createExploreBidStrategy(bidTreeModel);
 const qExploreBidStrategy = createQExploreBidStrategy(qBidStrategy);
+const qExploreBidV3Strategy = createQExploreBidStrategy(qBidV3Strategy, 'tree-bid-v3-explore');
 
 /** Registered strategies by name. A `Map`, so inherited names such as `'constructor'` are never found. */
 const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
@@ -34,6 +35,7 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
   [qBidStrategy.name, qBidStrategy],
   [qExploreBidStrategy.name, qExploreBidStrategy],
   [qBidV3Strategy.name, qBidV3Strategy],
+  [qExploreBidV3Strategy.name, qExploreBidV3Strategy],
 ]);
 
 /** The registered strategy names (FR-404). Frozen. */

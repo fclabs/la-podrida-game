@@ -1,0 +1,44 @@
+# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 1
+
+Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`. Artifacts carry state only.
+
+## Current state
+
+- Iteration 1 done: data strategy `tree-bid-v3-explore` is registered (never seated). Nothing else of spec 18 exists yet (no v3 features, no q4 model, no pair mode in `eval-bids-q`, no `tree-bid-v4`).
+- Seated AI for `argentina-fidepo` is still `tree-bid-v3+plan-play-v1` (`src/service/game-service.ts` ~line 190, pinned by `tests/unit/service/seat-strategy.test.ts`).
+- `plan-play-v2` exists and stays registered, not seated; do not touch it. `plan-play-v1` is the play policy `<P>` (spec A-1801).
+- `tree-bid-v1/v2/v3`, their JSON files and `plan-play-v1` must never change.
+
+## File map
+
+- `src/players/registry.ts`: `STRATEGIES` map (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`), `STRATEGY_NAMES`, `PLAY_POLICIES` (`to-bid-v1`, `plan-play-v1`, `plan-play-v2`), `getStrategy` with composites `<bid>+<play>`.
+- `src/players/strategies/explore-q-bid.ts`: `createQExploreBidStrategy(base, name = 'tree-bid-v2-explore')`.
+- `src/players/strategies/explore-bid.ts`: `EXPLORE_PERCENT = 40`.
+- `src/players/strategies/q-bid.ts`: `bidInputOf(view)`, `createQBidStrategy(model, name = 'tree-bid-v2')` (filters bid moves, `predictBidValues`, ties to the lower bid, no rng, `rankValue` on every hand card so non-french-52 throws `UnsupportedDeckError`).
+- `src/players/models/bid-q-model.ts` (`BidQModelSchema`, `parseBidQModel`, `predictQ`, `predictBidValues`; thresholds `Math.fround(x) <= threshold`); model files `bid-q-v2.json` (887,275 B), `bid-q-v3.json` (892,670 B), `bid-tree-v1.json`.
+- `src/players/features/bid-features-v2.ts` (`FEATURES_V2_VERSION`, `FEATURE_NAMES_V2`, `bidFeaturesV2`, `bidCandidateFeatures(x, bid)`) over `BidInput` from `bid-features.ts`.
+- Tests added/changed in Iteration 1: `tests/unit/players/tree-bid-v3-explore.test.ts` (new), and the pinned `STRATEGY_NAMES` lists in `registry.test.ts`, `to-bid-composition.test.ts`, `tree-bid-v1.test.ts`. Any later strategy registration must update all three.
+- `scripts/eval-bids-q.ts`: options `players`, `games` (2000), `seed-prefix` (`eval-q`), `model` (required today); `mixed(a, b, players, games, prefix)`, `interval(xs)`; args via `scripts/lib/args.ts`.
+- Fixtures: `tests/fixtures/bid-features.json`, `bid-q-predictions.json`, `bid-q-v3-predictions.json` (`{features_version, cases}`), generator `scripts/make-bid-fixtures.ts`.
+- Python `ml/bid-model/` (uv, `scikit-learn~=1.7.0`, Python 3.14): `cli.py` (extract, train, export, q-extract, q-train, q-export), `features.py`, `features_v2.py`, `q_model.py` (`extract_q`, `_split` by `fnv1a32(game_id) % 100`, `_tree_arrays`, `walk_q`, `train_q`, `export_q`), `export.py`, `io.py`, `train.py`; tests in `ml/bid-model/tests/`.
+
+## Public interfaces
+
+- `createQExploreBidStrategy(base: AIStrategy, name = 'tree-bid-v2-explore'): AIStrategy`. rng use: explore when `rng.int(0, 99) < EXPLORE_PERCENT`; offset `OFFSETS[rng.int(0, 3)]` over `[-2,-1,1,2]`; target clamped to `0..cards`; nearest legal bid, ties to the lower (legal bids ascend, first nearest wins). Non-bid decisions pass through to `base`.
+- `getStrategy('tree-bid-v3-explore')` and composites such as `tree-bid-v3-explore+plan-play-v1` resolve.
+- `AIStrategy.choose(view, moves, rng, knowledge?)`.
+
+## Conventions & invariants
+
+- Never add npm `dependencies` (BR-1807). Node 24 expected (this machine runs 26: engine warning is harmless). pnpm 10.
+- Run everything from the repo root; stage files explicitly by path; never bare `git stash`.
+- Explore strategies are for data generation only, never seated.
+- Frozen: v1-v3 strategies and models, `plan-play-v1`, existing fixtures.
+
+## Commands
+
+`pnpm typecheck`, `pnpm lint` (eslint + prettier), `pnpm test`, `pnpm vitest run <files>`, `pnpm test:sim`, `pnpm simulate --players 5 --games 1000 --strategy <name>`, `pnpm bench-moves`, `pnpm eval-bids-q`, `pnpm generate-data run|validate`, `cd ml/bid-model && uv run pytest`. `pnpm vitest run tests/unit/players` takes over 3 minutes.
+
+## Known gaps
+
+- Everything after Iteration 1 of the plan (features v3, q4 train/export, pair gate, `tree-bid-v4`, data round 4, docs).
