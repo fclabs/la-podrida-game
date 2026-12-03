@@ -27,6 +27,9 @@ interface CallSpec<T> {
   parse: (json: unknown) => json is T;
 }
 
+/** Build-time `basePath` (`NEXT_PUBLIC_BASE_PATH`); `fetch` does not add it on its own. */
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+
 const TRANSPORT = { kind: 'transport' } as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,7 +48,7 @@ async function errorCode(response: Response): Promise<string> {
 }
 
 async function run<T>(deps: ApiDeps, spec: CallSpec<T>, init: RequestInit): Promise<ApiResult<T>> {
-  const response = await deps.fetch(spec.url, init);
+  const response = await deps.fetch(`${BASE_PATH}${spec.url}`, init);
   const status = response.status;
   if (status === spec.okStatus) {
     const json: unknown = await response.json();

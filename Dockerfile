@@ -8,7 +8,9 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1 DOCKER_BUILD=1
+# Optional sub-path (e.g. /la-podrida); baked in at build time.
+ARG NEXT_PUBLIC_BASE_PATH=
+ENV NEXT_TELEMETRY_DISABLED=1 DOCKER_BUILD=1 NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 RUN pnpm build
 
 FROM node:24-slim AS runtime
