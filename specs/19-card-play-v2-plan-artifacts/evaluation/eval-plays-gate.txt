@@ -1,0 +1,27 @@
+ WARN  Unsupported engine: wanted: {"node":">=24 <25"} (current: {"node":"v26.14.0","pnpm":"10.15.1"})
+
+> la-podrida-game@0.0.0 eval-plays /Users/fede/orca/workspaces/la-podrida-game/leviathan
+> tsx scripts/eval-plays.ts --preset argentina-fidepo --bid tree-bid-v3 --baseline plan-play-v1 --candidate plan-play-v2 --games 1000
+
+preset: argentina-fidepo  players: 3  games: 1000  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  51.0 %     286.3           —                         —                         0.46 / 2.24
+tree-bid-v3+plan-play-v2  49.2 %     279.9           -1.8 pp [-2.1, -1.5]      -6.4 [-7.5, -5.3]         0.46 / 1.68
+
+preset: argentina-fidepo  players: 4  games: 1000  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  60.9 %     213.1           —                         —                         0.46 / 1.71
+tree-bid-v3+plan-play-v2  58.8 %     207.4           -2.1 pp [-2.4, -1.8]      -5.7 [-6.5, -4.9]         0.45 / 1.45
+
+preset: argentina-fidepo  players: 5  games: 1000  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  67.8 %     166.3           —                         —                         0.46 / 1.35
+tree-bid-v3+plan-play-v2  65.8 %     162.1           -2.0 pp [-2.3, -1.7]      -4.2 [-4.8, -3.6]         0.47 / 1.37
+
+preset: argentina-fidepo  players: 6  games: 1000  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  72.8 %     137.2           —                         —                         0.47 / 1.13
+tree-bid-v3+plan-play-v2  71.4 %     134.7           -1.5 pp [-1.7, -1.2]      -2.5 [-2.9, -2.1]         0.49 / 1.33
+
+gate: not met (FR-1906; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]
+ess: 13.8
