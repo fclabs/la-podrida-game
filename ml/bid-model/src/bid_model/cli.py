@@ -11,6 +11,14 @@ from typing import NoReturn
 from bid_model.export import DEFAULT_FIXTURE, export_model
 from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
+from bid_model.q4_model import (
+    DEFAULT_V3_MODEL,
+    GRID_FULL,
+    GRID_SMALL,
+    MAX_MODEL_BYTES,
+    extract_q4,
+    train_q4,
+)
 from bid_model.q_model import export_q, extract_q, train_q
 from bid_model.train import train
 
@@ -67,6 +75,26 @@ def build_parser() -> argparse.ArgumentParser:
     qe.add_argument("--model", type=Path, required=True)
     qe.add_argument("--out", type=Path, required=True)
     qe.add_argument("--fixture", type=Path, required=True)
+    q4x = commands.add_parser("q4-extract", help="Q4 model: extract v3 features")
+    q4x.add_argument("--run-id", action="append", required=True, dest="run_ids")
+    q4x.add_argument("--datasets", type=Path, default=DEFAULT_DATASETS)
+    q4x.add_argument("--out", type=Path, required=True)
+    q4x.add_argument("--fraction", type=float, default=0.4)
+    q4x.add_argument("--seed", type=int, default=1)
+    q4t = commands.add_parser("q4-train", help="Q4 model: two heads, joint grid, gate")
+    q4t.add_argument("--features", type=Path, required=True)
+    q4t.add_argument("--out", type=Path, required=True)
+    q4t.add_argument("--run-id", action="append", required=True, dest="run_ids")
+    q4t.add_argument("--seed", type=int, default=1)
+    q4t.add_argument("--play-policy", default="plan-play-v1")
+    q4t.add_argument("--report-variants", action="store_true")
+    q4t.add_argument("--max-bytes", type=int, default=MAX_MODEL_BYTES)
+    q4t.add_argument("--v3-model", type=Path, default=DEFAULT_V3_MODEL)
+    q4t.add_argument(
+        "--grid-small",
+        action="store_true",
+        help="tiny grid for tests (not for real runs)",
+    )
     return parser
 
 
@@ -112,6 +140,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "q-export":
             export_q(args.model, args.out, args.fixture)
             print(f"q-export: wrote {args.out} and {args.fixture}")
+        elif args.command == "q4-extract":
+            summary_q4 = extract_q4(
+                args.run_ids, args.datasets, args.out, args.fraction, args.seed
+            )
+            print(f"q4-extract: kept {summary_q4.rows} of {summary_q4.candidates} rows")
+        elif args.command == "q4-train":
+            train_q4(
+                args.features,
+                args.out,
+                args.run_ids,
+                args.seed,
+                args.play_policy,
+                GRID_SMALL if args.grid_small else GRID_FULL,
+                args.max_bytes,
+                args.report_variants,
+                args.v3_model,
+            )
         elif args.command == "export":
             checked = export_model(args.model, args.out, args.fixture, args.smoke)
             print(
