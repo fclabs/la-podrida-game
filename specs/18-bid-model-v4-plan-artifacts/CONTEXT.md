@@ -1,10 +1,10 @@
-# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 4
+# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 5
 
 Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`. Artifacts carry state only.
 
 ## Current state
 
-- Iterations 1-4 done: data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. `eval-bids-q` has the paired gate mode (Iteration 4). Nothing else of spec 18 exists yet (no q4 model, no `tree-bid-v4`).
+- Iterations 1-5 done: data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. `eval-bids-q` has the paired gate mode (Iteration 4). The q4 model parser, scoring and `createQ4BidStrategy` exist (Iteration 5, tested on a synthetic model) but nothing is registered: no real q4 model file and no `tree-bid-v4` in the registry yet.
 - Seated AI for `argentina-fidepo` is still `tree-bid-v3+plan-play-v1` (`src/service/game-service.ts` ~line 190, pinned by `tests/unit/service/seat-strategy.test.ts`).
 - `plan-play-v2` exists and stays registered, not seated; do not touch it. `plan-play-v1` is the play policy `<P>` (spec A-1801).
 - `tree-bid-v1/v2/v3`, their JSON files and `plan-play-v1` must never change.
@@ -16,6 +16,10 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 - `src/players/strategies/explore-bid.ts`: `EXPLORE_PERCENT = 40`.
 - `src/players/strategies/q-bid.ts`: `bidInputOf(view)`, `createQBidStrategy(model, name = 'tree-bid-v2')` (filters bid moves, `predictBidValues`, ties to the lower bid, no rng, `rankValue` on every hand card so non-french-52 throws `UnsupportedDeckError`).
 - `src/players/models/bid-q-model.ts` (`BidQModelSchema`, `parseBidQModel`, `predictQ`, `predictBidValues`; thresholds `Math.fround(x) <= threshold`); model files `bid-q-v2.json` (887,275 B), `bid-q-v3.json` (892,670 B), `bid-tree-v1.json`.
+- `src/players/models/bid-q-model.ts` also exports (Iteration 5, D-004) `treeSchemaFor(width)`, `QTree`, `walkEnsemble(base, trees, x, float32)`; `predictQ` = `walkEnsemble(..., false)`.
+- `src/players/models/bid-q4-model.ts` (Iteration 5): `SCORE_BONUS = 10`, `BidQ4ModelError`, `TreeEnsemble` (`{base_score, trees}`), `BidQ4Model` (`schema 'bid-q4'`, `features_version`, `play_policy`, `trained_on`, `heads {tricks, made}`, `feature_names` 49), `parseBidQ4Model(json)` (throws `BidQ4ModelError`), `predictBidScores(model, x44, bids)` = `T + 10 * clamp(logistic(M), 0, 1)` with float32 comparison.
+- `src/players/strategies/q4-bid.ts` (Iteration 5): `createQ4BidStrategy(model, name = 'tree-bid-v4')`: french-52 guard, highest score, ties to lower bid, no rng, `playPolicy: model.play_policy`; non-bid decisions go to `chooseToBidPlay`.
+- Tests (Iteration 5): `tests/unit/players/bid-q4.test.ts`, `tests/unit/players/frozen-models.test.ts` (SHA-256 of v1-v3 models and 4 fixtures; 20 hashed game transcripts of `tree-bid-v3+plan-play-v1`), `tests/unit/support/q4-synthetic-model.ts` (`buildSyntheticQ4Model`, `stump`, `constantEnsemble`, `featureIndex`).
 - `src/players/features/bid-features-v3.ts` (Iteration 2; `FEATURES_V3_VERSION = 3`, `EXTRA_FEATURE_NAMES_V3`, `SITUATION_NAMES_V3` (44), `FEATURE_NAMES_V3` (49), `bidFeaturesV3`, `bidCandidateFeaturesV3`); order in DECISIONS D-002.
 - `src/players/features/bid-features-v2.ts` (`FEATURES_V2_VERSION`, `FEATURE_NAMES_V2`, `bidFeaturesV2`, `bidCandidateFeatures(x, bid)`) over `BidInput` from `bid-features.ts`.
 - Tests added/changed in Iteration 1: `tests/unit/players/tree-bid-v3-explore.test.ts` (new), and the pinned `STRATEGY_NAMES` lists in `registry.test.ts`, `to-bid-composition.test.ts`, `tree-bid-v1.test.ts`. Any later strategy registration must update all three.
@@ -46,4 +50,4 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 
 ## Known gaps
 
-- Everything after Iteration 4 of the plan (q4 train/export, pair gate, `tree-bid-v4`, data round 4, docs).
+- Everything after Iteration 5 of the plan (q4 train/export in Python, registration of `tree-bid-v4`, seating gate run, data round 4, docs).

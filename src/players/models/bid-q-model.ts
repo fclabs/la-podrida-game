@@ -13,36 +13,45 @@ import {
  * folded into the leaf values). A node goes left when `x[feature] <= threshold` (float64).
  */
 
-const TreeSchema = z
-  .object({
-    feature: z.array(z.number().int()),
-    threshold: z.array(z.number()),
-    left: z.array(z.number().int()),
-    right: z.array(z.number().int()),
-    value: z.array(z.number()),
-  })
-  .superRefine((tree, ctx) => {
-    const n = tree.feature.length;
-    if (n === 0) ctx.addIssue({ code: 'custom', message: 'tree has no nodes' });
-    for (const key of ['threshold', 'left', 'right', 'value'] as const) {
-      if (tree[key].length !== n) {
-        ctx.addIssue({ code: 'custom', message: `tree.${key} has ${tree[key].length}, want ${n}` });
-      }
-    }
-    if (ctx.issues.length > 0) return;
-    const width = FEATURE_NAMES_V2.length + BID_FEATURE_NAMES.length;
-    for (let i = 0; i < n; i++) {
-      if (tree.feature[i] === -2) continue;
-      if (tree.feature[i] < 0 || tree.feature[i] >= width) {
-        ctx.addIssue({ code: 'custom', message: `node ${i} has feature ${tree.feature[i]}` });
-      }
-      for (const child of [tree.left[i], tree.right[i]]) {
-        if (child <= i || child >= n) {
-          ctx.addIssue({ code: 'custom', message: `node ${i} has child ${child}` });
+/** The tree layout shared by the Q models; `width` is the length of the input vector. */
+export function treeSchemaFor(width: number) {
+  return z
+    .object({
+      feature: z.array(z.number().int()),
+      threshold: z.array(z.number()),
+      left: z.array(z.number().int()),
+      right: z.array(z.number().int()),
+      value: z.array(z.number()),
+    })
+    .superRefine((tree, ctx) => {
+      const n = tree.feature.length;
+      if (n === 0) ctx.addIssue({ code: 'custom', message: 'tree has no nodes' });
+      for (const key of ['threshold', 'left', 'right', 'value'] as const) {
+        if (tree[key].length !== n) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `tree.${key} has ${tree[key].length}, want ${n}`,
+          });
         }
       }
-    }
-  });
+      if (ctx.issues.length > 0) return;
+      for (let i = 0; i < n; i++) {
+        if (tree.feature[i] === -2) continue;
+        if (tree.feature[i] < 0 || tree.feature[i] >= width) {
+          ctx.addIssue({ code: 'custom', message: `node ${i} has feature ${tree.feature[i]}` });
+        }
+        for (const child of [tree.left[i], tree.right[i]]) {
+          if (child <= i || child >= n) {
+            ctx.addIssue({ code: 'custom', message: `node ${i} has child ${child}` });
+          }
+        }
+      }
+    });
+}
+
+const TreeSchema = treeSchemaFor(FEATURE_NAMES_V2.length + BID_FEATURE_NAMES.length);
+
+export type QTree = z.infer<typeof TreeSchema>;
 
 export const BidQModelSchema = z.object({
   model_version: z.literal(2),
@@ -92,11 +101,25 @@ export function parseBidQModel(json: unknown): BidQModel {
 
 /** The model's prediction for the full input vector `x` (situation features then bid features). */
 export function predictQ(model: BidQModel, x: readonly number[]): number {
-  let sum = model.base_score;
-  for (const tree of model.trees) {
+  return walkEnsemble(model.base_score, model.trees, x, false);
+}
+
+/**
+ * `base` plus the leaf value of every tree for `x`. With `float32` the feature is rounded to
+ * float32 before the comparison (the Python trainers compare float32 values).
+ */
+export function walkEnsemble(
+  base: number,
+  trees: readonly QTree[],
+  x: readonly number[],
+  float32: boolean,
+): number {
+  let sum = base;
+  for (const tree of trees) {
     let node = 0;
     while (tree.feature[node] !== -2) {
-      node = x[tree.feature[node]] <= tree.threshold[node] ? tree.left[node] : tree.right[node];
+      const v = float32 ? Math.fround(x[tree.feature[node]]) : x[tree.feature[node]];
+      node = v <= tree.threshold[node] ? tree.left[node] : tree.right[node];
     }
     sum += tree.value[node];
   }
