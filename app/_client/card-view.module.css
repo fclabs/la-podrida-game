@@ -30,8 +30,24 @@ button.card:disabled {
 }
 
 .dimmed {
-  opacity: 0.45;
-  filter: grayscale(0.85);
+  /* Not playable: the face is always grey; only the symbols tell the colour, dark red for red
+     cards and black for the rest. */
+  border-color: transparent;
+  background: #6b6b6b;
+  box-shadow: none;
+  color: #1c1c1c;
+}
+
+.dimmed.black,
+.dimmed.oros,
+.dimmed.espadas,
+.dimmed.bastos {
+  color: #1c1c1c;
+}
+
+.dimmed.red,
+.dimmed.copas {
+  color: #7a1f1f;
 }
 
 .corner {

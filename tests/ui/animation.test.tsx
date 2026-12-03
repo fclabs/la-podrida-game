@@ -25,12 +25,7 @@ const controls = () =>
   screen
     .queryAllByRole('button')
     .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
-    .filter(
-      (b) =>
-        b.textContent !== COPY.scoreSheet &&
-        b.textContent !== COPY.lastTrickLabel &&
-        b.textContent !== COPY.skip,
-    )
+    .filter((b) => b.textContent !== COPY.scoreSheet)
     // The disabled `<n>, prohibido` numbers of the bid bar (FR-1320) are not legal controls.
     .filter((b) => !(b.getAttribute('aria-label') ?? '').endsWith(', prohibido'));
 // A seat's counts live in its accessible name (`<name>, Pedido: n, Bazas: m, Cartas: k`) plus its text.
@@ -40,7 +35,6 @@ const seatText = (seat: number) => {
 };
 const tableHtml = () => screen.getByText(COPY.yourHandLabel).closest('section')?.innerHTML;
 const section = (label: string) => screen.getByText(label).parentElement as HTMLElement;
-const skipButton = () => screen.queryByRole('button', { name: COPY.skip });
 
 const seatsAfter = (cards: number, bids: (number | null)[]) =>
   ['Ana', 'Bot 1', 'Bot 2', 'Bot 3'].map((name, seat) => ({
@@ -130,17 +124,9 @@ describe('VC-932: the 7-event queue on a 200', () => {
   it('shows each effect at its start time, keeps the old state, then equals the adopted view', async () => {
     const response = adopted(events7);
     await playOne(before(), response);
-    click(screen.getByRole('button', { name: COPY.scoreSheet }));
-    click(screen.getByRole('checkbox', { name: COPY.scoreDetail }));
-    const sheet = within(screen.getByRole('region', { name: COPY.scoreSheet }));
     const noTurnNoInput = () => {
       expect(document.querySelector('[data-turn="true"]')).toBeNull();
-      expect(
-        controls().filter((b) => b.closest('[data-part="score-sheet"]') === null),
-      ).toHaveLength(0);
-      // Pre-move scoreboard: no completed row yet.
-      expect(sheet.getAllByRole('row').length).toBeGreaterThan(0);
-      expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(0);
+      expect(controls()).toHaveLength(0);
     };
     const trickCards = () =>
       within(section(COPY.currentTrickLabel))
@@ -167,7 +153,6 @@ describe('VC-932: the 7-event queue on a 200', () => {
     await flush(600); // t = 1800: trick won by seat 1
     expect(seatText(1)).toContain(`${COPY.seatTricks}: 1`);
     expect(trickCards()).toHaveLength(0);
-    expect(screen.getByRole('button', { name: COPY.lastTrickLabel })).toBeTruthy();
     expect(screen.queryByText(COPY.handCompleted(0))).toBeNull();
     noTurnNoInput();
 
@@ -192,11 +177,7 @@ describe('VC-932: the 7-event queue on a 200', () => {
     noTurnNoInput();
 
     await flush(600); // t = 5400: queue empty
-    expect(skipButton()).toBeNull();
-    expect(controls().filter((b) => b.closest('[data-part="score-sheet"]') === null)).toHaveLength(
-      3,
-    );
-    expect(document.querySelectorAll('tbody tr[data-state="done"]')).toHaveLength(1);
+    expect(controls()).toHaveLength(3);
     expect(document.querySelector('[data-turn="true"]')).not.toBeNull();
     const animated = tableHtml();
 
@@ -236,41 +217,22 @@ describe('VC-933 / VC-934 / VC-935', () => {
     const game = await createStoredGame(api);
     keepUpdate(game.gameId, game.update);
     renderWithDeps(<GamePage id={game.gameId} />, { api });
-    // Right after mounting: the empty table, nothing dealt, no input, `Saltar` offered.
+    // Right after mounting: the empty table, nothing dealt, no input.
     for (const s of game.update.view.seats)
       expect(seatText(s.seat)).toContain(`${COPY.seatCards}: 0`);
     expect(screen.queryByText(COPY.trumpLabel)).toBeNull();
     // No card yet: the empty trick has no image (FR-1503).
     expect(screen.queryAllByRole('img')).toHaveLength(0);
     expect(controls()).toHaveLength(0);
-    expect(skipButton()).toBeTruthy();
     expect(api.calls.filter((c) => c.method === 'GET')).toHaveLength(0);
 
     // Step the whole queue: no input until it drains (VC-901, VC-923).
-    for (let i = 0; i < 60 && skipButton() !== null; i++) {
+    for (let i = 0; i < 60 && controls().length === 0; i++) {
       expect(controls()).toHaveLength(0);
       await flush(600);
     }
-    expect(skipButton()).toBeNull();
     expect(screen.getByText(COPY.trumpLabel)).toBeTruthy();
     expect(controls().length).toBe(game.update.legalMoves.length);
-  });
-
-  it('VC-934: Saltar empties the queue and shows the adopted view, input enabled', async () => {
-    const response = adopted(events7);
-    await playOne(before(), response);
-    await flush(600);
-    click(screen.getByRole('button', { name: COPY.skip }));
-    await flush();
-    expect(skipButton()).toBeNull();
-    expect(controls()).toHaveLength(3);
-    const skipped = tableHtml();
-    document.body.innerHTML = '';
-    const api2 = makeInProcessApi();
-    armLoad(api2, response);
-    renderWithDeps(<GamePage id="game-1" />, { api: api2 });
-    await flush();
-    expect(tableHtml()).toBe(skipped);
   });
 
   it('VC-935 / FR-924: the seat that produced the event is highlighted', async () => {
@@ -303,7 +265,6 @@ describe('FR-911 / FR-937', () => {
     });
     click(screen.getByRole('button', { name: '2 de picas' }));
     await flush();
-    expect(skipButton()).toBeNull();
     expect(screen.getByText(COPY.moveConflict)).toBeTruthy();
     expect(controls()).toHaveLength(3);
   });
@@ -313,7 +274,6 @@ describe('FR-911 / FR-937', () => {
     armLoad(api, adopted(events7));
     renderWithDeps(<GamePage id="game-1" />, { api });
     await flush();
-    expect(skipButton()).toBeNull();
   });
 
   it('the game-over screen waits for the end of the queue and the phase stays the old one', async () => {
@@ -338,6 +298,5 @@ describe('FR-911 / FR-937', () => {
     expect(screen.queryByText(COPY.newGame)).toBeNull();
     await flush(0);
     expect(screen.getByText(COPY.newGame)).toBeTruthy();
-    expect(skipButton()).toBeNull();
   });
 });

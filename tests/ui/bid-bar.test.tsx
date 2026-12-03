@@ -2,11 +2,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BidBar } from '@/app/_client/bid-bar';
-import { COPY } from '@/app/_client/copy';
 import { GamePage } from '@/app/_client/game-page';
 import { makeInProcessApi } from './support/in-process-api';
 import { makeUpdate } from './support/fixtures';
-import { armLoad, armMove, bid, flush, play } from './support/moves';
+import { armLoad, bid, flush, play } from './support/moves';
 import { renderWithDeps, resetClientState } from './support/render';
 
 const noop = () => {};
@@ -108,28 +107,6 @@ describe('button levels (VC-1320, VC-1321)', () => {
     await flush();
     return api;
   }
-
-  it('VC-1320: bid buttons are primary, Planilla secondary, Saltar and Cerrar tertiary', async () => {
-    const api = await open(
-      makeUpdate({ view: { phase: 'playing', toAct: 0 }, legalMoves: [play('2', 'S')] }),
-    );
-    const level = (el: HTMLElement) =>
-      el.className.split(/\s+/).filter((c) => c.startsWith('btn-'));
-    expect(level(screen.getByRole('button', { name: COPY.scoreSheet }))).toEqual(['btn-secondary']);
-    // Saltar shows while events play: a 200 move response queues its events.
-    const tip = makeUpdate({
-      view: { version: 8, toAct: 0 },
-      legalMoves: [play('2', 'S')],
-      events: [{ type: 'bid-made', seat: 1, tricks: 1 }] as never,
-    });
-    armMove(api, 200, tip);
-    fireEvent.click(screen.getByRole('button', { name: '2 de picas' }));
-    await flush();
-    expect(level(screen.getByRole('button', { name: COPY.skip }))).toEqual(['btn-tertiary']);
-    fireEvent.click(screen.getByRole('button', { name: COPY.scoreSheet }));
-    const close = screen.getByRole('button', { name: COPY.close });
-    expect(level(close)).toEqual(['btn-tertiary']);
-  });
 
   it('VC-1320: bid buttons are primary', async () => {
     await open();

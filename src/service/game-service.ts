@@ -23,6 +23,7 @@ import {
 import type { GameStateManager } from '@/src/state/game-state-manager';
 import { assertValidGameId, MAX_COMMIT_VERSION } from '@/src/state/keys';
 import type { Commit, CommitBody, GameMeta } from '@/src/state/schemas';
+import { pickAiNames } from './ai-names';
 import { runAiLoop } from './ai-loop';
 import {
   GameNotFound,
@@ -188,8 +189,15 @@ export class GameService {
     const seats: SeatInfo[] = [{ seat: 0, playerId: 'human-0', name: humanName, kind: 'human' }];
     // FR-1557, BR-1510: the bid model is trained on argentina-fidepo only.
     const strategy = presetId === 'argentina-fidepo' ? 'tree-bid-v3+plan-play-v1' : 'random';
+    const aiNames = pickAiNames(seed, aiCount, humanName);
     for (let i = 1; i <= aiCount; i++) {
-      seats.push({ seat: i, playerId: `ai-${i}`, name: `AI ${i}`, kind: 'ai', strategy });
+      seats.push({
+        seat: i,
+        playerId: `ai-${i}`,
+        name: aiNames[i - 1] ?? `AI ${i}`,
+        kind: 'ai',
+        strategy,
+      });
     }
 
     const start = createGame({ gameId, rules, seats, seed });

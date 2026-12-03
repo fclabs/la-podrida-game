@@ -32,8 +32,6 @@ export const COPY = {
   /** Label of the draw pile shown beside the trump card. */
   deckCount: (n: number): string => `Mazo: ${n}`,
   currentTrickLabel: 'Baza actual',
-  lastTrickLabel: 'Última baza',
-  lastTrickWinner: (name: string): string => `Ganó ${name}`,
   yourHandLabel: 'Tu mano',
   leaderAriaSuffix: ', va ganando',
   playAria: (name: string, card: string): string => `${name}: ${card}`,
@@ -62,7 +60,6 @@ export const COPY = {
   moveUnexpected: 'Error inesperado.',
 
   // Animation (FR-921, FR-923)
-  skip: 'Saltar',
   handCompleted: (handIndex: number): string => `Fin de la mano ${handIndex + 1}`,
 
   // Table (FR-925)

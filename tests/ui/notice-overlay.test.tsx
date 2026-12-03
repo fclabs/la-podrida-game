@@ -2,11 +2,10 @@
 // overlays on the felt; they add nothing to the flow before the hand region.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COPY } from '@/app/_client/copy';
 import { viewToDisplay } from '@/app/_client/display';
-import { LastTrickDialog } from '@/app/_client/last-trick-dialog';
 import { Notice } from '@/app/_client/notice';
 import { Table } from '@/app/_client/table';
 import { stubDialog } from './support/dialog';
@@ -24,13 +23,6 @@ const banner = {
   perSeat: [
     { seat: 0, bid: 1, tricks: 1 },
     { seat: 1, bid: 0, tricks: 0 },
-  ],
-};
-const lastTrick = {
-  winner: 1,
-  plays: [
-    { seat: 0, card: card('A', 'H') },
-    { seat: 1, card: card('3', 'C') },
   ],
 };
 
@@ -75,26 +67,6 @@ describe('overlays do not touch the flow (VC-1308, VC-1353)', () => {
     expect(screen.getByText('Aviso')).toBeTruthy();
     // The `Mano N de M` line is an overlay too, inside the felt.
     expect(felt.contains(screen.getByText(COPY.handLine(0, 2, 3, 2)))).toBe(true);
-  });
-
-  it('keeps the hand region after the felt with a last-trick dialog, banner and notice at once', () => {
-    const model = { ...viewToDisplay(view), banner };
-    const { container } = render(
-      <>
-        <LastTrickDialog
-          lastTrick={lastTrick}
-          seats={[
-            { seat: 0, name: 'Ana' },
-            { seat: 1, name: 'Bot 1' },
-          ]}
-          deck="french-52"
-        />
-        <Table model={model} toAct={0} deck="french-52" notice={<Notice message="Aviso" />} />
-      </>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: COPY.lastTrickLabel }));
-    expect(container.querySelector('dialog')).toBeTruthy();
-    expect(flowBeforeRegion(container)).toEqual(['felt']);
   });
 
   it('a null notice renders nothing; the overlay CSS is out of flow', () => {

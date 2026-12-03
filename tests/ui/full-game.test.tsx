@@ -20,7 +20,7 @@ interface Seen {
   update: PlayerUpdate | null;
 }
 
-const CHROME = new Set<string>([COPY.scoreSheet, COPY.lastTrickLabel, COPY.skip, COPY.retry]);
+const CHROME = new Set<string>([COPY.scoreSheet, COPY.retry]);
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 /** Every `{ rank, suit }` object anywhere in `value`, as `"<rank>|<suit>"`. */
@@ -129,7 +129,13 @@ describe('full game through the UI (VC-945-VC-949)', () => {
     first.unmount();
 
     // Play on `/game/[id]` (the kept 201 update is shown at once, no GET).
-    renderWithDeps(<GamePage id={slot.gameId} />, { api, overrides: { fetch: recordingFetch } });
+    // The event queue plays out by itself now (no `Saltar`): shrink its 0.6-3 s holds so a whole game is quick.
+    const fastTimers = (handler: () => void, ms: number) =>
+      window.setTimeout(handler, ms > 0 && ms <= 3000 ? 1 : ms);
+    renderWithDeps(<GamePage id={slot.gameId} />, {
+      api,
+      overrides: { fetch: recordingFetch, setTimeout: fastTimers },
+    });
 
     const knownCards = new Set<string>();
     const everyCardName = new Set<string>();
@@ -157,23 +163,11 @@ describe('full game through the UI (VC-945-VC-949)', () => {
 
     for (let guard = 0; guard < 2000 && !gameOverShown(); guard++) {
       scanDom();
-      const skip = screen.queryByRole('button', { name: COPY.skip });
-      if (skip !== null) {
-        fireEvent.click(skip);
-        await settle();
-        continue;
-      }
       const controls = enabledControls();
       if (controls.length === 0) {
-        await waitFor(
-          () =>
-            expect(
-              gameOverShown() ||
-                screen.queryByRole('button', { name: COPY.skip }) !== null ||
-                enabledControls().length > 0,
-            ).toBe(true),
-          { timeout: 5000 },
-        );
+        await waitFor(() => expect(gameOverShown() || enabledControls().length > 0).toBe(true), {
+          timeout: 5000,
+        });
         continue;
       }
       // VC-946: every enabled control is a legal move of the adopted update.

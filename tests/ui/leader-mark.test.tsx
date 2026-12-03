@@ -12,7 +12,7 @@ import { TrickPile } from '@/app/_client/trick-pile';
 import type { GameEvent } from '@/src/domain/types';
 import { card, makeUpdate, makeView } from './support/fixtures';
 import { makeInProcessApi } from './support/in-process-api';
-import { armLoad, armMove, flush, play } from './support/moves';
+import { armLoad, armMove, flush, play, drain } from './support/moves';
 import { renderWithDeps, resetClientState } from './support/render';
 
 const seats = [
@@ -188,7 +188,7 @@ describe('GamePage leader mark', () => {
     }
   });
 
-  it('VC-1529: events without leader show no mark while animating; the view gives it at the end and after Saltar', async () => {
+  it('VC-1529: events without leader show no mark while animating; the view gives it at the end', async () => {
     for (const skip of [false, true]) {
       resetClientState();
       const api = makeInProcessApi();
@@ -217,8 +217,7 @@ describe('GamePage leader mark', () => {
       expect(document.querySelectorAll('[data-part="pile-card"]')).toHaveLength(1);
       expect(leaderSeat()).toBeNull();
       if (skip) {
-        fireEvent.click(screen.getByRole('button', { name: COPY.skip }));
-        await flush();
+        await drain();
       } else {
         await flush(600);
         expect(document.querySelectorAll('[data-part="pile-card"]')).toHaveLength(2);

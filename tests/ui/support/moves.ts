@@ -38,5 +38,10 @@ export async function flush(ms = 0): Promise<void> {
   });
 }
 
+/** Plays out the whole event queue: each step's timer is armed by the render the previous one caused. */
+export async function drain(steps = 60, ms = 600): Promise<void> {
+  for (let i = 0; i < steps; i++) await flush(ms);
+}
+
 export const moveCalls = (api: InProcessApi) =>
   api.calls.filter((c) => c.method === 'POST' && c.path.endsWith('/moves'));
