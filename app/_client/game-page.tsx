@@ -11,7 +11,6 @@ import { applyEvent, emptyTable, eventDelayMs, viewToDisplay, type DisplayModel 
 import { type UpdateSource, captureAction, isAnimated, shouldAdopt } from './game-state';
 import { GameOver } from './game-over';
 import { Hand } from './hand';
-import { LastTrickDialog } from './last-trick-dialog';
 import styles from './game-page.module.css';
 import { takeKeptUpdate } from './kept-update';
 import { getMemorySlot, setMemorySlot } from './memory-slot';
@@ -19,7 +18,6 @@ import { Notice } from './notice';
 import { ScoreSheet } from './score-sheet';
 import { type GameSlot, clearSlot, readSlot, writeSlot } from './slot';
 import { Table } from './table';
-import { ThemeFooter } from './theme-toggle';
 import type { PlayerView } from '@/src/domain/types';
 
 /** How the page loaded; everything but `ready` shows a message instead of the table. */
@@ -57,8 +55,7 @@ export type GameAction =
   | { type: 'notice'; message: string }
   | { type: 'notice-clear' }
   // Queue playback (FR-920, FR-923): the head's delay ended / `Saltar`.
-  | { type: 'tick' }
-  | { type: 'skip' };
+  | { type: 'tick' };
 
 type MoveBody = ReturnType<typeof captureAction>;
 
@@ -122,9 +119,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const base = state.display ?? viewToDisplay(state.adopted.view);
       return { ...state, queue: rest, display: applyEvent(base, next, state.adopted.view) };
     }
-    case 'skip':
-      if (state.queue.length === 0) return state;
-      return { ...state, queue: [], display: null, shownBefore: state.adopted?.view ?? null };
     case 'move-start':
       return { ...state, request: 'in-flight', notice: null };
     case 'move-send':
@@ -432,23 +426,6 @@ function Game({ id }: { id: string }) {
   return (
     <main className={`container ${styles.ready}`}>
       <h1 className={styles.title}>{COPY.title}</h1>
-      <div className={styles.bar}>
-        <button
-          type="button"
-          className={`btn-secondary ${styles.sheetButton}`}
-          onClick={() => setSheetOpen(true)}
-        >
-          {COPY.scoreSheet}
-        </button>
-        {model.lastTrick !== null && (
-          <LastTrickDialog lastTrick={model.lastTrick} seats={model.seats} deck={deck} />
-        )}
-        {!queueEmpty && (
-          <button type="button" className="btn-tertiary" onClick={() => dispatch({ type: 'skip' })}>
-            {COPY.skip}
-          </button>
-        )}
-      </div>
       {sheetOpen && (
         <ScoreSheet
           scoreboard={shown?.scoreboard ?? null}
@@ -488,7 +465,11 @@ function Game({ id }: { id: string }) {
         }
       />
       {shown?.phase === 'game-over' && shown.finalRanking !== undefined && (
-        <GameOver ranking={shown.finalRanking} seats={model.seats} />
+        <GameOver
+          ranking={shown.finalRanking}
+          seats={model.seats}
+          onOpenSheet={() => setSheetOpen(true)}
+        />
       )}
       {state.request === 'failed' && (
         <div className={styles.moveFailed}>
@@ -500,7 +481,6 @@ function Game({ id }: { id: string }) {
           </button>
         </div>
       )}
-      <ThemeFooter />
     </main>
   );
 }

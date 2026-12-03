@@ -8,13 +8,15 @@ interface GameOverProps {
   /** `finalRanking` of the shown view (FR-926). */
   ranking: NonNullable<PlayerView['finalRanking']>;
   seats: { seat: number; name: string }[];
+  /** Opens the score sheet (`Planilla`), offered only here below the final scores. */
+  onOpenSheet: () => void;
 }
 
 /**
  * The game-over screen (FR-926, FR-1331): the ranking on the felt in ascending place order, tied
  * seats share a place and every seat of place 1 is highlighted.
  */
-export function GameOver({ ranking, seats }: GameOverProps) {
+export function GameOver({ ranking, seats, onOpenSheet }: GameOverProps) {
   const nameOf = (seat: number): string =>
     seats.find((s) => s.seat === seat)?.name ?? COPY.seatFallback(seat);
   // Array.prototype.sort is stable: tied seats keep the order the server gave them.
@@ -38,6 +40,9 @@ export function GameOver({ ranking, seats }: GameOverProps) {
           </li>
         ))}
       </ol>
+      <button type="button" className="btn-secondary" onClick={onOpenSheet}>
+        {COPY.scoreSheet}
+      </button>
       <Link className={`btn-primary ${styles.link}`} href="/">
         {COPY.newGame}
       </Link>

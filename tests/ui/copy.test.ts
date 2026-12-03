@@ -32,7 +32,6 @@ describe('COPY (FR texts, verbatim)', () => {
   });
 
   it('animation and table: FR-921, FR-923, FR-925', () => {
-    expect(COPY.skip).toBe('Saltar');
     expect(COPY.handCompleted(0)).toBe('Fin de la mano 1');
     expect(COPY.handCompleted(4)).toBe('Fin de la mano 5');
     expect(COPY.noBid).toBe('—');

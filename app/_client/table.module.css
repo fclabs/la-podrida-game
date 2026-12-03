@@ -50,21 +50,10 @@
 }
 
 .center {
-  /* Phone: positioned, so the trump slot sits at the left of the discard row, on its own height.
-     The min-height gives the slot room above and below the row of played cards. */
-  position: relative;
-  min-height: 116px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  grid-column: 1 / -1;
-  order: 50;
-  min-width: 0;
+  /* Phone: the wrapper dissolves into the felt grid, so the trick pile owns a full-width band
+     (6 played cards fit on a thin phone) and the trump and deck sit in the human's row. */
+  display: contents;
   color: #ffffff;
-}
-
-.center[data-has-trump='true'] {
-  padding-left: 140px;
 }
 
 .cards {
@@ -77,35 +66,46 @@
 }
 
 .trump {
-  /* Phone: the slot sits at the left edge of the discard row, vertically centred on it. The
-     band reserves the slot's width only when the slot exists (`data-has-trump`). */
-  --card-w: 53px;
-  --card-h: 76px;
+  /* Phone: dissolved too; its two columns are grid items of the human's row (FR-1504): the trump
+     card left of the human seat, the deck right of it. The human seat has order 99. */
+  --card-w: 44px;
+  --card-h: 64px;
 
-  position: absolute;
-  top: 50%;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 8px;
-  width: max-content;
+  display: contents;
   font-size: 0.75rem;
   line-height: 1.2;
   text-align: center;
-  transform: translateY(-50%);
 }
 
 .trumpCol {
   display: flex;
   flex-direction: column;
   align-items: center;
+  align-self: center;
   gap: 4px;
+  min-width: 0;
   max-width: 72px;
+  color: #ffffff;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.trumpCol:first-child {
+  order: 98;
+  grid-column: 1;
+  justify-self: center;
+}
+
+.trumpCol:last-child {
+  order: 100;
+  grid-column: 3;
+  justify-self: center;
 }
 
 .pile {
+  order: 50;
+  grid-column: 1 / -1;
   width: 100%;
   min-width: 0;
 }
@@ -123,6 +123,11 @@
   border-top: 1px solid var(--border);
   background: var(--bg);
   box-shadow: 0 -6px 12px -8px rgb(0 0 0 / 35%);
+}
+
+.bidSlot {
+  /* Room for the bid bar (prompt and one row of numbers) whether or not it is shown. */
+  min-height: 92px;
 }
 
 .handTitle {
@@ -175,15 +180,18 @@
 
   .center {
     /* Desktop: the trump slot is placed against the felt, not the band (FR-1504). */
+    display: flex;
     position: static;
-    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
     grid-area: center;
     order: 0;
   }
 
-  .center[data-has-trump='true'],
-  .felt:not(:has(.seats > :nth-child(5))) .center[data-has-trump='true'] {
-    padding: 0;
+  .pile {
+    order: 0;
+    grid-column: auto;
   }
 
   .trump {
@@ -192,11 +200,25 @@
     --card-w: clamp(53px, 4.95vw, 64px);
     --card-h: calc(var(--card-w) * 1.4375);
 
+    position: absolute;
     top: 80%;
     left: 22%;
+    z-index: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
     width: max-content;
     max-width: none;
     transform: translate(-50%, -50%);
+  }
+
+  .trumpCol:first-child,
+  .trumpCol:last-child {
+    order: 0;
+    grid-column: auto;
+    align-self: auto;
+    justify-self: auto;
   }
 
   .handRegion {

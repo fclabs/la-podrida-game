@@ -23,9 +23,23 @@ const hand = (handIndex: number, points: number[]): ScoreBoard['hands'][number] 
   perSeat: points.map((p, seat) => ({ seat, bid: seat, tricks: seat + 1, made: false, points: p })),
 });
 
+/** The sheet button lives on the game-over screen, so the sheet is opened from a finished game. */
 async function open(update: PlayerUpdate) {
   const api = makeInProcessApi();
-  armLoad(api, update);
+  armLoad(api, {
+    ...update,
+    view: {
+      ...update.view,
+      phase: 'game-over',
+      toAct: null,
+      finalRanking: [
+        { seat: 0, total: 0, place: 1 },
+        { seat: 1, total: 0, place: 1 },
+        { seat: 2, total: 0, place: 1 },
+        { seat: 3, total: 0, place: 1 },
+      ],
+    },
+  });
   renderWithDeps(<GamePage id="game-1" />, { api });
   await flush();
   fireEvent.click(screen.getByRole('button', { name: COPY.scoreSheet }));
