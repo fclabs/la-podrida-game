@@ -1,7 +1,13 @@
 import { cardId, type Card } from '@/src/domain/cards';
 import { buildDeck } from '@/src/domain/decks';
 import type { PlayerView, PlayKnowledge, Rng, TrickPlay } from '@/src/domain/types';
-import { chooseRolloutV2Card, type RolloutV2Context } from '@/src/players/policies/rollout-v2';
+import {
+  buildFastTables,
+  chooseRolloutV2Card,
+  FastChooser,
+  fastIndexOf,
+  type RolloutV2Context,
+} from '@/src/players/policies/rollout-v2';
 import type { Deal } from './sample';
 
 /*
@@ -44,6 +50,19 @@ export function logWeight(
   knowledge: PlayKnowledge,
   eps: number,
   rule: (ctx: RolloutV2Context) => Card = chooseRolloutV2Card,
+): number {
+  return rule === chooseRolloutV2Card
+    ? makeWeigher(view, knowledge, eps)(deal)
+    : logWeightGeneric(deal, view, knowledge, eps, rule);
+}
+
+/** The straightforward (object-based) implementation; the reference for the fast weigher. */
+export function logWeightGeneric(
+  deal: Deal,
+  view: PlayerView,
+  knowledge: PlayKnowledge,
+  eps: number,
+  rule: (ctx: RolloutV2Context) => Card,
 ): number {
   const completed = knowledge.playedTricks ?? [];
   const tricks: TrickPlay[][] = [...completed.map((tr) => tr.plays), view.currentTrick];
@@ -129,4 +148,123 @@ export function resample(
     deals.push(proposals[index]);
   }
   return { deals, ess };
+}
+
+/**
+ * `logWeight` for many deals of one decision: the per-decision work (observed plays, trick wins,
+ * tables) is done once. `rule` is `undefined` (`rollout-v2`), `'to-bid'` (`to-bid-v1`'s rule, the
+ * `rules` ablation) or a custom function (then the straightforward `logWeightGeneric` is used).
+ * Bit-identical to `logWeight(deal, view, knowledge, eps, <the same rule>)`.
+ */
+export function makeWeigher(
+  view: PlayerView,
+  knowledge: PlayKnowledge,
+  eps: number,
+  rule?: 'to-bid' | ((ctx: RolloutV2Context) => Card),
+): (deal: Deal) => number {
+  if (typeof rule === 'function' && rule !== chooseRolloutV2Card) {
+    return (deal) => logWeightGeneric(deal, view, knowledge, eps, rule);
+  }
+  const completed = knowledge.playedTricks ?? [];
+  const tricks: TrickPlay[][] = [...completed.map((tr) => tr.plays), view.currentTrick];
+  const players = view.seats.length;
+  const deckCards = buildDeck(knowledge.deck, players);
+  const tables = buildFastTables(knowledge.deck, knowledge.trumpSuit, deckCards);
+  const chooser = new FastChooser(tables, knowledge, rule === 'to-bid' ? 'to-bid' : 'v2');
+
+  // Every play in chronological order; opponents' plays are the observations.
+  interface Step {
+    t: number;
+    seat: number;
+    card: number;
+    observed: boolean;
+    bid: number;
+    tricksWon: number;
+    /** Cards the seat plays in this trick or later (indices, chronological), for hand rebuilding. */
+    later: number[];
+    /** Cards of the trick played before this one. */
+    before: number[];
+    beforeSeats: number[];
+  }
+  const wins: number[][] = [];
+  const running = new Array<number>(players).fill(0);
+  for (let t = 0; t < tricks.length; t += 1) {
+    wins.push([...running]);
+    if (t < completed.length) running[completed[t].winner] += 1;
+  }
+  const steps: Step[] = [];
+  let anyObserved = false;
+  tricks.forEach((plays, t) => {
+    plays.forEach((play, p) => {
+      const observed = play.seat !== view.you;
+      if (observed) anyObserved = true;
+      const later: number[] = [];
+      for (let u = t; u < tricks.length; u += 1) {
+        for (const q of tricks[u])
+          if (q.seat === play.seat) later.push(fastIndexOf(tables, q.card));
+      }
+      steps.push({
+        t,
+        seat: play.seat,
+        card: fastIndexOf(tables, play.card),
+        observed,
+        bid: view.seats[play.seat]?.bid ?? 0,
+        tricksWon: wins[t][play.seat],
+        later,
+        before: plays.slice(0, p).map((q) => fastIndexOf(tables, q.card)),
+        beforeSeats: plays.slice(0, p).map((q) => q.seat),
+      });
+    });
+  });
+  if (!anyObserved) return () => 0;
+
+  const size = tables.size;
+  const hand = new Int32Array(size);
+  const dealHands = new Map<number, Int32Array>();
+  const played = new Uint8Array(size);
+  const tpCard = new Int32Array(players);
+  const tpSeat = new Int32Array(players);
+
+  return (deal) => {
+    dealHands.clear();
+    played.fill(0);
+    let total = 0;
+    for (const step of steps) {
+      if (step.observed) {
+        let base = dealHands.get(step.seat);
+        if (base === undefined) {
+          const cards = deal.hands.get(step.seat) ?? [];
+          base = new Int32Array(cards.length);
+          for (let i = 0; i < cards.length; i += 1) base[i] = fastIndexOf(tables, cards[i]);
+          dealHands.set(step.seat, base);
+        }
+        let nh = base.length;
+        hand.set(base);
+        for (const c of step.later) {
+          hand[nh] = c;
+          nh += 1;
+        }
+        let nTp = 0;
+        for (let i = 0; i < step.before.length; i += 1) {
+          tpCard[nTp] = step.before[i];
+          tpSeat[nTp] = step.beforeSeats[i];
+          nTp += 1;
+        }
+        const best = chooser.choose(
+          hand,
+          nh,
+          tpCard,
+          tpSeat,
+          nTp,
+          step.bid,
+          step.tricksWon,
+          played,
+        );
+        const hit = best === step.card ? 1 : 0;
+        total += Math.log((1 - eps) * hit + eps / chooser.nLegal);
+      }
+      played[step.card] = 1;
+    }
+    return total;
+  };
 }

@@ -35,3 +35,14 @@
 ## D-007: `logWeight` gets an optional rule parameter (approved amendment)
 - Decision: `logWeight(deal, view, knowledge, eps, rule = chooseRolloutV2Card)`; default results bit-identical, `weights.test.ts` unchanged. The `rules` ablation passes a `to-bid-v1` rule. `scoreCandidatesWith` gained a trailing optional `options` argument; `createPlanPlayV2Policy` builds the policy.
 - Consequences: ablated policies are never registered; `plan-play-v2` in `eval-plays` is always built through `createPlanPlayV2Policy` (same decisions as the registered object, verified by a test).
+
+## D-008: Frozen constants and how they were measured (Iteration 5)
+- Decision: `ROLLOUT_WORK_V2 = 600`, `EPS = 0.15`, `POOL_FACTOR = 4`, unchanged from the provisional values (no tuning, no tuning prefix used). Measured with `pnpm simulate --players 5 --games 1000 --strategy <name>`, median of 3, sequential runs on one machine, weighting included: `tree-bid-v1` 59.1 s, `tree-bid-v1+plan-play-v2` 336.2 s, ratio 5.69 (limit 6.0); `plan-play-v1` once: 322.2 s (5.45). 6-player decision time p95 1.32 ms (limit 5). Details: `evaluation/cost.md`, `evaluation/bench-decision-ms.txt`.
+- Why not 700: at +0.4 ratio per +100 work (spec 17 measurements) v2 would be about 6.1. K_v2 >= K_v1 in every cell, so FR-1911 holds with no cells to list.
+- Rejected: reducing `POOL_FACTOR` or dropping the weighting (not needed: the ratio fits).
+- Consequences: the v2 golden is unchanged (the optimization is bit-identical, so decisions did not move); the gate run is the next step.
+
+## D-009: Fast paths are exact; the legal-card logic is inlined with an engine fallback
+- Context: `knowledge.legalPlays` rebuilds a `HandState` on every call (the hot spot), but `PlayKnowledge.rules` does not expose `mustBeatLedSuit`/`beatNotRequiredAfterTrumped`.
+- Decision: the fast loop computes legal cards inline when the answer does not depend on those flags (empty trick; one led-suit card; none or all led-suit cards beating; void cases, which use exposed flags) and calls `knowledge.legalPlays` otherwise. `makeWeigher` and `makeRolloutFast` are bit-identical to `logWeightGeneric` / `rolloutReference` / `makeRolloutStraight(toBidRule)`; pinned by tests on 2,000 / 600 recorded states of both presets.
+- Rejected: editing `ai-loop.ts` to expose the flags (out of scope); caching `legalPlays` results.

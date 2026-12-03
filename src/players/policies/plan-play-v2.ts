@@ -2,8 +2,14 @@ import { cardId, type Card } from '@/src/domain/cards';
 import { buildDeck } from '@/src/domain/decks';
 import type { LegalMove, PlayerView, PlayKnowledge, Rng, TrickPlay } from '@/src/domain/types';
 import type { PlayPolicy } from '../player';
-import { EPS, logWeight, POOL_FACTOR, resample, track, type Deal } from '../tracking';
-import { chooseRolloutV2Card, type RolloutV2Context as RuleContext } from './rollout-v2';
+import { EPS, makeWeigher, POOL_FACTOR, resample, track, type Deal } from '../tracking';
+import {
+  buildFastTables,
+  chooseRolloutV2Card,
+  FastChooser,
+  fastIndexOf,
+  type RolloutV2Context as RuleContext,
+} from './rollout-v2';
 import { chooseToBidCard, toBidPolicy } from './to-bid';
 
 /*
@@ -82,7 +88,7 @@ function remove(hand: Card[], card: Card): void {
 export type SeatRule = (ctx: RuleContext) => Card;
 
 /** `to-bid-v1`'s card choice as a seat rule (the `rules` ablation). */
-const toBidRule: SeatRule = (c) =>
+export const toBidRule: SeatRule = (c) =>
   chooseToBidCard(c.legal, c.trickPlays, c.trumpSuit, c.deck, c.bid, c.tricksWon);
 
 /** The straightforward rollout loop (the shape the reference oracle also has), for a seat rule. */
@@ -150,6 +156,141 @@ function rolloutStraight(
   return totals.map((t) => t / deals.length);
 }
 
+/**
+ * The optimized rollout loop: the same simulation as `makeRolloutStraight(rule)` on card indices
+ * (hands as int arrays, a played-card bitmap, inline legal-card and trick-winner logic, a
+ * points-by-tricks table). `mode` selects the seat rule built into the loop: `'v2'` is
+ * `chooseRolloutV2Card`, `'to-bid'` is `to-bid-v1`'s rule. Tests pin it to the straightforward loop.
+ */
+export function makeRolloutFast(mode: 'v2' | 'to-bid'): RolloutV2Fn {
+  return (view, knowledge, deals, candidates, ctx) => {
+    const { me, players: n, bids, tricksSoFar, deckCards } = ctx;
+    const tables = buildFastTables(knowledge.deck, knowledge.trumpSuit, deckCards);
+    const { suit, pos, trump } = tables;
+    const chooser = new FastChooser(tables, knowledge, mode);
+    const size = tables.size;
+
+    const basePlayed = new Uint8Array(size);
+    for (let i = 0; i < size; i += 1) {
+      if (ctx.playedIds.has(cardId(deckCards[i]))) basePlayed[i] = 1;
+    }
+    const played = new Uint8Array(size);
+    const baseHands: Int32Array[] = [];
+    const baseN = new Int32Array(n);
+    const hands: Int32Array[] = [];
+    const handN = new Int32Array(n);
+    for (let s = 0; s < n; s += 1) {
+      baseHands.push(new Int32Array(size));
+      hands.push(new Int32Array(size));
+    }
+    const tricks = new Int32Array(n);
+    const tpCard = new Int32Array(n);
+    const tpSeat = new Int32Array(n);
+    const candIdx = candidates.map((c) => fastIndexOf(tables, c));
+    const trickStart: { seat: number; card: number }[] = view.currentTrick.map((p) => ({
+      seat: p.seat,
+      card: fastIndexOf(tables, p.card),
+    }));
+    const pointsAt: number[] = [];
+    const myBid = bids[me];
+    const pointsFor = (t: number): number => {
+      let v = pointsAt[t];
+      if (v === undefined) {
+        v = knowledge.points(myBid, t);
+        pointsAt[t] = v;
+      }
+      return v;
+    };
+
+    const fill = (dst: Int32Array, cards: readonly Card[]): number => {
+      for (let i = 0; i < cards.length; i += 1) dst[i] = fastIndexOf(tables, cards[i]);
+      return cards.length;
+    };
+
+    const totals = new Array<number>(candidates.length).fill(0);
+    for (const deal of deals) {
+      for (let s = 0; s < n; s += 1) {
+        const src = s === me ? view.yourHand : (deal.hands.get(s) as Card[]);
+        baseN[s] = fill(baseHands[s], src);
+      }
+      for (let c = 0; c < candidates.length; c += 1) {
+        for (let s = 0; s < n; s += 1) {
+          hands[s].set(baseHands[s]);
+          handN[s] = baseN[s];
+          tricks[s] = tricksSoFar[s];
+        }
+        played.set(basePlayed);
+        const card = candIdx[c];
+        removeIndex(hands[me], handN, me, card);
+        played[card] = 1;
+        let nTp = 0;
+        for (const p of trickStart) {
+          tpCard[nTp] = p.card;
+          tpSeat[nTp] = p.seat;
+          nTp += 1;
+        }
+        tpCard[nTp] = card;
+        tpSeat[nTp] = me;
+        nTp += 1;
+        let seat = (me + 1) % n;
+        for (;;) {
+          while (nTp < n) {
+            const chosen = chooser.choose(
+              hands[seat],
+              handN[seat],
+              tpCard,
+              tpSeat,
+              nTp,
+              bids[seat],
+              tricks[seat],
+              played,
+            );
+            removeIndex(hands[seat], handN, seat, chosen);
+            played[chosen] = 1;
+            tpCard[nTp] = chosen;
+            tpSeat[nTp] = seat;
+            nTp += 1;
+            seat = (seat + 1) % n;
+          }
+          // trick winner: highest trump, else highest card of the led suit
+          const led = suit[tpCard[0]];
+          let best = 0;
+          for (let i = 1; i < nTp; i += 1) {
+            const cc = tpCard[i];
+            const bc = tpCard[best];
+            const bestIsTrump = trump >= 0 && suit[bc] === trump;
+            if (trump >= 0 && suit[cc] === trump) {
+              if (!bestIsTrump || pos[cc] < pos[bc]) best = i;
+            } else if (!bestIsTrump && suit[cc] === led && pos[cc] < pos[bc]) {
+              best = i;
+            }
+          }
+          const winner = tpSeat[best];
+          tricks[winner] += 1;
+          if (handN[me] === 0) break;
+          nTp = 0;
+          seat = winner;
+        }
+        totals[c] += pointsFor(tricks[me]);
+      }
+    }
+    return totals.map((t) => t / deals.length);
+  };
+}
+
+/** Removes card `card` from `hand[0..handN[seat])`, keeping the order of the others. */
+function removeIndex(hand: Int32Array, handN: Int32Array, seat: number, card: number): void {
+  const len = handN[seat];
+  let i = 0;
+  while (i < len && hand[i] !== card) i += 1;
+  if (i === len) throw new Error('plan-play-v2: simulated card is not in the simulated hand');
+  for (; i < len - 1; i += 1) hand[i] = hand[i + 1];
+  handN[seat] = len - 1;
+}
+
+/** The optimized rollout loop with `rollout-v2` at every seat (the one the policy uses). */
+export const rolloutV2Fast: RolloutV2Fn = makeRolloutFast('v2');
+
 /** The straightforward rollout loop with `rollout-v2` at every seat. */
 export const rolloutV2Straight: RolloutV2Fn = makeRolloutStraight(chooseRolloutV2Card);
 
@@ -165,7 +306,7 @@ export interface PlanPlayV2Options {
 
 /**
  * Scores each legal move by its mean rollout score over K importance-resampled deals (FR-1903).
- * `rollout` is injectable so Iteration-5 variants can be compared against the straightforward one.
+ * `rollout` is injectable so the optimized loop can be compared against the straightforward one.
  */
 export function scoreCandidatesWith(
   view: PlayerView,
@@ -173,7 +314,7 @@ export function scoreCandidatesWith(
   rng: Rng,
   knowledge: PlayKnowledge,
   rollout: RolloutV2Fn,
-  options: Pick<PlanPlayV2Options, 'weights' | 'onEss'> & { rule?: SeatRule } = {},
+  options: Pick<PlanPlayV2Options, 'weights' | 'onEss'> & { rule?: SeatRule | 'to-bid' } = {},
 ): CandidateScores {
   const me = view.you;
   if (me === null) throw new Error('plan-play-v2: view.you is null');
@@ -202,7 +343,8 @@ export function scoreCandidatesWith(
   } else {
     const pool: Deal[] = [];
     for (let i = 0; i < POOL_FACTOR * k; i += 1) pool.push(tracker.sample(rng));
-    const logWeights = pool.map((deal) => logWeight(deal, view, knowledge, EPS, options.rule));
+    const weigh = makeWeigher(view, knowledge, EPS, options.rule);
+    const logWeights = pool.map((deal) => weigh(deal));
     const resampled = resample(pool, logWeights, k, rng);
     options.onEss?.(resampled.ess);
     samples = resampled.deals;
@@ -238,7 +380,7 @@ export function scoreCandidates(
   rng: Rng,
   knowledge: PlayKnowledge,
 ): CandidateScores {
-  return scoreCandidatesWith(view, moves, rng, knowledge, rolloutV2Straight);
+  return scoreCandidatesWith(view, moves, rng, knowledge, rolloutV2Fast);
 }
 
 function makePolicy(
@@ -269,11 +411,12 @@ function makePolicy(
  * full policy. Ablated policies are never registered; `onEss` is a measurement hook only.
  */
 export function createPlanPlayV2Policy(options: PlanPlayV2Options = {}): PlayPolicy {
-  const rule: SeatRule = options.rules === 'to-bid' ? toBidRule : chooseRolloutV2Card;
-  const rollout = makeRolloutStraight(rule);
+  const toBid = options.rules === 'to-bid';
+  const rollout = makeRolloutFast(toBid ? 'to-bid' : 'v2');
   return makePolicy('plan-play-v2', (view, moves, rng, knowledge) =>
     scoreCandidatesWith(view, moves, rng, knowledge, rollout, {
-      rule,
+      // the default rule is built into the weigher; only the ablation passes its own
+      rule: toBid ? 'to-bid' : undefined,
       weights: options.weights,
       onEss: options.onEss,
     }),

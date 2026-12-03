@@ -1,0 +1,14 @@
+# NFR-1901 / VC-1920: decision time of plan-play-v2, 6 players
+# Command (seed prefix tune-plays, NOT the gate prefix; a first strength look, not the gate):
+#   pnpm eval-plays --preset argentina-fidepo --players 6 --games 1000 --seed-prefix tune-plays --bid tree-bid-v3 --baseline plan-play-v1 --candidate plan-play-v2
+# Run on the optimized rollout at ROLLOUT_WORK_V2 = 600, EPS = 0.15, POOL_FACTOR = 4, base commit a45451d + Iteration 5 working tree.
+# Wall time of the whole command: 507.9 s (both arms, 1,000 games each, 6 players).
+# VC-1920: p95 = 1.32 ms <= 5 ms -> PASS. (plan-play-v1 p95 = 1.12 ms in the same run.)
+
+preset: argentina-fidepo  players: 6  games: 1000  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  72.8 %     137.1           —                         —                         0.47 / 1.12
+tree-bid-v3+plan-play-v2  71.6 %     135.1           -1.2 pp [-1.4, -1.0]      -2.0 [-2.5, -1.6]         0.48 / 1.32
+
+gate: not evaluated (partial run) [bid: tree-bid-v3]
+ess: 10.0

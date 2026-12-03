@@ -7,13 +7,20 @@ import { createGame } from '@/src/engine/engine';
 import { deriveRng } from '@/src/engine/rng';
 import { createAiPlayer } from '@/src/players/ai-player';
 import { chooseToBidCard } from '@/src/players/policies/to-bid';
-import { planPlayPolicy, ROLLOUT_WORK } from '@/src/players/policies/plan-play';
-import type { RolloutV2Context as RuleContext } from '@/src/players/policies/rollout-v2';
-import { EPS, logWeight, POOL_FACTOR, resample, track } from '@/src/players/tracking';
+import { planPlayPolicy, rolloutBudget, ROLLOUT_WORK } from '@/src/players/policies/plan-play';
+import { buildDeck } from '@/src/domain/decks';
+import {
+  chooseRolloutV2Card,
+  type RolloutV2Context as RuleContext,
+} from '@/src/players/policies/rollout-v2';
+import { EPS, logWeight, makeWeigher, POOL_FACTOR, resample, track } from '@/src/players/tracking';
+import { logWeightGeneric } from '@/src/players/tracking/weights';
 import {
   ROLLOUT_WORK_V2,
   createPlanPlayV2Policy,
   planPlayV2Policy,
+  makeRolloutFast,
+  makeRolloutStraight,
   rolloutBudgetV2,
   scoreCandidates,
 } from '@/src/players/policies/plan-play-v2';
@@ -87,6 +94,15 @@ describe('VC-1908 budget formula', () => {
       for (let r = 1; r <= 120; r += 1) {
         const expected = Math.min(128, Math.max(8, Math.floor(ROLLOUT_WORK_V2 / (l * r))));
         expect(rolloutBudgetV2(l, r)).toBe(expected);
+      }
+    }
+  });
+
+  it('FR-1911: K_v2 >= K_v1 in every (L, R) cell (ROLLOUT_WORK_V2 is frozen at 600 by evaluation/cost.md)', () => {
+    expect(ROLLOUT_WORK_V2).toBe(600);
+    for (let l = 1; l <= 17; l += 1) {
+      for (let r = 1; r <= 120; r += 1) {
+        expect(rolloutBudgetV2(l, r)).toBeGreaterThanOrEqual(rolloutBudget(l, r));
       }
     }
   });
@@ -391,5 +407,113 @@ describe('VC-1912 ablations (createPlanPlayV2Policy)', () => {
       expect(() => getPlayPolicy(name)).toThrow(/Unknown play policy/);
     }
     expect(getPlayPolicy('plan-play-v2')).toBe(planPlayV2Policy);
+  });
+});
+
+/** Mid-hand decisions (two or more legal moves, history, both presets, 3..6 players). */
+function recordMany(target: number): Rec[] {
+  const out: Rec[] = [];
+  const presets = ['argentina-fidepo', 'spain-ludoteka'] as const;
+  for (let g = 0; out.length < target && g < 4000; g += 1) {
+    const seats = seatsOf(3 + (g % 4));
+    const state = createGame({
+      gameId: `opt-${g}`,
+      rules: getPreset(presets[g % 2]),
+      seats,
+      seed: `opt-${g}`,
+    }).state;
+    const game: Rec[] = [];
+    const strategy = recordingStrategy(randomStrategy, ({ view, moves, knowledge }) => {
+      if (
+        moves.length >= 2 &&
+        moves[0].move.type === 'play' &&
+        knowledge?.playedTricks &&
+        knowledge.playedTricks.length > 0
+      ) {
+        game.push({ view, moves, knowledge });
+      }
+    });
+    runAiLoop(
+      state,
+      seats.map((s) => createAiPlayer(s.seat, s.name, strategy)),
+    );
+    for (let i = 0; i < game.length && out.length < target; i += 3) out.push(game[i]);
+  }
+  return out;
+}
+
+describe('VC-1909 optimized rollout equals the reference (exact)', () => {
+  const states = recordMany(2000);
+  const ctxFor = (rec: Rec, deals: readonly { hands: Map<number, Card[]> }[]) => {
+    const n = rec.view.seats.length;
+    const playedIds = new Set<string>();
+    for (const t of rec.knowledge.playedTricks ?? []) {
+      for (const p of t.plays) playedIds.add(cardId(p.card));
+    }
+    for (const p of rec.view.currentTrick) playedIds.add(cardId(p.card));
+    return {
+      deals,
+      ctx: {
+        me: rec.view.you as number,
+        players: n,
+        bids: rec.view.seats.map((x) => x.bid ?? 0),
+        tricksSoFar: rec.view.seats.map((x) => x.tricksWon),
+        deckCards: buildDeck(rec.knowledge.deck, n),
+        playedIds,
+      },
+    };
+  };
+
+  it('has 2,000 states', () => {
+    expect(states.length).toBe(2000);
+  });
+
+  it('every candidate mean equals rolloutReference on 2,000 seeded mid-hand states', () => {
+    const fast = makeRolloutFast('v2');
+    states.forEach((rec, i) => {
+      const deals = Array.from({ length: 3 }, (_, d) =>
+        track(rec.view, rec.knowledge).sample(deriveRng(`opt-${i}-${d}`)),
+      );
+      const cards = rec.moves.map((m) => (m.move as { card: Card }).card);
+      const { ctx } = ctxFor(rec, deals);
+      expect(fast(rec.view, rec.knowledge, deals, cards, ctx)).toEqual(
+        rolloutReference(rec.view, rec.knowledge, deals, cards),
+      );
+    });
+  });
+
+  it('the to-bid mode equals the straightforward loop with to-bid at every seat', () => {
+    const fast = makeRolloutFast('to-bid');
+    const straight = makeRolloutStraight((c) =>
+      chooseToBidCard(c.legal, c.trickPlays, c.trumpSuit, c.deck, c.bid, c.tricksWon),
+    );
+    states.slice(0, 600).forEach((rec, i) => {
+      const deals = Array.from({ length: 3 }, (_, d) =>
+        track(rec.view, rec.knowledge).sample(deriveRng(`tb-${i}-${d}`)),
+      );
+      const cards = rec.moves.map((m) => (m.move as { card: Card }).card);
+      const { ctx } = ctxFor(rec, deals);
+      expect(fast(rec.view, rec.knowledge, deals, cards, ctx)).toEqual(
+        straight(rec.view, rec.knowledge, deals, cards, ctx),
+      );
+    });
+  });
+
+  it('the weigher is bit-identical to the straightforward logWeight (v2 and to-bid rules)', () => {
+    const toBid = (c: RuleContext) =>
+      chooseToBidCard(c.legal, c.trickPlays, c.trumpSuit, c.deck, c.bid, c.tricksWon);
+    states.slice(0, 600).forEach((rec, i) => {
+      const tracker = track(rec.view, rec.knowledge);
+      const weighV2 = makeWeigher(rec.view, rec.knowledge, EPS);
+      const weighTb = makeWeigher(rec.view, rec.knowledge, EPS, 'to-bid');
+      for (let d = 0; d < 4; d += 1) {
+        const deal = tracker.sample(deriveRng(`w-${i}-${d}`));
+        expect(weighV2(deal)).toBe(
+          logWeightGeneric(deal, rec.view, rec.knowledge, EPS, chooseRolloutV2Card),
+        );
+        expect(logWeight(deal, rec.view, rec.knowledge, EPS)).toBe(weighV2(deal));
+        expect(weighTb(deal)).toBe(logWeightGeneric(deal, rec.view, rec.knowledge, EPS, toBid));
+      }
+    });
   });
 });
