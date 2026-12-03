@@ -147,11 +147,14 @@ def write_q4_features(
     n_games: int,
     rows_per_game: int = 4,
     seed: int = 7,
+    bid_span: int = 2,
+    bid_low: int = 0,
 ) -> int:
     """Writes ``<out>/part-00000.parquet``: synthetic q4 rows (49 inputs + targets).
 
-    ``hand_tricks_won`` equals ``n_trumps``; ``bid`` is ``n_trumps`` or one more, so
-    ``made`` (tricks equal the bid) is a function of ``bid_minus_est``. Returns rows.
+    ``hand_tricks_won`` equals ``n_trumps``; ``bid`` is ``n_trumps`` plus an offset
+    in ``-bid_low..bid_span - 1`` (floored at 0), so ``made`` (tricks equal the bid)
+    is a function of ``bid_minus_est``. Returns rows.
     """
     import numpy as np
     import polars as pl
@@ -161,7 +164,7 @@ def write_q4_features(
     rng = np.random.default_rng(seed)
     n = n_games * rows_per_game
     trumps = rng.integers(0, 4, n)
-    bid = trumps + rng.integers(0, 2, n)
+    bid = np.maximum(trumps + rng.integers(-bid_low, bid_span, n), 0)
     data: dict[str, Any] = {
         "game_id": [f"s-{g}" for g in range(n_games) for _ in range(rows_per_game)],
         "hand_index": np.zeros(n, dtype=np.int64),

@@ -2,8 +2,9 @@
 
 Head T predicts the tricks the seat takes (squared error), head M the probability
 that the tricks equal the bid (binary log loss; the file stores the raw log-odds sum).
-The strategy scores a bid as ``T + 10 * clamp(sigmoid(M), 0, 1)``. Export is
-Iteration 7.
+The strategy scores a bid as ``T + 10 * clamp(sigmoid(M), 0, 1)``. ``export_q4``
+(Iteration 7) writes the bundled model and the prediction fixture and checks the
+written file against the fitted scikit-learn estimators saved by ``train_q4``.
 
 Training casts every feature to float32 before fitting, so a threshold that is the
 largest float32 below the scikit-learn threshold gives, with
@@ -19,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+import joblib
 import numpy as np
 import polars as pl
 from sklearn.ensemble import (
@@ -51,6 +53,7 @@ __all__ = [
     "Grid",
     "HeadFit",
     "Q4TrainResult",
+    "export_q4",
     "extract_q4",
     "select_pair",
     "train_q4",
@@ -58,6 +61,7 @@ __all__ = [
 
 Q4_MODEL_FILE: Final[str] = "q4-model.json"
 Q4_METRICS_FILE: Final[str] = "q4-metrics.json"
+Q4_ESTIMATORS_FILE: Final[str] = "q4-estimators.joblib"
 KEYS: Final[tuple[str, ...]] = ("game_id", "hand_index", "seat")
 TARGETS: Final[tuple[str, ...]] = ("hand_tricks_won", "hand_points", "made")
 MAX_MODEL_BYTES: Final[int] = 2_000_000
@@ -153,6 +157,7 @@ class HeadFit:
     val_loss: float
     head: dict[str, Any]  # {"base_score": float, "trees": [...]}
     test_raw: np.ndarray = field(repr=False, compare=False)
+    estimator: Any = field(default=None, repr=False, compare=False)
 
     @property
     def size(self) -> int:
@@ -302,7 +307,7 @@ class Q4TrainResult:
 
 
 def _clear(out: Path) -> None:
-    for name in (Q4_MODEL_FILE, Q4_METRICS_FILE, TRAIN_FAILED_FILE):
+    for name in (Q4_MODEL_FILE, Q4_METRICS_FILE, Q4_ESTIMATORS_FILE, TRAIN_FAILED_FILE):
         (out / name).unlink(missing_ok=True)
 
 
@@ -360,6 +365,7 @@ def train_q4(  # noqa: PLR0913
                 _mse(reg.predict(x[va]), tricks[va]),
                 _head_dict(reg),
                 reg.predict(x[te]),
+                reg,
             )
         )
         clf = _classifier(cell, grid, seed).fit(x[tr], made[tr].astype(np.int64))
@@ -369,6 +375,7 @@ def train_q4(  # noqa: PLR0913
                 _log_loss(clf.decision_function(x[va]), made[va]),
                 _head_dict(clf),
                 clf.decision_function(x[te]),
+                clf,
             )
         )
 
@@ -484,8 +491,194 @@ def train_q4(  # noqa: PLR0913
                 out, f"exported {head} trees differ from scikit-learn by {worst:g}"
             )
     (out / Q4_MODEL_FILE).write_text(text)
+    # The fitted estimators, for the scikit-learn reference check of ``export_q4``.
+    joblib.dump(
+        {
+            "tricks": t_fit.estimator,
+            "made": m_fit.estimator,
+            "t_params": t_fit.params,
+            "m_params": m_fit.params,
+        },
+        out / Q4_ESTIMATORS_FILE,
+    )
     echo(f"q4-train: wrote {out / Q4_MODEL_FILE} ({len(text.encode())} bytes)")
     return Q4TrainResult(
         t_fit.params, m_fit.params, best.total_bytes, mse_v4, mse_v3, loss_m,
         table, pairs, variants,
     )  # fmt: skip
+
+
+# --------------------------------------------------------------------------- export
+CHECK_ROWS: Final[int] = 10_000
+EXPORT_TOLERANCE: Final[float] = 1e-9
+FIXTURE_ROWS: Final[int] = 200
+_RANKS: Final[tuple[str, ...]] = (*map(str, range(2, 11)), "J", "Q", "K", "A")
+_DECK: Final[tuple[str, ...]] = tuple(f"{r}{s}" for r in _RANKS for s in "SHDC")
+
+
+def _validate_q4_model(model: dict[str, Any]) -> None:
+    """Shape checks of ``q4-model.json`` (the TypeScript parser checks the same)."""
+    keys = ["schema", "features_version", "play_policy", "trained_on", "heads"]
+    missing = [k for k in (*keys, "feature_names") if k not in model]
+    if missing:
+        raise BidModelError(f"q4 model is missing {missing}")
+    if model["schema"] != "bid-q4" or model["features_version"] != FEATURES_V3_VERSION:
+        raise BidModelError("q4 model has the wrong schema or features_version")
+    if list(model["feature_names"]) != list(FEATURE_NAMES_V3):
+        raise BidModelError("q4 model feature_names differ from the v3 feature names")
+    width = len(FEATURE_NAMES_V3)
+    for head in ("tricks", "made"):
+        ensemble = model["heads"].get(head)
+        if not isinstance(ensemble, dict) or "base_score" not in ensemble:
+            raise BidModelError(f"q4 model head {head} has no base_score")
+        if not ensemble.get("trees"):
+            raise BidModelError(f"q4 model head {head} has no trees")
+        for tree in ensemble["trees"]:
+            size = len(tree["feature"])
+            if any(
+                len(tree[k]) != size for k in ("threshold", "left", "right", "value")
+            ):
+                raise BidModelError(f"q4 model head {head}: ragged tree arrays")
+            if any(f != -2 and not 0 <= f < width for f in tree["feature"]):
+                raise BidModelError(f"q4 model head {head}: feature index out of range")
+
+
+def _legal_bids(
+    cards: int, dealer: int, seat: int, bids: Sequence[int | None]
+) -> list[int]:
+    """Bids 0..cards; the dealer may not make the bids sum to ``cards``."""
+    forbidden = cards - sum(b for b in bids if b is not None) if seat == dealer else -1
+    return [b for b in range(cards + 1) if b != forbidden]
+
+
+def _fixture_cases(tricks_est: Any, made_est: Any, rows: int) -> list[dict[str, Any]]:
+    """``rows`` seeded situations with scikit-learn's predictions for both heads."""
+    rng = np.random.default_rng(7)
+    cases: list[dict[str, Any]] = []
+    for _ in range(rows):
+        cards = int(rng.integers(1, 18))
+        n = int(rng.integers(3, 7))
+        order = rng.permutation(len(_DECK))
+        hand = [_DECK[i] for i in order[:cards]]
+        trump = None if cards * n >= len(_DECK) else _DECK[int(order[cards * n])]
+        dealer = int(rng.integers(0, n))
+        seat = int(rng.integers(0, n))
+        pos = (seat - dealer - 1) % n
+        bids: list[int | None] = [None] * n
+        for k in range(pos):
+            bids[(dealer + 1 + k) % n] = int(rng.integers(0, cards + 1))
+        x = bid_features_v3(BidInput(n, cards, dealer, seat, trump, hand, bids))
+        legal = _legal_bids(cards, dealer, seat, bids)
+        matrix = _f32(np.array([[*x, *bid_candidate_features_v3(x, b)] for b in legal]))
+        t_pred = tricks_est.predict(matrix)
+        m_raw = made_est.decision_function(matrix)
+        scores = t_pred + SCORE_BONUS * np.clip(_sigmoid(m_raw), 0.0, 1.0)
+        best = 0
+        for i in range(1, len(legal)):
+            if scores[i] > scores[best]:  # strict: ties keep the lower bid
+                best = i
+        cases.append(
+            {
+                "input": {
+                    "n_players": n,
+                    "cards_dealt": cards,
+                    "dealer": dealer,
+                    "seat": seat,
+                    "trump_card": trump,
+                    "your_hand": hand,
+                    "bids_so_far": bids,
+                },
+                "legal_bids": legal,
+                "tricks": [float(v) for v in t_pred],
+                "made_raw": [float(v) for v in m_raw],
+                "scores": [float(v) for v in scores],
+                "chosen": legal[best],
+            }
+        )
+    return cases
+
+
+def export_q4(  # noqa: PLR0913
+    model_path: Path,
+    features_dir: Path,
+    out: Path,
+    fixture: Path,
+    rows: int = FIXTURE_ROWS,
+    check_rows: int = CHECK_ROWS,
+    echo: Callable[[str], None] = print,
+) -> int:
+    """Writes the bundled model and the fixture, then checks them against scikit-learn.
+
+    The estimators come from ``q4-estimators.joblib`` next to ``model_path`` (saved by
+    ``train_q4``; nothing is refitted). The written ``out`` is reloaded and walked in
+    Python over up to ``check_rows`` float32-cast rows of the test split read from
+    ``features_dir``: head T against ``predict`` and head M against
+    ``decision_function`` (raw log-odds), within 1e-9. On a mismatch both outputs are
+    deleted and ``BidModelError`` is raised. Returns the number of rows checked.
+    """
+    if not model_path.is_file():
+        raise BidModelError(f"model file {model_path} not found")
+    estimators_path = model_path.parent / Q4_ESTIMATORS_FILE
+    if not estimators_path.is_file():
+        raise BidModelError(
+            f"{estimators_path} not found: run q4-train first (it saves the estimators)"
+        )
+    model = json.loads(model_path.read_text(encoding="utf-8"))
+    _validate_q4_model(model)
+    saved = joblib.load(estimators_path)
+    files = sorted(features_dir.glob("*.parquet"))
+    if not files:
+        raise BidModelError(f"no *.parquet files under {features_dir}")
+    frame = pl.concat([pl.read_parquet(f) for f in files])
+    test = _split(frame["game_id"].to_list()) >= 90
+    x = _f32(frame.select(FEATURE_NAMES_V3).to_numpy()[test][:check_rows])
+    if x.shape[0] == 0:
+        raise BidModelError("the test split has no rows")
+    ref = {
+        "tricks": saved["tricks"].predict(x),
+        "made": saved["made"].decision_function(x),
+    }
+    cases = _fixture_cases(saved["tricks"], saved["made"], rows)
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fixture.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        out.write_text(dump_json(model), encoding="utf-8")
+        fixture.write_text(
+            json.dumps(
+                {"features_version": FEATURES_V3_VERSION, "cases": cases},
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        reloaded = json.loads(out.read_text(encoding="utf-8"))
+        for head in ("tricks", "made"):
+            got = _walk_many(reloaded["heads"][head], x)
+            worst = float(np.max(np.abs(got - ref[head])))
+            echo(f"q4-export: head {head} max |walker - scikit-learn| {worst:.3g}")
+            if not worst <= EXPORT_TOLERANCE:
+                raise BidModelError(
+                    f"reloaded {head} head differs from scikit-learn by {worst:g}"
+                )
+        for case in cases:
+            matrix = _f32(
+                np.array(
+                    [
+                        [*x44, *bid_candidate_features_v3(x44, b)]
+                        for x44 in [bid_features_v3(BidInput(**case["input"]))]
+                        for b in case["legal_bids"]
+                    ]
+                )
+            )
+            for head, key in (("tricks", "tricks"), ("made", "made_raw")):
+                diff = np.abs(_walk_many(reloaded["heads"][head], matrix) - case[key])
+                if not float(diff.max()) <= EXPORT_TOLERANCE:
+                    raise BidModelError(f"fixture {head} values differ from the walker")
+    except BaseException:
+        out.unlink(missing_ok=True)
+        fixture.unlink(missing_ok=True)
+        raise
+    echo(f"q4-export: wrote {out} and {fixture}; checked {x.shape[0]} rows OK")
+    return int(x.shape[0])

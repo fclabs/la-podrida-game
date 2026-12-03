@@ -13,9 +13,11 @@ from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
 from bid_model.q4_model import (
     DEFAULT_V3_MODEL,
+    FIXTURE_ROWS,
     GRID_FULL,
     GRID_SMALL,
     MAX_MODEL_BYTES,
+    export_q4,
     extract_q4,
     train_q4,
 )
@@ -95,6 +97,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="tiny grid for tests (not for real runs)",
     )
+    q4e = commands.add_parser(
+        "q4-export", help="Q4 model: bundled JSON and fixture, checked vs scikit-learn"
+    )
+    q4e.add_argument("--model", type=Path, required=True)
+    q4e.add_argument("--features", type=Path, required=True)
+    q4e.add_argument("--out", type=Path, required=True)
+    q4e.add_argument("--fixture", type=Path, required=True)
+    q4e.add_argument("--rows", type=int, default=FIXTURE_ROWS)
     return parser
 
 
@@ -157,6 +167,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.report_variants,
                 args.v3_model,
             )
+        elif args.command == "q4-export":
+            export_q4(args.model, args.features, args.out, args.fixture, args.rows)
         elif args.command == "export":
             checked = export_model(args.model, args.out, args.fixture, args.smoke)
             print(
