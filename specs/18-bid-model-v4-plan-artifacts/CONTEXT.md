@@ -1,10 +1,10 @@
-# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 2
+# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 3
 
 Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`. Artifacts carry state only.
 
 ## Current state
 
-- Iterations 1-2 done: data strategy `tree-bid-v3-explore` is registered (never seated); TypeScript feature set v3 and its fixture exist. Nothing else of spec 18 exists yet (no Python v3 features, no q4 model, no pair mode in `eval-bids-q`, no `tree-bid-v4`).
+- Iterations 1-3 done: data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. Nothing else of spec 18 exists yet (no q4 model, no pair mode in `eval-bids-q`, no `tree-bid-v4`).
 - Seated AI for `argentina-fidepo` is still `tree-bid-v3+plan-play-v1` (`src/service/game-service.ts` ~line 190, pinned by `tests/unit/service/seat-strategy.test.ts`).
 - `plan-play-v2` exists and stays registered, not seated; do not touch it. `plan-play-v1` is the play policy `<P>` (spec A-1801).
 - `tree-bid-v1/v2/v3`, their JSON files and `plan-play-v1` must never change.
@@ -21,7 +21,7 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 - Tests added/changed in Iteration 1: `tests/unit/players/tree-bid-v3-explore.test.ts` (new), and the pinned `STRATEGY_NAMES` lists in `registry.test.ts`, `to-bid-composition.test.ts`, `tree-bid-v1.test.ts`. Any later strategy registration must update all three.
 - `scripts/eval-bids-q.ts`: options `players`, `games` (2000), `seed-prefix` (`eval-q`), `model` (required today); `mixed(a, b, players, games, prefix)`, `interval(xs)`; args via `scripts/lib/args.ts`.
 - Fixtures: `tests/fixtures/bid-q4-features.json` (`{features_version: 3, names, rows: [{input, bid, x}]}`, 240 rows, generator `scripts/make-bid-q4-fixture.ts`, prettier-ignored; read by Python in Iteration 3), `tests/fixtures/bid-features.json`, `bid-q-predictions.json`, `bid-q-v3-predictions.json` (`{features_version, cases}`), generator `scripts/make-bid-fixtures.ts`.
-- Python `ml/bid-model/` (uv, `scikit-learn~=1.7.0`, Python 3.14): `cli.py` (extract, train, export, q-extract, q-train, q-export), `features.py`, `features_v2.py`, `q_model.py` (`extract_q`, `_split` by `fnv1a32(game_id) % 100`, `_tree_arrays`, `walk_q`, `train_q`, `export_q`), `export.py`, `io.py`, `train.py`; tests in `ml/bid-model/tests/`.
+- Python `ml/bid-model/` (uv, `scikit-learn~=1.7.0`, Python 3.14): `cli.py` (extract, train, export, q-extract, q-train, q-export), `features.py`, `features_v2.py`, `features_v3.py` (Iteration 3: `FEATURES_V3_VERSION`, `EXTRA_FEATURE_NAMES_V3`, `SITUATION_NAMES_V3`, `FEATURE_NAMES_V3`, `bid_features_v3(bid) -> 44 numbers`, `bid_candidate_features_v3(x, bid) -> 5 numbers`), `q_model.py` (`extract_q`, `_split` by `fnv1a32(game_id) % 100`, `_tree_arrays`, `walk_q`, `train_q`, `export_q`), `export.py`, `io.py`, `train.py`; tests in `ml/bid-model/tests/` (`test_features_v3.py` reads `tests/fixtures/bid-q4-features.json`, includes VC-1805 cases and a sabotage test).
 
 ## Public interfaces
 
@@ -38,10 +38,11 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 
 ## Commands
 
-`pnpm typecheck`, `pnpm lint` (eslint + prettier), `pnpm test`, `pnpm vitest run <files>`, `pnpm test:sim`, `pnpm simulate --players 5 --games 1000 --strategy <name>`, `pnpm bench-moves`, `pnpm eval-bids-q`, `pnpm generate-data run|validate`, `cd ml/bid-model && uv run pytest`. `pnpm vitest run tests/unit/players` takes over 3 minutes.
+`pnpm typecheck`, `pnpm lint` (eslint + prettier), `pnpm test`, `pnpm vitest run <files>`, `pnpm test:sim`, `pnpm simulate --players 5 --games 1000 --strategy <name>`, `pnpm bench-moves`, `pnpm eval-bids-q`, `pnpm generate-data run|validate`, `cd ml/bid-model && uv run pytest` (59 tests), `uv run ruff check .`, `uv run ty check` (both already report pre-existing issues in `cli.py`/`q_model.py`; do not fix as a side effect; new files are clean). `pnpm vitest run tests/unit/players` takes over 3 minutes.
 
+- Python mirror: `bid_features_v3(BidInput)` (44), `bid_candidate_features_v3(x, bid)` (5); input is `[*x, *tail]`.
 - `bidFeaturesV3(input): number[]` returns the 44 situation numbers; `bidCandidateFeaturesV3(x, bid): number[]` returns the 5 candidate numbers; model input is `[...x, ...tail]` = 49. No-trump: trump_run = top_trump_run = 0, all suits are off-suits for `n_ak_suits`.
 
 ## Known gaps
 
-- Everything after Iteration 2 of the plan (Python features v3, q4 train/export, pair gate, `tree-bid-v4`, data round 4, docs).
+- Everything after Iteration 3 of the plan (q4 train/export, pair gate, `tree-bid-v4`, data round 4, docs).
