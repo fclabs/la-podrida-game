@@ -31,13 +31,15 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=sha
+            type=sha,prefix=,format=long
             type=semver,pattern={{version}}
 
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
+          build-args: |
+            NEXT_PUBLIC_BASE_PATH=/la-podrida
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
