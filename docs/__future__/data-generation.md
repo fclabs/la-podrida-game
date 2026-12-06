@@ -139,7 +139,7 @@ A run has a `run_id` and a manifest listing every shard with its status and chec
 
 ### 5.3 Where data lives
 
-Datasets are **not** committed to git and **not** stored in the production Vercel Blob store (architecture §3 keeps preview and production stores for game data only). Default location: `.data/datasets/<run_id>/` locally (already git-ignored with `.data/`; to be confirmed), optionally synced to a separate object-storage bucket or Blob store dedicated to ML data. Only the manifest (a few KB) may be committed.
+Datasets are **not** committed to git and **not** stored in the production `/data` volume (architecture §3 keeps that volume for game data only). Default location: `.data/datasets/<run_id>/` locally (already git-ignored with `.data/`; to be confirmed), optionally synced to a separate object-storage bucket dedicated to ML data. Only the manifest (a few KB) may be committed.
 
 ## 6. Storage format
 
@@ -190,11 +190,11 @@ Dataset quality is not model quality. Reserve **evaluation seeds** (a fixed pref
 | **One preset only?** | The first run uses `argentina-fidepo` with 5 players, as asked. The schema stores `preset`, so other rule sets can be added without a format change. A model trained on one preset may not transfer to another. |
 | **Coverage by hand size** | 100,000 games is about 1.7 M hands, but hands of each size (1 to 10 cards) get different shares, and the state space of large hands is huge. Check from the distribution report whether large hands are covered well enough. |
 | **Language of the trainer** | Node output is training-ready through Parquet. Whether training happens in Python (likely) or TypeScript is undecided and affects only Phase 5. |
-| **Privacy** | The data is entirely synthetic (no human games). Human games stored in production Blob are **not** used. Using them later would need a separate decision. |
+| **Privacy** | The data is entirely synthetic (no human games). Human games stored in the production data volume are **not** used. Using them later would need a separate decision. |
 
 ## 11. Non-goals
 
 - Training or serving the model, and choosing its architecture. (The first model, a decision tree for the bid, was built separately; see [`bid-model.md`](../bid-model.md).)
 - Using real players' games from production.
 - Changing `random` or the existing `pnpm simulate` output (its format is covered by spec 04).
-- Running anything on Vercel. Generation is a local or batch-machine job.
+- Running generation inside the production container. Generation is a local or batch-machine job.

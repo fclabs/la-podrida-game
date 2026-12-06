@@ -1,6 +1,6 @@
 # La Podrida — Implementation Plan
 
-> Status: draft v2 (revised after peer review) · Scope: MVP from [`design.md`](./design.md) and [`architecture.md`](./architecture.md) (one human + 2–5 AI players, deployed on Vercel with Blob storage).
+> Status: draft v2 (revised after peer review) · Scope: MVP from [`design.md`](./design.md) and [`architecture.md`](./architecture.md) (one human + 2–5 AI players, deployed as a Docker container with filesystem storage).
 > Rules reference: [`game_rules.md`](./game_rules.md).
 
 This plan breaks the MVP into phases that each end in something runnable and tested. The order follows the dependency rule in architecture §4.1: build the pure core first (domain → engine → score → players), prove it with simulation, then add storage, the service, the HTTP API, the UI, and finally deployment.
@@ -14,7 +14,7 @@ This plan breaks the MVP into phases that each end in something runnable and tes
 - **Tests carry the design.** Worked examples in the docs (scoring examples, the *montar* example, hand counts 35/27/21/17) become tests in the phase that implements them.
 - **One preset ships, four are tested.** `argentina-fidepo` is the only preset exposed in the MVP UI. `spain-ludoteka`, `gamerules` and `mexico-bazas` are defined and covered by engine/score/simulation tests (design §4.2).
 - **No speculative features.** Non-goals in design §1.2 stay out (special hands, bid changes, revokes, push, accounts).
-- **Measure cloud risks early.** Blob exclusivity and consistency are checked right after the storage layer exists (Phase 5b), not only at launch. Move latency needs a deployed API on a preview: its benchmark was planned for Phase 8 and moved to the preview work of Phase 5b/11, where it is designed next to the preview run that uses it.
+- **Measure deployment risks early.** Create-only exclusivity is checked right after the storage layer exists (Phase 5b), not only at launch. Move latency needs the deployed container: its benchmark is designed next to the launch work in Phase 11.
 
 ---
 
@@ -23,9 +23,9 @@ This plan breaks the MVP into phases that each end in something runnable and tes
 | Milestone | Phases | What you can do at the end |
 |---|---|---|
 | **M1 — Engine proven** | 0–4 | Run `pnpm simulate` to play thousands of seeded all-AI games for every preset × player count; invariants, determinism and replay all pass, with the run recorded. |
-| **M2 — Backend works locally** | 5–8 (incl. 5b) | Create a game and play it through the HTTP API with `curl`, persisted to `.data/`, with concurrency and idempotency covered by tests; Blob exclusivity and consistency measured on preview (Phase 5b). The preview move-latency benchmark moved to Phase 5b/11, so M2 does not include it. |
+| **M2 — Backend works locally** | 5–8 (incl. 5b) | Create a game and play it through the HTTP API with `curl`, persisted to `.data/`, with concurrency and idempotency covered by tests; create-only exclusivity checked on the file store (Phase 5b). The move-latency benchmark needs a deployed container (Phase 11), so M2 does not include it. |
 | **M3 — Playable locally** | 9–10 | Play a full game in the browser against AIs on `pnpm dev`; resume after reload; retention job works against the memory and file stores. |
-| **M4 — Launched** | 11 | Production deployment on Vercel with private Blob stores, preview checks re-run and recorded, latency target met. |
+| **M4 — Launched** | 11 | Docker image running in production with a persistent `/data` volume, smoke test and cleanup schedule in place, latency target met. |
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ flowchart LR
   P2 --> P4[4 Players + Sim]
   P3 --> P4
   P0 --> P5[5 Storage]
-  P5 --> P5b[5b Preview Blob checks]
+  P5 --> P5b[5b Exclusivity check]
   P5 --> P6[6 State Manager]
   P1 --> P6
   P4 --> P7[7 GameService]
@@ -65,14 +65,14 @@ Each phase lists its **tasks**, the **files** it creates (paths from architectur
 3. Enforce the layer rule (architecture §4.1) with ESLint `no-restricted-imports` (or `eslint-plugin-boundaries`). The rules restrict imports **between `src` layers**:
    - `domain` imports no other `src` layer; `engine`, `score` and `players` import only `domain`.
    - `service` may import every core layer and `state`; `state` imports `storage` and `domain`; nothing in `src` imports `service` except `app/api`.
-   - In addition, the core (`domain`/`engine`/`score`/`players`) may not import `node:*`, `next`, `react` or `@vercel/blob`. Allowed third-party imports in the core: `@noble/hashes`, `zod`.
-   - Only `storage` may import `node:fs` or `@vercel/blob`.
+   - In addition, the core (`domain`/`engine`/`score`/`players`) may not import `node:*`, `next` or `react`. Allowed third-party imports in the core: `@noble/hashes`, `zod`.
+   - Only `storage` may import `node:fs`.
    - `app/**` pages and components import only types from `domain` (`import type`).
-4. `src/config.ts`: parse and validate env vars from architecture §9 with Zod; fail fast on invalid values. `CRON_SECRET` is required only when `VERCEL_ENV` is `preview` or `production`, so local dev and tests start without it.
+4. `src/config.ts`: parse and validate env vars from architecture §9 with Zod; fail fast on invalid values. No variable is required, so local dev and tests start without any; the cleanup route stays closed (401) until `CRON_SECRET` is set.
 5. GitHub Actions CI: `pnpm install --frozen-lockfile` → `typecheck` → `lint` → `test`.
 6. `.gitignore` for `.data/`, `.env*.local`.
 
-**Done when** CI is green on an empty app; lint fixtures show one allowed import passes (e.g. `engine` → `@noble/hashes`) and forbidden ones fail (`engine` → `storage`, `engine` → `node:crypto`, a page importing a value from `engine`); config tests show `CRON_SECRET` is required on preview/production and optional locally.
+**Done when** CI is green on an empty app; lint fixtures show one allowed import passes (e.g. `engine` → `@noble/hashes`) and forbidden ones fail (`engine` → `storage`, `engine` → `node:crypto`, a page importing a value from `engine`); config tests show every variable is optional and that invalid values are all reported at once.
 
 ---
 
@@ -152,24 +152,22 @@ Each phase lists its **tasks**, the **files** it creates (paths from architectur
    - overwrite: temp file + `rename`.
    - `list`: sorted, paginated, excludes temp files.
    - Update architecture §6.1 to describe this (it currently says `fs.open(path, 'wx')`).
-4. `storage/vercel-blob-store.ts`: `@vercel/blob` ≥ 2.3 pinned; `access: 'private'`, `addRandomSuffix: false`, `allowOverwrite` only for overwrite mode; consistent reads (`useCache: false`) for `head.json` and `exists` probes; map "already exists" to `ObjectExistsError`.
-5. `storage/index.ts`: factory driven by `STORAGE_DRIVER`.
-6. `tests/contract`: one suite run against every driver — create-only conflict, overwrite, missing keys, list ordering and pagination, delete, and "a reader during a slow create-only write sees missing, never a partial body". The Blob run is skipped unless `BLOB_READ_WRITE_TOKEN` is set.
+4. `storage/index.ts`: factory driven by `STORAGE_DRIVER`.
+5. `tests/contract`: one suite run against every driver — create-only conflict, overwrite, missing keys, list ordering and pagination, delete, and "a reader during a slow create-only write sees missing, never a partial body".
 
-**Done when** the contract suite passes for memory and file (and for Blob when credentials are available locally).
+**Done when** the contract suite passes for memory and file.
 
 ---
 
-### Phase 5b — Early preview Blob checks
+### Phase 5b — Early exclusivity check
 
 Runs as soon as Phase 5 is done, in parallel with later phases. It does not block Phase 6; it blocks launch.
 
 **Tasks**
-1. Create the **private preview** Blob store (Vercel project setup from Phase 11 task 1–2, done early for preview only). Put a `BLOB_READ_WRITE_TOKEN` for it in CI secrets.
-2. Run the storage contract suite against it.
-3. `scripts/blob-checks.ts`: N parallel create-only `put`s to the same key → exactly one succeeds; a consistent `get` of a just-written key is never a false "missing". Repeat enough times to be meaningful (e.g. 100 rounds × 10 writers).
+1. Confirm the contract suite's race (10 concurrent create-only `put`s to one key: exactly one succeeds, no partial body for a concurrent reader) passes on the file store.
+2. Run it on the filesystem type that will hold `/data` in production, if that is not the development machine's disk (architecture §6.1: link and rename atomicity is assumed, not guaranteed, outside local disks).
 
-**Done when** results are recorded in `architecture.md` §11. **If exclusivity fails**, see the Phase 11 failure rule — it is a launch blocker that must be resolved in the architecture, not worked around.
+**Done when** the result is noted in `architecture.md` §11. **If exclusivity fails**, see the Phase 11 failure rule: it is a launch blocker that must be resolved in the architecture, not worked around.
 
 ---
 
@@ -234,14 +232,14 @@ Runs as soon as Phase 5 is done, in parallel with later phases. It does not bloc
 3. Zod request schemas with limits (name length, `aiCount` 2–5, id formats, `since` a non-negative integer); reject any `seed` field. Strict (`.strict()`) Zod **response** schemas for `PlayerUpdate`, so no unexpected field can be added without failing tests.
 4. One error-mapping function from service errors to the status/code table; `Cache-Control: no-store` on all responses.
 5. Structured JSON request log line (architecture §10); never log tokens or hands.
-6. A shared service factory that wires config → store → state manager → service, created once per function instance.
-7. ~~Deploy to preview and add `scripts/bench-moves.ts`: measure the move path for cold, warm and stale-hint cases.~~ **Moved to Phase 5b/11:** the benchmark script, the preview deploy and the `architecture.md` §11 record. An in-process run from a laptop would not measure a Vercel function's move request, so the benchmark is designed next to the preview run that uses it. The Blob exclusivity and consistency checks stay in Phase 5b.
+6. A shared service factory that wires config → store → state manager → service, created once per server process.
+7. ~~Deploy and add `scripts/bench-moves.ts`: measure the move path.~~ **Moved to Phase 11:** the benchmark script, the deployment and the `architecture.md` §11 record. An in-process run from a laptop would not measure a deployed container's move request, so the benchmark is designed next to the deployment that uses it.
 
 **Done when**
 - API tests (handlers called directly with `MemoryObjectStore`) cover every error code, missing/malformed `Authorization`, idempotent retry, `?since` ahead of the current version or not a number → 400, and a partially deleted game → 404.
 - **No-leak test:** for every response in a scripted game (including a full-deck deal and a 409 body), no card currently held in another seat's hand (except the dealer's shown trump card) and no undealt stock card appears anywhere in the serialized body, and no `seed` field exists. Played cards in `events`, `currentTrick` and `lastTrick` are allowed.
 - A manual `curl` session against `pnpm dev` plays a game persisted to `.data/`.
-- ~~The preview benchmark is recorded in `architecture.md` §11 (sample count and p95 against 500 ms).~~ **Moved to Phase 5b/11** (task 7). Until it is recorded, architecture open question 1 stays open and the latency target counts as unverified.
+- ~~The move benchmark is recorded in `architecture.md` §11 (sample count and p95 against 500 ms).~~ **Moved to Phase 11** (task 7). Until it is recorded, architecture open question 1 stays open and the latency target counts as unverified.
 
 ---
 
@@ -269,7 +267,7 @@ Runs as soon as Phase 5 is done, in parallel with later phases. It does not bloc
 **Tasks**
 1. `GET /api/cron/cleanup` with `Authorization: Bearer ${CRON_SECRET}` check.
 2. Walk `index/created/` in order (paginated), stop at the first day newer than `today − RETENTION_DAYS`. For each expired game, page through `games/{id}/` and delete every page; delete the marker **only after the last page is empty**. Cap at a batch size (e.g. 500 games per run).
-3. `vercel.json` daily cron schedule.
+3. Schedule the daily run inside the server process (`instrumentation.ts` + `app/api/_lib/cleanup-scheduler.ts`, 03:00 local time, no bearer check) and document it, with the manual route call, in the deployment runbook.
 4. Injectable clock in the cron handler for tests.
 
 **Done when** API tests with a fake clock, run against **both** the memory and file stores, show it deletes only expired games, respects the batch cap, rejects calls without the secret, and — with list page size 1 and a failure injected after the first page — the next run completes the cleanup with no orphaned commits.
@@ -279,16 +277,16 @@ Runs as soon as Phase 5 is done, in parallel with later phases. It does not bloc
 ### Phase 11 — Deploy and launch (→ M4)
 
 **Tasks**
-1. Finish the Vercel project setup (begun in Phase 5b): GitHub preview deployments per PR, production from `main`.
-2. Create the **private production** Blob store and connect it to production (OIDC auth). Set `CRON_SECRET` for preview and production.
-3. Re-run the Phase 5b Blob checks and run the move benchmark (moved here from Phase 8: `scripts/bench-moves.ts`, cold, warm and stale-hint move requests, unless it already ran with Phase 5b) on the final build, and record them in `architecture.md` §11. This closes architecture open question 1, or triggers the latency failure rule below.
-4. Smoke test on preview: create, play to the end, reload/resume, 409 handling with two tabs.
-5. Promote to production; verify the cron runs (Vercel logs).
+1. Build and publish the Docker image (`.github/workflows/docker.yml`) and run it with a persistent `/data` volume, `NEXT_PUBLIC_BASE_PATH` if served under a sub-path, and `CRON_SECRET` set ([`deployment.md`](./deployment.md)).
+2. Run a single instance so the in-process daily cleanup (03:00 container local time) runs once.
+3. Run the move benchmark (`scripts/bench-moves.ts`, cold and warm move requests) against the deployed container and record it in `architecture.md` §11. This closes architecture open question 1, or triggers the latency failure rule below.
+4. Run `pnpm smoke` against the deployment: create, play to the end, resume, 409 handling, no secret leaks, cleanup auth and run.
+5. Verify the first scheduled cleanup run succeeds (server log).
 
-**Done when** all preview checks pass and are recorded, the smoke test passes on production, and the first daily cron run succeeds.
+**Done when** the benchmark is recorded, the smoke test passes on the deployment, and the first scheduled cleanup run succeeds.
 
 **Failure rules**
-- **If concurrent create-only `put`s are not exclusive** (Phase 5b or here): launch is blocked. Revise architecture §6.3 first. Any replacement (for example an ETag `ifMatch` CAS on a small pointer blob while commits stay immutable, versioned keys) must keep versioned commits, `eventsSince`, replay and idempotent retries — a single mutable state blob is **not** acceptable (it loses history, AD-4, design goal 3). Then rerun the storage contract, concurrency, idempotency and replay tests.
+- **If concurrent create-only `put`s are not exclusive** (Phase 5b or here, for example on the production volume): launch is blocked. Revise architecture §6.3 first. Any replacement (for example a conditional write on a small pointer file while commits stay immutable, versioned keys) must keep versioned commits, `eventsSince`, replay and idempotent retries — a single mutable state file is **not** acceptable (it loses history, AD-4, design goal 3). Then rerun the storage contract, concurrency, idempotency and replay tests.
 - **If latency misses the target:** first cache `meta.json` reads and parallelize the head/probe reads, then reconsider the probe strategy.
 
 ---
@@ -316,10 +314,10 @@ Details, results and the procedure for a new model version are in [`bid-model.md
 | Engine unit tests | 2 |
 | Score unit tests | 3 |
 | Simulation, invariants, determinism, replay | 4 (persisted replay in 7) |
-| Storage contract tests | 5 (Blob run in 5b) |
+| Storage contract tests | 5 (exclusivity check in 5b) |
 | State manager + concurrency tests | 6, 7 |
 | API tests (auth, errors, no leaks, idempotency) | 8, 10 |
-| Preview Blob checks | 5b (exclusivity, consistency), 5b/11 (move latency, moved from 8), re-run in 11 |
+| Exclusivity and latency checks | 5b (exclusivity), 11 (move latency, moved from 8) |
 
 ---
 
@@ -334,8 +332,8 @@ Details, results and the procedure for a new model version are in [`bid-model.md
 | 5 | Hash for RNG stream derivation | Phase 2 | Pure-TS SHA-256 (`@noble/hashes`) to keep the core free of Node built-ins. |
 | 6 | Seat order for the human | Phase 7 | Human always at seat 0; the first dealer is random, so the human's position relative to the dealer still varies. |
 | 7 | How to express the `gamerules` start count | Phase 1 | `{ min: [10, 'max'] }` segment bound; design §4.3 updated. |
-| 8 | `ifMatch` on `head.json` writes (architecture §6.3.3, optional) | Phase 6 | Plain overwrite. A backwards-moving hint only costs extra probes or a 409, never correctness; revisit if the preview move benchmark (moved from Phase 8 to Phase 5b/11) shows many stale-hint paths. |
-| 9 | Blob latency and exclusivity (architecture OQ 1) | Phases 5b, 11 | Measure (exclusivity in 5b; the move benchmark moved from Phase 8 to 5b/11); failure rules in Phase 11. |
+| 8 | `ifMatch` on `head.json` writes (architecture §6.3.3, optional) | Phase 6 | Plain overwrite. A backwards-moving hint only costs extra probes or a 409, never correctness; revisit if the move benchmark (moved from Phase 8 to Phase 11) shows many stale-hint paths. |
+| 9 | Storage latency and exclusivity (architecture OQ 1) | Phases 5b, 11 | Measure (exclusivity in 5b; the move benchmark moved from Phase 8 to 11); failure rules in Phase 11. |
 
 ---
 
@@ -343,8 +341,8 @@ Details, results and the procedure for a new model version are in [`bid-model.md
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Blob create-only `put` not strictly exclusive under concurrency | Lost updates | Checked in Phase 5b, long before launch. If it fails, launch is blocked and architecture §6.3 is revised with a design that keeps versioned commits (Phase 11 failure rules). |
-| Consistent Blob reads too slow for 500 ms p95 | Sluggish moves | Benchmarked on preview in Phase 5b/11 (moved from the end of Phase 8; not measured yet); mitigations in Phase 11 failure rules. |
+| Create-only `put` not strictly exclusive under concurrency | Lost updates | Checked in Phase 5b, long before launch. If it fails, launch is blocked and architecture §6.3 is revised with a design that keeps versioned commits (Phase 11 failure rules). |
+| Storage I/O too slow for 500 ms p95 on the production volume | Sluggish moves | Benchmarked on the deployed container in Phase 11 (not measured yet); mitigations in Phase 11 failure rules. |
 | Rule bugs in rarely-hit play-flag combinations | Wrong legal moves | Exhaustive unit cases from design §5.4, pinned hand-plan fixtures, and simulation across all presets with per-move invariants. |
 | Hidden information leaking through a new view field | Cheating | Single `buildPlayerView`; strict response schemas; no-leak test over every response. |
 | Replay drifting from live play | Unreplayable games | Engine owns `aiDecisionCount`; `ENGINE_VERSION` in `meta.json`; replay tests for simulated and persisted games. |

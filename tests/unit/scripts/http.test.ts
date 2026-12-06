@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BYPASS_HEADER, RequestTimeoutError, request, type FetchFn } from '@/scripts/lib/http';
+import { RequestTimeoutError, request, type FetchFn } from '@/scripts/lib/http';
 
 function recordingFetch(): { fetchFn: FetchFn; seen: Headers[] } {
   const seen: Headers[] = [];
@@ -16,15 +16,10 @@ describe('request', () => {
     expect(await request(fetchFn, 'https://x.test/a')).toEqual({ status: 201, body: 'hello' });
   });
 
-  it('adds the bypass header only when a value is passed', async () => {
+  it('passes the caller headers through', async () => {
     const { fetchFn, seen } = recordingFetch();
     await request(fetchFn, 'https://x.test/a', { headers: { 'x-keep': '1' } });
-    await request(fetchFn, 'https://x.test/a', {}, { bypass: '' });
-    await request(fetchFn, 'https://x.test/a', { headers: { 'x-keep': '1' } }, { bypass: 'val' });
-    expect(seen[0].has(BYPASS_HEADER)).toBe(false);
-    expect(seen[1].has(BYPASS_HEADER)).toBe(false);
-    expect(seen[2].get(BYPASS_HEADER)).toBe('val');
-    expect(seen[2].get('x-keep')).toBe('1');
+    expect(seen[0].get('x-keep')).toBe('1');
   });
 
   it('aborts a request that honours the signal and reports a timeout', async () => {

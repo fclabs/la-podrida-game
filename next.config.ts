@@ -6,7 +6,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || undefined;
 
 const nextConfig: NextConfig = {
   basePath,
-  // Self-contained server bundle for the Docker image (`.next/standalone`); harmless on Vercel.
+  // Self-contained server bundle for the Docker image (`.next/standalone`).
   output: process.env.DOCKER_BUILD ? 'standalone' : undefined,
   // Stop `next dev` from writing an untracked AGENTS.md into the repo root.
   agentRules: false,

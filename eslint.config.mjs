@@ -36,8 +36,8 @@ const LAYER_BOUNDARIES = {
     storage: { layers: ['domain', 'engine', 'score', 'players', 'state'], config: true },
     service: { layers: ['domain', 'engine', 'score', 'players', 'state', 'storage'], config: true },
   },
-  // Filesystem and Blob SDK: only storage (FR-017, BR-003). Subpaths included.
-  io: { modules: ['fs', 'node:fs', '@vercel/blob'], allowedIn: ['storage'] },
+  // Filesystem: only storage (FR-017, BR-003). Subpaths included.
+  io: { modules: ['fs', 'node:fs'], allowedIn: ['storage'] },
   // UI (app/** except app/api/**): `import type` only, and only from these layers (FR-018–020).
   ui: { dir: 'app', exclude: ['app/api'], typeOnlyFrom: ['domain'] },
 };
