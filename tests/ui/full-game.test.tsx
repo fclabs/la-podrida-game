@@ -35,11 +35,15 @@ function collectCards(value: unknown, into: Set<string>): void {
 }
 
 function enabledControls(): HTMLButtonElement[] {
-  return screen
-    .queryAllByRole('button')
-    .filter((b): b is HTMLButtonElement => b instanceof HTMLButtonElement)
-    .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
-    .filter((b) => !CHROME.has(b.textContent ?? '') && !b.disabled);
+  return (
+    screen
+      .queryAllByRole('button')
+      .filter((b): b is HTMLButtonElement => b instanceof HTMLButtonElement)
+      .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
+      .filter((b) => !CHROME.has(b.textContent ?? '') && !b.disabled)
+      // Pre-selectable cards (`aria-pressed`) wait for the turn and send nothing: not move controls.
+      .filter((b) => !b.hasAttribute('aria-pressed'))
+  );
 }
 
 const gameOverShown = () => screen.queryByText(COPY.gameOverTitle) !== null;

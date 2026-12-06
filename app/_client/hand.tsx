@@ -14,13 +14,23 @@ interface HandProps {
   /** True while a move request is in flight or awaiting retry: legal cards are disabled. */
   disabled: boolean;
   onPlay: (moveId: string) => void;
+  /** Pre-selection while waiting for the turn: the lead suit of the trick, if a card was played. */
+  preselect?: { leadSuit: string | null; selected: Card | null; onSelect: (card: Card) => void };
 }
 
 /**
  * The human's hand in `yourHand` order (FR-915): a card that is the `card` of a legal play is an
  * enabled button, every other card is dimmed and not clickable.
  */
-export function Hand({ cards, deck, legalMoves, interactive, disabled, onPlay }: HandProps) {
+export function Hand({
+  cards,
+  deck,
+  legalMoves,
+  interactive,
+  disabled,
+  onPlay,
+  preselect,
+}: HandProps) {
   const plays = interactive ? legalMoves.filter((m) => m.move.type === 'play') : [];
   const idOf = (c: Card): string | undefined =>
     plays.find(
@@ -28,9 +38,31 @@ export function Hand({ cards, deck, legalMoves, interactive, disabled, onPlay }:
     )?.id;
   // Dimmed: not a legal play while plays exist, or everything when nothing is legal (VC-923).
   const dim = interactive && (plays.length > 0 || legalMoves.length === 0);
+  // Waiting for the turn: any card that would be legal (must follow the lead suit) can be chosen.
+  const lead = preselect?.leadSuit ?? null;
+  const mustFollow = lead !== null && cards.some((c) => c.suit === lead);
+  const same = (a: Card, b: Card | null | undefined) =>
+    b != null && a.rank === b.rank && a.suit === b.suit;
   return (
     <ul className={styles.cards}>
       {cards.map((c, i) => {
+        if (preselect !== undefined) {
+          const allowed = !mustFollow || c.suit === lead;
+          return (
+            <li key={`${c.rank}${c.suit}-${i}`}>
+              {allowed ? (
+                <CardView
+                  card={c}
+                  deck={deck}
+                  selected={same(c, preselect.selected)}
+                  onClick={() => preselect.onSelect(c)}
+                />
+              ) : (
+                <CardView card={c} deck={deck} dimmed />
+              )}
+            </li>
+          );
+        }
         const id = idOf(c);
         return (
           <li key={`${c.rank}${c.suit}-${i}`}>

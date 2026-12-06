@@ -7,6 +7,7 @@ import { COPY } from './copy';
 import { useClientDeps, WithClientDeps } from './deps';
 import { keepUpdate } from './kept-update';
 import { setMemorySlot } from './memory-slot';
+import { readName, writeName } from './player-name';
 import styles from './new-game-page.module.css';
 import { Logo } from './logo';
 import { RulesDialog } from './rules-dialog';
@@ -27,6 +28,7 @@ function NewGameForm() {
   // FR-932: the slot is read after mount only.
   useEffect(() => {
     setContinueSlot(readSlot(deps.storage()));
+    setName((current) => (current === '' ? readName(deps.storage()) : current));
   }, [deps]);
 
   const trimmed = name.trim();
@@ -37,6 +39,7 @@ function NewGameForm() {
     event.preventDefault();
     if (trimmed === '' || inFlight.current) return;
     inFlight.current = true;
+    writeName(deps.storage(), trimmed);
     setBusy(true);
     setMessage(null);
     const fail = (text: string) => {
