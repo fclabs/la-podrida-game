@@ -2,11 +2,11 @@
 // URL and checks auth, the version conflict, resume, retry, secret hygiene and the cron route.
 //
 //   pnpm smoke --base-url <https url>
-//   env: CRON_SECRET (required), VERCEL_PROTECTION_BYPASS (optional)
+//   env: CRON_SECRET (required)
 //
 // Steps, in order (stops at the first failure): presets, create, auth, conflict, play, resume,
 // retry, no-leak, cron-auth, cron-run. One JSON line on stdout. Exit 0 = passed, 1 = failed,
-// 2 = usage error. No token, secret or bypass value appears in any output.
+// 2 = usage error. No token or secret value appears in any output.
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -36,8 +36,6 @@ export interface SmokeDeps {
   fetch: FetchFn;
   /** Value of `CRON_SECRET` of the target environment. */
   cronSecret: string;
-  /** Value of `VERCEL_PROTECTION_BYPASS`; sent as a header iff non-empty. */
-  bypass?: string;
   /** Strings replaced by `[redacted]` in error messages. */
   redact?: readonly string[];
   /** `crypto.randomUUID` by default (clientRequestId). */
@@ -175,7 +173,6 @@ export async function runSmoke(deps: SmokeDeps, options: SmokeOptions): Promise<
   const send = async (path: string, init: RequestInit): Promise<HttpResponse> => {
     if (deps.signal?.aborted) throw new StepFailure('run interrupted');
     const res = await request(deps.fetch, `${base}${path}`, init, {
-      ...(deps.bypass !== undefined ? { bypass: deps.bypass } : {}),
       ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
     });
     bodies.push(res.body);
@@ -399,13 +396,11 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
     throw error;
   }
 
-  const bypass = env.VERCEL_PROTECTION_BYPASS;
   const outcome = await runSmoke(
     {
       fetch: deps.fetch,
       cronSecret,
-      ...(bypass !== undefined && bypass !== '' ? { bypass } : {}),
-      redact: [cronSecret, bypass].filter((s): s is string => s !== undefined && s !== ''),
+      redact: [cronSecret],
       ...(deps.now !== undefined ? { now: deps.now } : {}),
       ...(deps.signal !== undefined ? { signal: deps.signal } : {}),
       ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),

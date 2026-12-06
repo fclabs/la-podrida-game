@@ -2,18 +2,12 @@
 // against a deployed URL and times `POST /api/games/{id}/moves` (client-observed, so it includes
 // network distance; `baselineMedianMs`, 20 timings of `GET /api/presets`, documents that).
 //
-//   pnpm bench-moves --base-url <https url> --scenario warm|stale|cold
+//   pnpm bench-moves --base-url <https url> --scenario warm|cold
 //                    [--samples <1-1000, default 100>] [--p95-limit-ms <default 500>]
-//   env: VERCEL_PROTECTION_BYPASS (optional), BLOB_READ_WRITE_TOKEN (required for `stale`)
 //
-// One JSON line on stdout. Exit 0 = passed, 1 = failed or aborted, 2 = usage error. The bypass
-// value and the token never appear in any output. `stale` also writes `games/{id}/head.json`.
+// One JSON line on stdout. Exit 0 = passed, 1 = failed or aborted, 2 = usage error.
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { headKey } from '@/src/state/keys';
-import { HeadSchema } from '@/src/state/schemas';
-import type { ObjectStore } from '@/src/storage/object-store';
-import { VercelBlobObjectStore } from '@/src/storage/vercel-blob-store';
 import { UsageError, parseStrict } from './lib/args';
 import { type FetchFn, request } from './lib/http';
 import { median, p95, percentile, roundInt } from './lib/stats';
@@ -24,19 +18,13 @@ export const WARMUP_MOVES = 3;
 export const BASELINE_SAMPLES = 20;
 const MAX_ERROR_MESSAGE = 200;
 
-export type Scenario = 'warm' | 'stale' | 'cold';
-const SCENARIOS: readonly Scenario[] = ['warm', 'stale', 'cold'];
+export type Scenario = 'warm' | 'cold';
+const SCENARIOS: readonly Scenario[] = ['warm', 'cold'];
 
 export interface BenchDeps {
   fetch: FetchFn;
   /** Monotonic clock in ms (`main` passes `performance.now`). Samples are differences of it. */
   now: () => number;
-  /** Required for `stale` (reads and overwrites `games/{id}/head.json`). */
-  store?: ObjectStore;
-  /** Value of `VERCEL_PROTECTION_BYPASS`; sent as a header iff non-empty. */
-  bypass?: string;
-  /** Strings replaced by `[redacted]` in error messages (token, bypass). */
-  redact?: readonly string[];
   /** `crypto.randomUUID` by default (clientRequestId). */
   randomUUID?: () => string;
   /** Aborting ends the run between requests (`InterruptedError`). */
@@ -119,12 +107,9 @@ function readUpdate(body: string, context: string): Omit<Game, 'gameId' | 'seatT
   return { version, over, firstMoveId: typeof first === 'string' ? first : undefined };
 }
 
-function sanitize(error: unknown, redact: readonly string[]): { name: string; message: string } {
+function sanitize(error: unknown): { name: string; message: string } {
   const name = error instanceof Error ? error.name : 'Error';
   let message = error instanceof Error ? error.message : String(error);
-  for (const secret of redact) {
-    if (secret !== '') message = message.split(secret).join('[redacted]');
-  }
   message = message.replace(/\s+/g, ' ').trim().slice(0, MAX_ERROR_MESSAGE);
   return { name, message };
 }
@@ -138,7 +123,6 @@ export async function runBench(deps: BenchDeps, options: BenchOptions): Promise<
   const { now } = deps;
   const uuid = deps.randomUUID ?? randomUUID;
   const base = options.baseUrl.replace(/\/+$/, '');
-  const redact = deps.redact ?? [];
   const startedAt = new Date().toISOString();
   const timings: number[] = [];
   let baseline: number | null = null;
@@ -146,7 +130,6 @@ export async function runBench(deps: BenchDeps, options: BenchOptions): Promise<
 
   const send = (path: string, init: RequestInit) =>
     request(deps.fetch, `${base}${path}`, init, {
-      ...(deps.bypass !== undefined ? { bypass: deps.bypass } : {}),
       ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
     });
   const checkSignal = (): void => {
@@ -201,49 +184,15 @@ export async function runBench(deps: BenchDeps, options: BenchOptions): Promise<
     return game;
   }
 
-  async function readHead(store: ObjectStore, game: Game): Promise<number> {
-    const stored = await store.get(headKey(game.gameId));
-    if (stored === null) throw new BenchAbort('HeadMismatch', 'head.json is missing');
-    const head = HeadSchema.safeParse(safeJson(new TextDecoder().decode(stored.body)));
-    if (!head.success) throw new BenchAbort('HeadMismatch', 'head.json is not a valid head');
-    return head.data.version;
-  }
-
-  /** FR-1114: head must hold `version` before the overwrite and `version - 1` after it. */
-  async function makeStale(store: ObjectStore, game: Game): Promise<void> {
-    checkSignal();
-    const before = await readHead(store, game);
-    if (before !== game.version) {
-      throw new BenchAbort('HeadMismatch', 'head.json does not hold the last received version');
-    }
-    await store.put(
-      headKey(game.gameId),
-      JSON.stringify({ schemaVersion: 1, version: game.version - 1 }),
-      { mode: 'overwrite', contentType: 'application/json' },
-    );
-    const after = await readHead(store, game);
-    if (after !== game.version - 1) {
-      throw new BenchAbort(
-        'HeadMismatch',
-        'head.json does not hold version - 1 after the overwrite',
-      );
-    }
-  }
-
   try {
     if (options.scenario === 'cold') {
       const game = await startGame(0);
       timings.push(await move(game, 'timed move'));
     } else {
-      const store = deps.store;
-      if (options.scenario === 'stale' && store === undefined) {
-        throw new BenchAbort('NoStore', 'stale scenario needs a store');
-      }
-      const untimed = options.scenario === 'warm' ? WARMUP_MOVES : 1;
+      const untimed = WARMUP_MOVES;
       let game = await startGame(untimed);
       while (timings.length < options.samples) {
         if (game.over) game = await startGame(untimed);
-        if (options.scenario === 'stale' && store !== undefined) await makeStale(store, game);
         timings.push(await move(game, 'timed move'));
       }
     }
@@ -259,7 +208,7 @@ export async function runBench(deps: BenchDeps, options: BenchOptions): Promise<
     }
     baseline = roundInt(median(presets));
   } catch (caught) {
-    error = sanitize(caught, redact);
+    error = sanitize(caught);
   }
 
   const sorted = [...timings].sort((a, b) => a - b);
@@ -302,18 +251,14 @@ export interface CliDeps {
   io: CliIo;
   fetch: FetchFn;
   now: () => number;
-  /** Builds the store from the token; `main` passes `VercelBlobObjectStore`. */
-  makeStore: (token: string) => ObjectStore;
   signal?: AbortSignal;
   timeoutMs?: number;
 }
 
 /** Parses arguments and env, runs the benchmark, prints, and returns the exit code (0, 1 or 2). */
 export async function runCli(args: readonly string[], deps: CliDeps): Promise<number> {
-  const { env, io } = deps;
+  const { io } = deps;
   let options: BenchOptions;
-  let store: ObjectStore | undefined;
-  let token: string | undefined;
   try {
     const parsed = parseStrict(args, {
       'base-url': { type: 'string' },
@@ -337,14 +282,6 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
     if (scenario === 'cold' && parsed.samples !== undefined) {
       throw new UsageError('--samples is not allowed with --scenario cold');
     }
-    if (scenario === 'stale') {
-      const raw = env.BLOB_READ_WRITE_TOKEN;
-      if (raw === undefined || raw === '') {
-        throw new UsageError('BLOB_READ_WRITE_TOKEN is not set (required for --scenario stale)');
-      }
-      token = raw;
-      store = deps.makeStore(raw);
-    }
     options = {
       baseUrl,
       scenario,
@@ -359,14 +296,10 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
     throw error;
   }
 
-  const bypass = env.VERCEL_PROTECTION_BYPASS;
   const outcome = await runBench(
     {
       fetch: deps.fetch,
       now: deps.now,
-      ...(store !== undefined ? { store } : {}),
-      ...(bypass !== undefined && bypass !== '' ? { bypass } : {}),
-      redact: [token, bypass].filter((s): s is string => s !== undefined && s !== ''),
       ...(deps.signal !== undefined ? { signal: deps.signal } : {}),
       ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
     },
@@ -392,7 +325,6 @@ async function main(): Promise<number> {
     },
     fetch: (input, init) => fetch(input, init),
     now: () => performance.now(),
-    makeStore: (token) => new VercelBlobObjectStore({ token }),
     signal: controller.signal,
   });
 }

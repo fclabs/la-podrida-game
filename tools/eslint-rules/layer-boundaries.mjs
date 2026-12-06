@@ -63,7 +63,7 @@ export const importsRule = {
       layer: "'{{from}}' may not import from layer '{{to}}' ('{{spec}}').",
       config: "'{{from}}' may not import src/config ('{{spec}}').",
       external: "Core layer '{{from}}' may not import '{{spec}}' (allowed: {{allowed}}).",
-      io: "Only {{allowedIn}} may import '{{spec}}' (filesystem / Blob SDK).",
+      io: "Only {{allowedIn}} may import '{{spec}}' (filesystem).",
       uiValue: "UI files may only use 'import type' from src ('{{spec}}').",
       uiTarget: "UI files may only import types from {{allowed}} ('{{spec}}').",
     },

@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 /**
  * The object store contract (architecture §6.1): bytes under validated keys, with create-only
- * puts as the single concurrency primitive. Every driver (memory, file, Vercel Blob) implements
+ * puts as the single concurrency primitive. Every driver (memory, file) implements
  * `ObjectStore`; the JSON helpers below work on any of them.
  */
 
@@ -10,7 +10,7 @@ export interface StoredObject {
   body: Uint8Array;
 }
 
-/** `mode` defaults to `'create-only'`. `contentType` is a write-only hint (only Blob forwards it). */
+/** `mode` defaults to `'create-only'`. `contentType` is a write-only hint. */
 export interface PutOptions {
   mode?: 'create-only' | 'overwrite';
   contentType?: string;

@@ -19,9 +19,8 @@ This guide explains how the repository is organised, which rules the tooling enf
 | Prettier | 3 | Checked by `pnpm lint`. |
 | Zod | 4 | Runtime dependency, used for configuration, the domain schemas (§9) and the persisted game documents (§14). |
 | `@noble/hashes` | 2.4.0 (exact) | Runtime dependency, used by the engine's seeded random streams (§10.6). |
-| `@vercel/blob` | 2.9.0 (exact) | Runtime dependency, used only by the Vercel Blob storage driver (§13). |
 
-**Dependencies.** Runtime `dependencies` are limited to `next`, `react`, `react-dom`, `zod`, `@noble/hashes` (SHA-256 for the engine's random streams, §10.6) and `@vercel/blob` (the Blob storage driver, §13). Everything else is a `devDependency`. All versions in `package.json` are **exact pins** (no `^`/`~`): add packages with an explicit version, e.g. `pnpm add -D some-tool@1.2.3`, so every upgrade is a visible, deliberate change.
+**Dependencies.** Runtime `dependencies` are limited to `next`, `react`, `react-dom`, `zod`, `@noble/hashes` (SHA-256 for the engine's random streams, §10.6). Everything else is a `devDependency`. All versions in `package.json` are **exact pins** (no `^`/`~`): add packages with an explicit version, e.g. `pnpm add -D some-tool@1.2.3`, so every upgrade is a visible, deliberate change.
 
 ---
 
@@ -38,7 +37,7 @@ src/
   score/                Score Engine                                  │
   players/              Player / AI strategies                        ┘
   state/                Game State Manager: load/save game state      ┐ I/O
-  storage/              ObjectStore drivers (memory, file, Vercel Blob)┘
+  storage/              ObjectStore drivers (memory, file)            ┘
   service/              GameService: orchestrates core + state; view, AI loop, replay
   config.ts             Validated environment configuration
 tests/
@@ -71,10 +70,10 @@ A **layer** is a folder directly under `src/`. The **core** is `domain`, `engine
 
 | Rule | What is enforced | Why |
 |---|---|---|
-| **Core purity** | Core files may import only `zod` and `@noble/hashes` (and their subpaths) from outside `src/`. Every Node built-in (`fs`, `node:crypto`, …), `next`, `react`, `@vercel/blob` and any other package is an error, **including `import type`**. Core files may not import `src/config.ts`. | The core must run unchanged in tests, the command-line simulator and serverless functions. |
+| **Core purity** | Core files may import only `zod` and `@noble/hashes` (and their subpaths) from outside `src/`. Every Node built-in (`fs`, `node:crypto`, …), `next`, `react` and any other package is an error, **including `import type`**. Core files may not import `src/config.ts`. | The core must run unchanged in tests, the command-line simulator and the server. |
 | **Inward dependencies** | `domain` imports no other layer. `engine`, `score` and `players` import only `domain` (not each other). `state` imports only `storage` and `domain`. `service` may import every other layer. | Dependencies point inwards, so the core can be tested without I/O and each layer can be replaced without touching the ones it depends on. |
 | **Nothing imports `service`** | No file under `src/` outside `service` may import from `src/service`. | `service` is the top of the backend; only route handlers call it. |
-| **Only `storage` touches the filesystem or Blob** | `fs`, `fs/promises`, `node:fs`, `node:fs/promises` and `@vercel/blob` (and subpaths) may be imported only under `src/storage`. | Storage is the one place bound to a concrete backend, so swapping memory / file / Blob drivers never touches other code. |
+| **Only `storage` touches the filesystem** | `fs`, `fs/promises`, `node:fs` and `node:fs/promises` (and subpaths) may be imported only under `src/storage`. | Storage is the one place bound to a concrete backend, so swapping drivers never touches other code. |
 | **The UI imports types only** | Files under `app/` (except `app/api/`) may use only `import type` from `src/`, and only from `src/domain`. Value imports from any `src` module, and any import of other layers or `src/config.ts` (even `import type`), are errors. | The browser never runs engine logic and never receives server internals; it renders the per-player view it gets from the API. |
 | **Configuration access** | `src/config.ts` may be imported by `state`, `storage`, `service` and route handlers, not by the core or the UI. | Configuration is a runtime concern of the I/O and orchestration layers. |
 
@@ -82,7 +81,7 @@ A **layer** is a folder directly under `src/`. The **core** is `domain`, `engine
 
 Full matrix (✓ allowed, ✗ lint error, "own" = same folder):
 
-| Importer ↓ / target → | domain | engine, score, players | state | storage | service | `src/config` | packages | `fs` / `@vercel/blob` |
+| Importer ↓ / target → | domain | engine, score, players | state | storage | service | `src/config` | packages | `fs` |
 |---|---|---|---|---|---|---|---|---|
 | `src/domain` | own | ✗ | ✗ | ✗ | ✗ | ✗ | `zod`, `@noble/hashes` only | ✗ |
 | `src/engine`, `src/score`, `src/players` | ✓ | own only | ✗ | ✗ | ✗ | ✗ | `zod`, `@noble/hashes` only | ✗ |
@@ -111,7 +110,7 @@ Tests are Vitest files named `*.test.ts` (`*.test.tsx` under `tests/ui/`), place
 | Folder | Put here | Run by |
 |---|---|---|
 | `tests/unit/` | Pure logic: domain helpers, engine and score functions, config, lint-rule fixtures. | `pnpm test` |
-| `tests/contract/` | Contracts that several implementations must satisfy (e.g. one suite run against every storage driver, §13.6). The Vercel Blob run is skipped unless `BLOB_READ_WRITE_TOKEN` is set. | `pnpm test` |
+| `tests/contract/` | Contracts that several implementations must satisfy (e.g. one suite run against every storage driver, §13.6). | `pnpm test` |
 | `tests/api/` | Route handlers, called directly (§16.8). | `pnpm test` |
 | `tests/ui/` | The browser UI in jsdom: pure client modules and React components with Testing Library, against an in-process API (§17.8). | `pnpm test` (`pnpm vitest run --project ui` for only these) |
 | `tests/retention/` | The retention cleanup job, run against the memory and file stores (§18.10). | `pnpm test` |
@@ -155,35 +154,29 @@ class ConfigError extends Error                              // thrown on any in
 
 | Variable | `Config` field | Allowed values | Default |
 |---|---|---|---|
-| `STORAGE_DRIVER` | `storageDriver` | `memory`, `file`, `blob` | `blob` if `VERCEL` = `1`, else `file` |
-| `FILE_STORE_DIR` | `fileStoreDir` | any non-empty string | `.data/` |
-| `BLOB_STORE_ID` | `blobStoreId` | any string; optional | unset |
-| `VERCEL_OIDC_TOKEN` | `vercelOidcToken` | any string; optional (secret) | unset |
-| `BLOB_READ_WRITE_TOKEN` | `blobReadWriteToken` | any string; optional (secret) | unset |
+| `STORAGE_DRIVER` | `storageDriver` | `memory`, `file` | `file` |
+| `FILE_STORE_DIR` | `fileStoreDir` | any non-empty string | `.data/` (the Docker image sets `/data`) |
 | `DEFAULT_RULES_PRESET` | `defaultRulesPreset` | `argentina-fidepo`, `spain-ludoteka`, `gamerules`, `mexico-bazas` | `argentina-fidepo` |
 | `LOG_LEVEL` | `logLevel` | `debug`, `info`, `warn`, `error` | `info` |
 | `RETENTION_DAYS` | `retentionDays` | decimal integer from 1 to 3650 | `365` |
-| `CRON_SECRET` | `cronSecret` | non-empty string (secret); **required when `VERCEL_ENV` is `preview` or `production`** | unset |
-| `VERCEL_ENV` | `vercelEnv` | `development`, `preview`, `production`; optional | unset |
-| `VERCEL` | (only picks the `STORAGE_DRIVER` default) | any | – |
+| `CRON_SECRET` | `cronSecret` | non-empty string (secret); optional; the manual cleanup route (§18) answers 401 while it is unset | unset |
 
 Rules:
 
-- **An empty string counts as unset** for every variable: a variable with a default takes the default, an optional one is `undefined`, and a required `CRON_SECRET` is reported missing.
+- **An empty string counts as unset** for every variable: a variable with a default takes the default, an optional one is `undefined`, 
 - **Values are not trimmed.** `RETENTION_DAYS` must be digits only (`"007"` → 7; `" 365"`, `"+5"`, `"1.5"` are invalid).
-- **`CRON_SECRET` is optional locally** (no `VERCEL_ENV`, or `development`), so local development and tests start with no variables at all. On preview and production it must be set.
+- **No variable is required**, so local development and tests start with no variables at all. `CRON_SECRET` is needed only to call the manual cleanup route (§18); the scheduled daily cleanup runs without it.
 - Only these variables are read; anything else in the environment is ignored.
-- **`loadConfig` does not check the Blob credentials.** With `STORAGE_DRIVER=blob`, `createObjectStore` requires `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` and throws `ConfigError` without them (§13.3).
 
 **Errors list every problem at once.** Invalid configuration throws a single `ConfigError` whose message names every invalid variable, one per line:
 
 ```
 Invalid configuration:
   - LOG_LEVEL must be one of debug, info, warn, error
-  - CRON_SECRET is required when VERCEL_ENV is preview or production
+  - STORAGE_DRIVER must be one of memory, file
 ```
 
-It works this way because a misconfigured deployment should be fixed in one pass, not one variable per redeploy. Internally the variables are parsed with a Zod schema keyed by variable name, and the `CRON_SECRET` rule (which depends on another variable) is checked separately so it is reported even when other variables are invalid too. The message is built only from fixed descriptions, never from Zod's messages or the received values, so **a `ConfigError` never contains a secret** (`CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`, `VERCEL_OIDC_TOKEN`).
+It works this way because a misconfigured deployment should be fixed in one pass, not one variable per redeploy. Internally the variables are parsed with a Zod schema keyed by variable name. The message is built only from fixed descriptions, never from Zod's messages or the received values, so **a `ConfigError` never contains a secret** (`CRON_SECRET`).
 
 **Adding a variable:** add it to `ENV_VARS`, to the Zod schema, to `PROBLEMS` (if it can be invalid) and to the mapping that builds the `Config` object, then add tests in `tests/unit/config.test.ts`.
 
@@ -215,9 +208,9 @@ It works this way because a misconfigured deployment should be fixed in one pass
 8. `pnpm test:sim` (step "Simulation tests": the seeded all-AI simulation with the default 200 seeds, §12.5; budget < 10 minutes)
 9. `pnpm build`
 
-The run fails as soon as one step fails. CI needs no secrets and sets no environment variables: tests pass explicit environment maps to `loadConfig`, and the storage contract run against Vercel Blob is reported as skipped because `BLOB_READ_WRITE_TOKEN` is not set (§13.6). The workflow has read-only access to the repository.
+The run fails as soon as one step fails. CI needs no secrets and sets no environment variables: tests pass explicit environment maps to `loadConfig`, and the storage contract suite runs against the memory and file drivers (§13.6). The workflow has read-only access to the repository.
 
-**Why `build` is in CI.** `next build` catches errors that typecheck and lint don't (for example invalid page exports or prerendering failures), and there are no preview deployments yet to catch them.
+**Why `build` is in CI.** `next build` catches errors that typecheck and lint don't (for example invalid page exports or prerendering failures), and the Docker image build (`pnpm build` inside the `Dockerfile`) would otherwise be the first place to find them.
 
 Every change must keep CI green. Run the same commands locally before pushing:
 
@@ -457,7 +450,7 @@ Some checks are skipped so that no check runs on data it cannot handle, and so t
 
 ### 10.6 The `@noble/hashes` dependency
 
-`deriveRng` needs SHA-256, and the engine may not use Node's `crypto` (it must run unchanged in browsers, tests, the simulator and serverless functions) or the asynchronous Web Crypto API (the engine is synchronous). `@noble/hashes` is a small, audited, dependency-free pure-JavaScript implementation, so it is the engine's only new runtime dependency, pinned to exactly `2.4.0`; `CORE_EXTERNALS` in `eslint.config.mjs` allows it in the core.
+`deriveRng` needs SHA-256, and the engine may not use Node's `crypto` (it must run unchanged in browsers, tests, the simulator and the server) or the asynchronous Web Crypto API (the engine is synchronous). `@noble/hashes` is a small, audited, dependency-free pure-JavaScript implementation, so it is the engine's only new runtime dependency, pinned to exactly `2.4.0`; `CORE_EXTERNALS` in `eslint.config.mjs` allows it in the core.
 
 Version 2 is ESM-only and its export map has only `.js` subpaths: import `sha256` from `@noble/hashes/sha2.js` and `utf8ToBytes` from `@noble/hashes/utils.js`. The bare `@noble/hashes/sha2` does not resolve. Hash input is a `Uint8Array`. Changing the hash library is safe only if it produces identical bytes. `rng.test.ts` computes its expected stream with `@noble/hashes` itself, so it would not notice a different library; `golden.test.ts` (§10.5), whose literals depend on every hash, would.
 
@@ -939,14 +932,13 @@ Plays the same `g` seeded games with every seat on the baseline composite (`tree
 
 ## 13. Storage
 
-`src/storage` is where game data lives: an `ObjectStore` that keeps **bytes under string keys**, with three drivers (in-memory, filesystem and Vercel Blob) that behave the same, a factory that picks one from the configuration, and two helpers that read and write JSON validated with Zod. Its callers are the Game State Manager (§14) and, later, the retention job. The design, the guarantees and the reasons behind them are in [`architecture.md`](./architecture.md) §6.1; this section is about using, configuring and testing the code.
+`src/storage` is where game data lives: an `ObjectStore` that keeps **bytes under string keys**, with two drivers (in-memory and filesystem) that behave the same, a factory that picks one from the configuration, and two helpers that read and write JSON validated with Zod. Its callers are the Game State Manager (§14) and, later, the retention job. The design, the guarantees and the reasons behind them are in [`architecture.md`](./architecture.md) §6.1; this section is about using, configuring and testing the code.
 
-**Storage is generic.** It knows nothing about games: key names and document schemas belong to the state layer. Inside `src` it imports only `src/config.ts` (always written `@/src/config`); files in `src/storage` import each other with `./…`. Three greps keep the layer honest (they also match comments, so keep those words out of comments in `src/storage`):
+**Storage is generic.** It knows nothing about games: key names and document schemas belong to the state layer. Inside `src` it imports only `src/config.ts` (always written `@/src/config`); files in `src/storage` import each other with `./…`. Two greps keep the layer honest (they also match comments, so keep those words out of comments in `src/storage`):
 
 ```sh
 grep -rnE "from '(@/src|\.\./)" src/storage | grep -v "from '@/src/config'"   # must find nothing: storage stays generic
 grep -rniwE "lock|locking|ifMatch|compareAndSwap" src/storage                 # must find nothing: create-only puts are the only concurrency primitive
-grep -rnE "access: 'public'|useCache: true" src/storage                        # must find nothing: Blob is private and never read from cache
 ```
 
 ### 13.1 Module map
@@ -956,7 +948,6 @@ grep -rnE "access: 'public'|useCache: true" src/storage                        #
 | `@/src/storage/object-store` | types `ObjectStore`, `StoredObject`, `PutOptions`, `ListOptions`, `ListResult`; `ObjectExistsError`, `InvalidKeyError`, `CorruptObjectError`; `MAX_KEY_LENGTH` (512), `MAX_LIST_LIMIT` (1000); `assertValidKey`, `assertValidPrefix`; `getJson`, `putJson`; `resolveListLimit`, `checkListArgs`, `pageKeys` | The contract every driver implements, its errors, the key rule and the JSON helpers. The last three functions are for driver authors (§13.6). |
 | `@/src/storage/memory-store` | `MemoryObjectStore` | Objects in a `Map` owned by the instance. |
 | `@/src/storage/file-store` | `FileObjectStore` | Objects as files under a root folder (§13.5). |
-| `@/src/storage/vercel-blob-store` | `VercelBlobObjectStore` | Objects in a private Vercel Blob store through `@vercel/blob` (pinned to 2.9.0). |
 | `@/src/storage` (`index.ts`) | `createObjectStore(config)` | Builds the driver selected by the configuration (§13.3). |
 
 `index.ts` exports only the factory; import types, errors and helpers from `@/src/storage/object-store` and a driver class from its own module.
@@ -974,29 +965,21 @@ A `list` prefix is valid when it is `''` or when `prefix + 'x'` is a valid key, 
 When you design key names (the state layer's key builders do this):
 
 - **Never make one key a path prefix of another** (`a` and `a/b`). The file store cannot hold a file and a folder with the same name, and its behaviour for such keys is unspecified.
-- **Use one letter case.** On a case-insensitive filesystem (the macOS default, Windows) `A/1` and `a/1` are the same file, so the second create-only put fails with `ObjectExistsError`. Memory and Blob treat them as different keys.
+- **Use one letter case.** On a case-insensitive filesystem (the macOS default, Windows) `A/1` and `a/1` are the same file, so the second create-only put fails with `ObjectExistsError`. The memory store treats them as different keys.
 - **Pad numbers** that must sort (`commits/00000042.json`): `list` sorts by code unit, so `a/10` comes before `a/2`.
 
 ### 13.3 Choosing a driver
 
-`createObjectStore(config)` reads three groups of settings from `Config` (§5):
+`createObjectStore(config)` reads the driver and its settings from `Config` (§5):
 
 | `STORAGE_DRIVER` | Store | Settings | Use it for |
 |---|---|---|---|
-| `file` (default outside Vercel) | `new FileObjectStore(FILE_STORE_DIR)` | `FILE_STORE_DIR`, default `.data/` (git-ignored), resolved against the working directory; created on the first write | Local development: data survives restarts and can be inspected on disk. |
+| `file` (default) | `new FileObjectStore(FILE_STORE_DIR)` | `FILE_STORE_DIR`, default `.data/` (git-ignored), resolved against the working directory; created on the first write | Local development and production (the Docker image sets `FILE_STORE_DIR=/data`, a volume): data survives restarts and can be inspected on disk. |
 | `memory` | one `MemoryObjectStore` **shared by the whole process** | – | Tests and throwaway runs. Data is lost when the process exits. |
-| `blob` (default when `VERCEL=1`) | `VercelBlobObjectStore` | `BLOB_READ_WRITE_TOKEN`, or `BLOB_STORE_ID` (see below) | Preview and production deployments; running against the preview store from outside Vercel. |
 
-**Blob credentials.** If `BLOB_READ_WRITE_TOKEN` is set, the driver passes it to every SDK call; use it outside Vercel (CI, a local run against the preview store). Otherwise `BLOB_STORE_ID` must be set: Vercel sets it, together with `VERCEL_OIDC_TOKEN`, when a Blob store is connected to the project, and the SDK then authenticates with the OIDC token on its own (from the environment or the request context). If neither variable is set, `createObjectStore` throws:
+The driver is chosen only by `STORAGE_DRIVER`; no driver needs credentials. An unknown value is rejected by `loadConfig` (§5).
 
-```
-Invalid configuration:
-  - BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID is required when STORAGE_DRIVER is blob
-```
-
-The check lives in the factory, not in `loadConfig`, because only the Blob driver needs these credentials: `loadConfig` accepts `STORAGE_DRIVER=blob` without them, and the error appears when the store is built. Like every `ConfigError`, the message never contains a value. A missing or invalid OIDC token is reported by the SDK on its first call, not by the factory.
-
-Set the variables in the shell or in `.env.local` (git-ignored, §8). Point local runs at the **preview** Blob store only (with its `BLOB_READ_WRITE_TOKEN` in `.env.local`), never at production.
+Set the variables in the shell or in `.env.local` (git-ignored, §8).
 
 ### 13.4 Using a store
 
@@ -1073,13 +1056,12 @@ await store.delete(keys);
 
 | Error | From | Meaning and what to do |
 |---|---|---|
-| `ObjectExistsError` (`key`) | create-only `put` / `putJson` | The key is taken. In the state layer this is the lost-race signal for a commit. On Blob it can also mean your own write landed and the SDK's retry collided (§13.7): read the object back and compare when it matters. |
+| `ObjectExistsError` (`key`) | create-only `put` / `putJson` | The key is taken. In the state layer this is the lost-race signal for a commit. |
 | `InvalidKeyError` (`key`) | any method, `assertValidKey`, `assertValidPrefix` | A programming error: fix the key builder. |
 | `CorruptObjectError` (`key`, `reason`, `issuePath`) | `getJson` | `reason: 'invalid-json'`: the body is not valid UTF-8 JSON. `reason: 'schema'`: it parsed but failed the schema (an unknown `schemaVersion` included); `issuePath` is the first Zod issue's path joined with `.`, or `''` for the root. |
-| `RangeError` | `list` | `limit` not an integer from 1 to 1000, or (memory and file) a `cursor` that is not a key under the prefix. |
+| `RangeError` | `list` | `limit` not an integer from 1 to 1000, or a `cursor` that is not a key under the prefix. |
 | `TypeError` | `putJson` | `JSON.stringify` returned `undefined` (the value is `undefined`, a function, a symbol); nothing was written. |
-| `ConfigError` | `createObjectStore` | `STORAGE_DRIVER=blob` with no Blob credentials (§13.3). |
-| anything else | any method | Filesystem and Blob SDK errors (permissions, network, quota) propagate unchanged. |
+| anything else | any method | Filesystem errors (permissions, disk full) propagate unchanged. |
 
 Error messages contain the key and a fixed reason (`Object already exists: <key>`, `Invalid key: "<key>"`, `Corrupt object <key>: schema mismatch at <path>`), never a body or a credential, so they are safe to log. Validation errors arrive as rejected promises, never as synchronous throws, so `await` with `try`/`catch` (or `.catch`) catches everything.
 
@@ -1099,49 +1081,27 @@ Each key is one file under the root; `/` in the key is a folder separator:
 - **Folders.** Parent folders are created on demand. `delete` removes files only, so empty folders stay; they never show up in `list`. A path that is a folder reads as a missing key.
 - **Plain files.** Bodies are stored as-is (JSON documents are readable with any editor). To start over, stop the server and delete the root folder.
 - **Cost.** Each put does two fsyncs (file and folder), about 14 ms on a Mac. That is fine for development; tests that need hundreds of keys should write files directly instead of calling `put` many times.
-- **Local disks only.** The atomicity relies on `link` and `rename` being atomic, which holds on APFS and ext4 but not necessarily on network filesystems.
+- **Local disks only, one instance.** The atomicity relies on `link` and `rename` being atomic, which holds on APFS and ext4 but not necessarily on network filesystems, and the store adds no locking of its own: point one running server at a data folder, not several (architecture §6.1).
 
 ### 13.6 Storage tests
 
 | File | Protects |
 |---|---|
 | `tests/contract/object-store.contract.ts` | The shared contract suite, `runObjectStoreContract(name, makeStore, { exactCursor })`. Not a `.test.ts` file, so vitest does not run it on its own. |
-| `tests/contract/{memory,file,blob}-store.contract.test.ts` | One run of the suite per driver: a fresh store per test (memory), a fresh `os.tmpdir()` folder per test, removed afterwards (file), or a per-test namespace in a real Blob store (Blob, only with a token). |
-| `tests/contract/prefixed-store.ts` | The test-only wrapper that gives each Blob test its own `contract/<runId>/<testId>/` namespace. |
+| `tests/contract/{memory,file}-store.contract.test.ts` | One run of the suite per driver: a fresh store per test (memory), or a fresh `os.tmpdir()` folder per test, removed afterwards (file). |
 | `tests/unit/storage/keys.test.ts`, `json.test.ts` | The key and prefix rule; `getJson`/`putJson` and the exact error messages. |
 | `tests/unit/storage/memory-store.test.ts`, `file-store.test.ts` | Body copies; cursor rules; 1,001 keys paged as 1000 + 1; the file layout, hidden `.tmp-` files and no temp files left after a 10-way create race. |
-| `tests/unit/storage/vercel-blob-store.test.ts`, `factory.test.ts` | The exact SDK calls and error mapping against a mocked `@vercel/blob`; driver selection and the credentials rule. |
+| `tests/unit/storage/factory.test.ts` | Driver selection from the configuration. |
 
 The suite checks key validation, create-only conflicts (including 10 concurrent creates of one key: exactly one wins), overwrite, missing keys, reads during an 8 MiB write (never a partial body), list order and paging, idempotent deletes and the JSON helpers.
 
 ```sh
-env -u BLOB_READ_WRITE_TOKEN pnpm vitest run tests/contract        # memory + file pass, Blob reported as skipped
-env -u BLOB_READ_WRITE_TOKEN pnpm vitest run tests/unit/storage    # storage unit tests, mocked SDK
+pnpm vitest run tests/contract        # memory + file
+pnpm vitest run tests/unit/storage    # storage unit tests
 pnpm vitest run tests/contract/memory-store.contract.test.ts --reporter verbose   # one line per check
 ```
 
-The first command prints `Test Files 2 passed | 1 skipped (3)`. The memory and file runs take about 1 s together locally; they run on every `pnpm test`, so keep them well under 30 s in CI.
-
-**Running the contract against Vercel Blob.** This talks to a **real store** and creates, overwrites and deletes objects in it. Use the preview store's read-write token, never production's:
-
-```sh
-BLOB_READ_WRITE_TOKEN=… pnpm vitest run tests/contract/blob-store.contract.test.ts
-```
-
-Every object is written under `contract/<runId>/<testId>/` (random ids), so runs never collide with each other or with game data, and an `afterAll` deletes everything under `contract/<runId>/`. An interrupted run can leave objects under `contract/`; delete them by listing that prefix. On Blob the run skips one check, the cursor at an exact page boundary, because the SDK may report another page when none is left.
-
-**`BLOB_READ_WRITE_TOKEN` in your shell turns on the Blob run inside `pnpm test` too.** If you keep it exported (for example from `.env.local` loaded into the shell), run the normal suite with `env -u BLOB_READ_WRITE_TOKEN pnpm test`.
-
-**Mocking the SDK.** Unit tests replace only the four calls and keep the real error classes:
-
-```ts
-vi.mock('@vercel/blob', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@vercel/blob')>()),
-  put: vi.fn(), get: vi.fn(), list: vi.fn(), del: vi.fn(),
-}));
-```
-
-Reset with `vi.resetAllMocks()` in `beforeEach` and assert on `vi.mocked(put).mock.calls`. A mocked `get` result needs a stream body, e.g. `{ statusCode: 200, stream: new Response(bytes).body, … }`; type `bytes` as `Uint8Array<ArrayBuffer>`, or `pnpm typecheck` rejects it as a `Response` body.
+The first command prints `Test Files 2 passed (2)`. The memory and file runs take about 1 s together locally; they run on every `pnpm test`, so keep them well under 30 s in CI.
 
 **Adding a driver.** Implement `ObjectStore` with every method `async`, validating first (`assertValidKey` for each key, every key of a `delete` before deleting any). For `list`, the shared helpers give you the exact semantics of the memory and file stores:
 
@@ -1153,19 +1113,15 @@ async list(prefix: string, opts?: ListOptions): Promise<ListResult> {
 }
 ```
 
-A driver with opaque backend cursors (like Blob) uses `assertValidPrefix` and `resolveListLimit` instead of `checkListArgs`. Then add `tests/contract/<driver>-store.contract.test.ts` calling `runObjectStoreContract('<driver>', makeStore, { exactCursor: true })`, where `makeStore` returns `{ store, cleanup }` for one test; pass `exactCursor: false` only if the backend cannot tell that a page was the last one.
+A driver with opaque backend cursors uses `assertValidPrefix` and `resolveListLimit` instead of `checkListArgs`. Then add `tests/contract/<driver>-store.contract.test.ts` calling `runObjectStoreContract('<driver>', makeStore, { exactCursor: true })`, where `makeStore` returns `{ store, cleanup }` for one test; pass `exactCursor: false` only if the backend cannot tell that a page was the last one.
 
 ### 13.7 Gotchas and limitations
 
-- **The Blob driver has not run against a real store yet.** It is tested against a mocked SDK only. Four behaviours are assumed until the Blob contract run and the preview checks (architecture §11) confirm them: a create-only conflict comes back as an SDK error whose message contains `already exists` (the SDK has no error class for it); `get` of a missing key returns `null`; `list` pages come back in ascending order across pages and cover every key; and `del` with missing keys either succeeds or throws `BlobNotFoundError` after deleting the others.
-- **On Blob, `ObjectExistsError` from a create-only put may hide your own success.** The SDK retries network errors and 5xx responses (`VERCEL_BLOB_RETRIES`, default 10). If the first attempt landed and only its response was lost, the retry collides with your own object. Where it matters, read the object back and compare it with what you wrote; the Game State Manager does this for every document it creates (§14.5, §14.7).
-- **A Blob listing is a hint.** Never decide that something does not exist from `list` alone on Blob; confirm with `get`/`exists`, which are always uncached.
-- **Blob reads are never cached**, immutable keys included. This is the safe default; whether cached reads of immutable keys are worth it is to be measured in preview.
-- **A large Blob `delete` is not atomic.** Keys go to the SDK in batches of 1000 distinct keys, one batch at a time. If a batch fails with anything but `BlobNotFoundError`, earlier batches are already deleted and later ones are not sent; retry the whole call.
-- **Cursors differ by driver.** On memory and file the cursor is the last key of the page, and a cursor that is not a key under the prefix is a `RangeError`; on Blob it is an opaque SDK string. Treat cursors as opaque and pass them back only with the same prefix.
+- **Cursors are opaque to callers.** On memory and file the cursor is the last key of the page, and a cursor that is not a key under the prefix is a `RangeError`. Treat cursors as opaque and pass them back only with the same prefix.
 - **The memory store is per process when built by the factory.** Every `createObjectStore` call with `STORAGE_DRIVER=memory` returns the same instance, so tests that use the factory share data within a test file. Use distinct keys, or `new MemoryObjectStore()` for an isolated store.
 - **Case-insensitive filesystems and prefix-colliding keys** behave differently on the file store (§13.2).
-- **`contentType` is write-only.** Only Blob forwards it (`putJson` sets `application/json`); no driver returns it, and memory and file ignore it.
+- **Listing walks the folder tree**, so its cost grows with the number of stored keys; the retention job lists only the small `index/created/` prefix and each expired game's own prefix.
+- **`contentType` is write-only.** `putJson` sets `application/json`, but no driver stores or returns it; memory and file ignore it.
 - **`CorruptObjectError.issuePath` always exists as a property**, even for `'invalid-json'`, where its value is `undefined` (class fields are always defined). Test it with `=== undefined`, not with `in`.
 - **Not in the interface:** ETag-conditional writes (`ifMatch`), object metadata (size, timestamps), streaming bodies and content types on reads.
 
@@ -1173,7 +1129,7 @@ A driver with opaque backend cursors (like Blob) uses `assertValidPrefix` and `r
 
 ## 14. Game state
 
-`src/state` is the Game State Manager: it knows how a game is laid out in storage and turns the generic `ObjectStore` (§13) into "create a game, find its latest version, load any version, append the next one, read the events a client missed". It works over any driver, so the same code runs on memory in tests, on disk locally and on Vercel Blob in production. The design and the reasons behind it are in [`architecture.md`](./architecture.md) §6.2–§6.3 and the interface in [`design.md`](./design.md) §7; this section is about using and testing the code.
+`src/state` is the Game State Manager: it knows how a game is laid out in storage and turns the generic `ObjectStore` (§13) into "create a game, find its latest version, load any version, append the next one, read the events a client missed". It works over any driver, so the same code runs on memory in tests, on disk locally and in the Docker container. The design and the reasons behind it are in [`architecture.md`](./architecture.md) §6.2–§6.3 and the interface in [`design.md`](./design.md) §7; this section is about using and testing the code.
 
 Two rules shape everything here:
 
@@ -1340,7 +1296,7 @@ const final = await manager.readFinalScores(gameId); // null here: this game is 
 
 It resolves to commit 0.
 
-- **When a key already exists.** An existing marker counts as success (it is empty, so any copy is identical). For `meta.json` and commit 0, the manager reads the stored bytes back: if they are byte-identical to what it just tried to write, the step counts as success. That is the Blob SDK retrying a write whose response was lost and colliding with itself (§13.7), and it is also why calling `create` twice with identical arguments resolves both times. Different bytes, or an object that vanished before the re-read, reject with `GameExistsError` and nothing further is written. With 128-bit random ids, `GameExistsError` means a bug, not bad luck.
+- **When a key already exists.** An existing marker counts as success (it is empty, so any copy is identical). For `meta.json` and commit 0, the manager reads the stored bytes back: if they are byte-identical to what it just tried to write, the step counts as success. That covers a write that is retried and then collides with itself, and it is also why calling `create` twice with identical arguments resolves both times. Different bytes, or an object that vanished before the re-read, reject with `GameExistsError` and nothing further is written. With 128-bit random ids, `GameExistsError` means a bug, not bad luck.
 - **Partial creates.** A game exists only when **both** `meta.json` and commit 0 exist. After a failure (or crash) at step 1 or 2, `loadMeta` and `loadLatest` both reject with `GameNotFoundError`. After a failure at step 3, `loadLatest` rejects with `GameNotFoundError` but `loadMeta` still returns the stored meta, because it reads only `meta.json`. After step 3 the game loads normally, with or without `head.json`. Any storage error other than "already exists" propagates unchanged; the leftovers are deleted by retention with the rest of the game.
 
 ### 14.6 Loading
@@ -1365,7 +1321,7 @@ With an exact hint that is **5 calls in two parallel rounds and no `list`**; a h
 
 `commit(gameId, next)` validates `next` before any I/O and rejects with `InvalidCommitError` when the commit schema fails (including its cross-field rules), `next.version` is 0, `next.state.version` differs from `next.version`, or `next.state.gameId` is not `gameId`. It then writes the commit create-only and, on success, overwrites `head.json` best-effort: **exactly 2 store calls** without a conflict. It resolves to the stored `Commit`.
 
-- **Conflicts.** When the commit key already exists, the manager reads it back. Byte-identical to what it tried to write → success (its own retried write landed; `head.json` is still written). Different bytes, or a commit that vanished before the re-read → `CommitConflictError { gameId, version }`. Of two different bodies racing for one version, exactly one resolves and the other gets `CommitConflictError`; the stored commit is the winner's. This is tested with real races on the memory and file stores; on Blob it rests on the driver's create-only `put` (§14.12).
+- **Conflicts.** When the commit key already exists, the manager reads it back. Byte-identical to what it tried to write → success (its own retried write landed; `head.json` is still written). Different bytes, or a commit that vanished before the re-read → `CommitConflictError { gameId, version }`. Of two different bodies racing for one version, exactly one resolves and the other gets `CommitConflictError`; the stored commit is the winner's. This is tested with real races on the memory and file stores, and both rest on the driver's create-only `put`.
 - **Errors.** Any other storage error from the write or the re-read propagates unchanged. `head.json` errors never propagate: a stale hint only costs extra probes on the next load.
 - **No tip or existence check.** `commit` does not check that `next.version` is the tip + 1, nor that the game exists: the create-only write is the only ordering guard, and checking would cost extra calls on every move. The service always loads the tip before it commits, so it always writes tip + 1. A `commit` for a game that was never created is written as an **orphan** key that no load ever returns (the game has no `meta.json` and no commit 0); only a caller bug produces one.
 - **`leader` is never written.** Before serializing, the manager removes `leader` from every `card-played` event (a private step of the serialization, so the stored bytes and the bytes compared for conflicts and retries are the same). It is stripped because the field is derived data: a stored `leader` would make every game written by this version unreadable by an older, strict event schema if the deploy were rolled back. `create` and `commit` still resolve to the parsed commit **as the caller sent it**, with `leader`, so the service can hand those events to the client; every other read (`load`, `loadLatest`, `eventsSince`) returns stored events, which never carry it. Games stored before the field existed already look like that, and replay rebuilds state from moves, so nothing is migrated.
@@ -1421,7 +1377,7 @@ Unit tests live in `tests/unit/state/` and run with `pnpm test`; they never touc
 The whole folder takes about 2 s locally, most of it in the file-store races (each file-store put fsyncs). Run it with:
 
 ```sh
-env -u BLOB_READ_WRITE_TOKEN pnpm vitest run tests/unit/state
+pnpm vitest run tests/unit/state
 ```
 
 **Test support** lives in `tests/unit/state/support/` (no `.test.ts` suffix, so not collected):
@@ -1472,7 +1428,6 @@ Tests on the file store create their folder with `fs.mkdtemp(path.join(os.tmpdir
 - **`engineVersion` is not checked on load.** The manager returns whatever version is stored; deciding what a mismatch with `ENGINE_VERSION` means is the service's job.
 - **`InvalidCommitError` covers every rejected document**, including `meta` in `create` and the board in `writeFinalScores`; read `reason` to tell them apart.
 - **No migrations.** A document with any `schemaVersion` other than 1 is reported as corrupt ([`architecture.md`](./architecture.md) §6.4).
-- **Exclusivity on Blob is still assumed.** Exactly-one-winner races are proven on the memory and file stores; on Blob they rely on the storage contract and the preview checks ([`architecture.md`](./architecture.md) §11), like the rest of the Blob driver (§13.7).
 - **Not in the state layer:** generating ids, seeds and seat tokens, hashing and checking tokens, the `clientRequestId` retry check, mapping errors to `VersionConflict` and HTTP, the AI loop (all `GameService`, §15), and deleting old games (the retention job, §18).
 
 ---
@@ -1977,7 +1932,7 @@ Route files export only `GET`/`POST`: Next.js treats other exports as route conf
 
 ### 16.5 Service factory and environment
 
-`getService()` builds `getConfig()` → `createObjectStore(config)` → `new GameStateManager(store)` → `new GameService({ state, defaultPresetId: config.defaultRulesPreset })` on its first successful call and returns the same instance afterwards (one per function instance). It is built lazily, on the first request, not at module load: a bad environment at import time would break `next build` and every route, including presets. A failure (a `ConfigError`, or `STORAGE_DRIVER=blob` without credentials) is thrown to the handler, answered 500 and logged, and **not cached**, so the next request tries again after the environment is fixed.
+`getService()` builds `getConfig()` → `createObjectStore(config)` → `new GameStateManager(store)` → `new GameService({ state, defaultPresetId: config.defaultRulesPreset })` on its first successful call and returns the same instance afterwards (one per server process). It is built lazily, on the first request, not at module load: a bad environment at import time would break `next build` and every route, including presets. A failure (a `ConfigError`) is thrown to the handler, answered 500 and logged, and **not cached**, so the next request tries again after the environment is fixed.
 
 The API reads the variables of §5. The ones that matter here: `STORAGE_DRIVER` and `FILE_STORE_DIR` (where games go; `pnpm dev` writes to `.data/` by default), `DEFAULT_RULES_PRESET` (used when `rulesPreset` is absent, and reported as `defaultPresetId`) and `LOG_LEVEL`.
 
@@ -2134,7 +2089,7 @@ A 4-seat `argentina-fidepo` game takes about 200 human moves and a few seconds t
 - **`application/json` only.** `+json` media types such as `application/merge-patch+json` are rejected.
 - **Lengths count UTF-16 code units** (`humanName`, `moveId`, `clientRequestId`); the 16,384 cap counts bytes.
 - **No rate limiting, CORS or accounts** ([`architecture.md`](./architecture.md) §12); the cron route `GET /api/cron/cleanup` is not one of the four game routes and is described in §18.
-- **No move-latency measurement yet.** Timings from `pnpm dev` (the `durationMs` field) use the file store and say nothing about Vercel Blob; the preview benchmark is pending ([`architecture.md`](./architecture.md) §11).
+- **No move-latency measurement yet.** Timings from `pnpm dev` (the `durationMs` field) use the file store and say nothing about a production volume; the benchmark against the deployed container (`pnpm bench-moves`, §20) has not been recorded ([`architecture.md`](./architecture.md) §11).
 
 ---
 
@@ -2320,7 +2275,7 @@ UI tests are `tests/ui/**/*.test.{ts,tsx}`, run in jsdom by their own Vitest pro
 
 ### 17.9 Manual play-through
 
-Automated tests cannot cover real browsers, real phones, layout, motion or a real network, so check the UI by hand when you change it. These steps use the file store, which is the default outside Vercel; games are files under `FILE_STORE_DIR` (default `.data/`). Run the layout steps at 375 × 667, 768 × 1024 and 1280 × 800, in the light and the dark theme (use the `Tema` toggle), in Chrome or any browser with a device toolbar.
+Automated tests cannot cover real browsers, real phones, layout, motion or a real network, so check the UI by hand when you change it. These steps use the file store, which is the default; games are files under `FILE_STORE_DIR` (default `.data/`). Run the layout steps at 375 × 667, 768 × 1024 and 1280 × 800, in the light and the dark theme (use the `Tema` toggle), in Chrome or any browser with a device toolbar.
 
 1. Start the server with a scratch store and keep the browser console open (any React error or hydration warning is a failure):
 
@@ -2390,13 +2345,13 @@ Then open `http://<LAN IP>:3000` on the phone (allow incoming connections for No
 
 ### 18.1 What the job does
 
-Every game is stored as `games/{id}/…` keys plus one empty marker `index/created/{yyyy-mm-dd}/{id}` that is written first when the game is created (§14.5). Without a job, Vercel Blob would keep all of them forever. Once a day, Vercel Cron calls the route; the job lists the markers in date order, deletes each expired game's keys page by page, deletes its marker last, and stops after 500 games. It answers a small JSON summary and writes one log line.
+Every game is stored as `games/{id}/…` keys plus one empty marker `index/created/{yyyy-mm-dd}/{id}` that is written first when the game is created (§14.5). Without a job, the data folder would keep all of them forever. Once a day, an in-process timer (§18.9) runs the job; the job lists the markers in date order, deletes each expired game's keys page by page, deletes its marker last, and stops after 500 games. It answers a small JSON summary and writes one log line.
 
 Four properties shape the design:
 
 - **It works from the markers only and never reads a game.** It works this way because retention must also delete games the engine can no longer load (`GameUnsupported`, a changed `schemaVersion`), and because a run then costs only `list` and `delete` calls.
 - **It is driven by creation date alone.** A game is deleted whether it is finished, in progress or unsupported, because "last activity" tracking would add a write to every move for no real gain (architecture AD-11).
-- **It is idempotent.** Running it twice, or two runs overlapping, ends in the same store state and never fails because a key is already gone, because storage deletes are idempotent (§13.4) and Vercel may retry a cron call.
+- **It is idempotent.** Running it twice, or two runs overlapping, ends in the same store state and never fails because a key is already gone, because storage deletes are idempotent (§13.4) and a manual call may overlap the scheduled run.
 - **It only touches what it can prove it created:** the keys under `games/{id}/` and the one marker of an expired game. Keys of newer games, other prefixes and malformed markers are never deleted.
 
 ### 18.2 The route, authentication and responses
@@ -2451,11 +2406,11 @@ One run deletes at most **500 games**, to stay within the function time limit; t
 
 ### 18.6 Failure, resume and the round limit
 
-Any error from the store stops the run. The route answers the fixed 500 `internal` and writes the `error` line with the games deleted so far (§18.2). **Nothing is rolled back**: games deleted before the error stay deleted. It works this way, a 500 instead of a 200 with a summary, because Vercel then shows the cron run as failed.
+Any error from the store stops the run. The route answers the fixed 500 `internal` and writes the `error` line with the games deleted so far (§18.2). **Nothing is rolled back**: games deleted before the error stay deleted. It works this way, a 500 instead of a 200 with a summary, because a manual `curl -f` then sees the run as failed. (The scheduled run has no caller: it only logs the `error` line.)
 
 **Resume.** If a run fails or is cut off after deleting only some keys of a game, that game's marker is still there. The next run finds it, deletes the remaining keys and then the marker. A marker whose keys are already all gone (the keys were deleted and the run died before the marker) costs one `delete` for the marker alone.
 
-**The 10,000-round guard.** A game's keys are deleted in at most 10,000 `list` rounds (`MAX_LIST_ROUNDS_PER_GAME`). If the listing is still not empty after that, the run fails like any other store error and the marker is kept. It works this way because on Blob a listing is a hint (§13.7): a stale listing that never empties must not keep a cron function looping until the platform kills it. A game normally has a few hundred keys, so the guard never binds in practice.
+**The 10,000-round guard.** A game's keys are deleted in at most 10,000 `list` rounds (`MAX_LIST_ROUNDS_PER_GAME`). If the listing is still not empty after that, the run fails like any other store error and the marker is kept. It works this way because a listing that never empties (a bug, or a process writing under the same prefix) must not keep one request looping forever. A game normally has a few hundred keys, so the guard never binds in practice.
 
 Option errors (`batchSize` not an integer ≥ 1, `pageSize` not an integer from 1 to 1000) are `RangeError`s thrown before any store call. The production deps cannot trigger them.
 
@@ -2471,7 +2426,6 @@ Only malformed keys met **before the stop point** are counted: the walk ends at 
 |---|---|
 | `app/api/_lib/cleanup.ts` | `runCleanup(options)`, `CleanupFailedError`, the constants, `CleanupDeps`, `cleanupHandler(req, deps)` and `defaultCleanupDeps`. |
 | `app/api/cron/cleanup/route.ts` | `export const GET = (req) => cleanupHandler(req, defaultCleanupDeps)`, the only export. |
-| `vercel.json` | The cron schedule (§18.9). |
 
 ```ts
 interface CleanupDeps {
@@ -2484,23 +2438,21 @@ interface CleanupDeps {
 }
 ```
 
-`defaultCleanupDeps` binds `getConfig`, `createObjectStore`, `() => new Date()`, `consoleLog`, `batchSize` 500 and `pageSize` 1000. Tests call `cleanupHandler` with their own deps (a fixed clock, a counting store, a batch of 2, a page size of 1), so they need no sleeping, no Vercel and no 500-game fixtures. `runCleanup` takes `store`, `now`, `retentionDays`, `batchSize` and `pageSize` and returns `{ gamesDeleted, capReached, skippedMarkers }`; on any store error it throws `CleanupFailedError`, which carries `gamesDeleted` and keeps the original error as `cause`.
+`defaultCleanupDeps` binds `getConfig`, `createObjectStore`, `() => new Date()`, `consoleLog`, `batchSize` 500 and `pageSize` 1000. Tests call `cleanupHandler` with their own deps (a fixed clock, a counting store, a batch of 2, a page size of 1), so they need no sleeping and no 500-game fixtures. `runCleanup` takes `store`, `now`, `retentionDays`, `batchSize` and `pageSize` and returns `{ gamesDeleted, capReached, skippedMarkers }`; on any store error it throws `CleanupFailedError`, which carries `gamesDeleted` and keeps the original error as `cause`.
 
 **Layering.** The cleanup code imports only the `ObjectStore` type, `createObjectStore`, `Config`, the key builders (`@/src/state/keys`) and the sibling `_lib` modules. It does not import the Game State Manager, the schemas, the service or the engine, and no file under `src/` changed to build it. It lives in `app/api/_lib` rather than in a new `src` layer because a new layer would change the lint layer table for a single consumer, and `app/api` may already import `src/storage` and `src/state/keys`. `pnpm lint` does not constrain `app/api/**`, so `tests/retention/structure.test.ts` enforces the import list and the secret handling.
 
-### 18.9 The schedule and Vercel Cron
+### 18.9 The schedule
 
-`vercel.json` has one cron: path `/api/cron/cleanup`, schedule `0 3 * * *`, 03:00 UTC every day, a quiet hour for the Americas. It works this way (a fixed constant, not configurable) because a second knob buys nothing for a once-a-day job.
+The server schedules the job itself. `instrumentation.ts` (the Next.js `register` hook) calls `startCleanupScheduler()` from `app/api/_lib/cleanup-scheduler.ts`, only when `NEXT_RUNTIME=nodejs` and `NODE_ENV=production`. It runs `runScheduledCleanup()` (in `cleanup.ts`: the same cleanup and logging as the route, with no bearer check, so it works without `CRON_SECRET`) every day at 03:00 server local time (`TZ` changes the zone). It uses a self-rescheduling `setTimeout` that is `unref`'d, so it never keeps the process alive.
 
-What Vercel Cron does, and what to know when you deploy:
+What to know:
 
-- Schedules are in **UTC**.
-- Cron invokes **production deployments only**: previews never run the job.
-- It calls the route with `GET` and, when `CRON_SECRET` is set in the project, with `Authorization: Bearer ${CRON_SECRET}`. Set `CRON_SECRET` in every environment where the job should run; it is required on preview and production (§5).
-- On the **Hobby plan** the job fires at some point within its hour, so "03:00" means 03:00 to 03:59.
-- No `maxDuration` is set, so the platform's default function time limit applies. A run cut off by it leaves the unfinished game with its marker and resumes the next day (§18.6).
+- The timer is per process: run a single instance, or every instance cleans up (harmless because the job is idempotent, but wasteful).
+- The route `GET /api/cron/cleanup` remains for manual runs, still guarded by `Authorization: Bearer ${CRON_SECRET}` (401 while unset). Use `curl -f` so a 401 or 500 fails visibly.
+- The route has no time limit of its own. A run that is cut off (or that stops at the 500-game cap) leaves the unfinished game with its marker and resumes the next day (§18.6).
 
-The first run on a real Blob store, the real `durationMs` and Blob's list order (§21) are verified when the app is deployed.
+The real `durationMs` of a run on the deployed volume is verified when the app is deployed.
 
 ### 18.10 Running the tests
 
@@ -2517,7 +2469,7 @@ pnpm vitest run --project node tests/retention --reporter=verbose   # shows the 
 | `limits.test.ts` | The batch cap (runs of 2, 2, 1, 0 and the exact-cap case), failure then resume, the 10,000-round guard (memory only), option `RangeError`s. |
 | `handler.test.ts` | Authentication (six bad headers, secret unset), the check order, the 500 and its log line, overlapping runs, the `info` line, the default deps and the injected clock. |
 | `end-to-end.test.ts` | A game created through the real service is found, deleted and answers 404 afterwards, so the key layout the manager writes is the layout the job walks. |
-| `structure.test.ts` | `vercel.json`, the route's exports, the import list and the secret handling of the cleanup code. |
+| `structure.test.ts` | The route's exports, the import list and the secret handling of the cleanup code. |
 
 `tests/retention/support/fixtures.ts` holds the helpers: `storeMatrix`, `gameId(n)`, `makeGameKeys`, `snapshot`, `wrap`, and the fault injectors `failOnNthList` and `staleListing`.
 
@@ -2579,11 +2531,9 @@ This walks the whole cycle on the file store: create a game, make it look old, c
 
 ### 18.12 Gotchas and limitations
 
-- **Blob's list order is assumed, not yet verified.** The early stop relies on `list` returning keys in ascending order across pages (§13.7). If a real Blob store orders them differently, the job could stop before an expired marker; it would then need a different walk. This is checked on the real store at deployment.
-- **A partly deleted game answers 404.** Retention does not fence requests in flight, so a client that touches a game while the job deletes it can get `game_not_found` (§16.2). It takes activity on a year-old game, so it is accepted.
 - **A game without a marker is never deleted.** Only a caller bug writes one (§14.12); the job finds games through the markers and does not scan `games/`.
 - **A logged store error may contain key paths.** The `error` line carries the original error's message, and a store message names the key, so it can contain a game id. The response body never carries it.
-- **The cap, the schedule and the cutoff timezone are constants.** There is no dry run, manual trigger, admin page or alert; a failed run shows up as a failed cron run in Vercel's logs.
+- **The cap, the schedule and the cutoff timezone are constants.** There is no dry run, admin page or alert; the only manual trigger is the guarded route, and a failed scheduled run shows up only as an `error` log line.
 - **A throw from the log sink after a completed run** is reported as a 500 even though the deletions are done.
 
 ---
@@ -2760,7 +2710,7 @@ Option names in the manifest use underscores (`shard_size`); the command line us
 
 ### 19.6 Where the data lives
 
-Datasets are written under `--out`, by default `.data/datasets/<run-id>/`. `.data/` is git-ignored, and **datasets are never committed**: a full one is about 2.9 GB. They are not stored in the production Blob store either; the data is entirely synthetic and the generator never touches production game data. Only a manifest (a few KB) may be copied into git by hand, as a record of how a dataset was made. Delete a dataset by deleting its directory.
+Datasets are written under `--out`, by default `.data/datasets/<run-id>/`. `.data/` is git-ignored, and **datasets are never committed**: a full one is about 2.9 GB. They are not stored with the game data in `/data` either; the data is entirely synthetic and the generator never touches production game data. Only a manifest (a few KB) may be copied into git by hand, as a record of how a dataset was made. Delete a dataset by deleting its directory.
 
 ```
 <out>/<run-id>/
@@ -2902,17 +2852,16 @@ The same seeds give the same rows in either mode for the bids they share: the mo
 
 ## 20. Deployment and launch checks
 
-Three scripts check a deployment against a real Vercel Blob store. They are run by the operator, not in CI, and all read their secrets from the shell (never from a file). The full runbook, the manual checklist, the rollback steps and the launch record are in [`deployment.md`](./deployment.md).
+Two scripts check a deployed container over HTTP. They are run by the operator, not in CI, and read their secrets from the shell (never from a file). The runbook is in [`deployment.md`](./deployment.md).
 
 | Script                | What it checks                                                                                                                                                                                  | Needs                                                                               |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `pnpm blob-checks`    | Against the store itself: a create-only `put` is exclusive under concurrent writers, reads are consistent right after a write, a paged listing is ascending, and a delete removes the keys.      | `BLOB_READ_WRITE_TOKEN` (required)                                                  |
-| `pnpm bench-moves`    | Move latency over HTTP on a deployed URL: p95 against a limit (default 500 ms) for the `warm` and `stale` scenarios, and one timed first move for `cold`.                                         | `--base-url`, `--scenario`; `BLOB_READ_WRITE_TOKEN` for `stale`; bypass if protected |
-| `pnpm smoke`          | A whole game played over HTTP on a deployed URL (ten steps: create, auth, a move conflict, play to the end, resume, retry, no secret leaks, cron auth and run).                                   | `--base-url`; `CRON_SECRET` of that environment; bypass if protected                |
+| `pnpm bench-moves`    | Move latency over HTTP on a deployed URL: p95 against a limit (default 500 ms) for the `warm` scenario, and one timed first move for `cold`.                                         | `--base-url`, `--scenario` |
+| `pnpm smoke`          | A whole game played over HTTP on a deployed URL (ten steps: create, auth, a move conflict, play to the end, resume, retry, no secret leaks, cron auth and run).                                   | `--base-url`; `CRON_SECRET` of that environment |
 
 The `retry` step of `pnpm smoke` resends a move and compares the answer with the first one. The retried answer comes from storage, so its `card-played` events have no `leader` (§15.6); the step compares the two bodies ignoring `leader`.
 
-Each prints one JSON line on stdout, and its exit code is 0 when it passed, 1 when it failed and 2 for a usage error. `blob-checks` writes only under `checks/<runId>/` and deletes it. The `stale` scenario of `bench-moves` also writes `head.json` into the store. Benchmark and smoke games expire under the normal retention rule (§18).
+Each prints one JSON line on stdout, and its exit code is 0 when it passed, 1 when it failed and 2 for a usage error. Benchmark and smoke games expire under the normal retention rule (§18).
 
 The scripts are tested without a network. `tests/unit/scripts/` runs them over the real route handlers and a memory store, and over a store wrapped to misbehave, so a broken store makes the checks fail. The helpers (`scripts/lib/`: strict option parsing, the 30-second request guard, percentiles) are shared. `scripts/` is not layer-restricted.
 
@@ -2921,13 +2870,10 @@ The scripts are tested without a network. `tests/unit/scripts/` runs them over t
 ## 21. Known limitations
 
 - **Configuration is validated on the first API request, not at server startup.** The service factory calls `getConfig()` lazily (§16.5), so a misconfigured deployment starts, and its first request answers 500 with a `ConfigError` error line in the logs. Building at module load would break `next build` instead.
-- **Blob credentials are checked by `createObjectStore`, not by `loadConfig`** (§13.3), so a `blob` configuration without them is reported when the store is first built, not at startup.
-- **The Vercel Blob driver has not run against a real store yet**; it is tested against a mocked SDK, and the behaviours it assumes are listed in §13.7.
 - **The layer rule does not check dynamic `import()` or `require()`.** Use static `import` statements.
 - **The UI has no automated real-browser test.** Layout at phone width and play in Firefox and Safari are checked by hand (§17.9); the rest of the UI is tested in jsdom (§17.8).
-- **No move-latency measurement on Vercel Blob yet** ([`architecture.md`](./architecture.md) §11).
-- **Retention runs under the platform's default function time limit.** The cleanup route sets no `maxDuration` (§18.9). A run that is cut off leaves the unfinished game with its marker, and the next day's run resumes it.
-- **The cleanup walk assumes Vercel Blob lists keys in ascending order.** This is the same assumption as the storage limit in §13.7, unverified on a real store until the app is deployed; if it is wrong, the early stop could skip expired markers (§18.12).
+- **No move-latency measurement on the deployed container yet** ([`architecture.md`](./architecture.md) §11).
+- **Retention depends on the in-process scheduler.** It runs only in a production Node server (§18.9), once per process, and a restart at 03:00 can skip that day's run (the next day's run catches up). The manual route is inactive while `CRON_SECRET` is unset. A run that is cut off leaves the unfinished game with its marker, and the next day's run resumes it.
 - **Orphan games without an index marker are never deleted by retention.** The job finds games only through their markers (§18.4, §14.12).
 - **A game that retention is deleting answers 404** while it is partly deleted (§18.12).
 - **The file store leaves empty folders after a delete.** After a cleanup, `games/<id>/commits/` can remain on disk with no file in it; no key remains (§18.11).
