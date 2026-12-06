@@ -1,10 +1,10 @@
-# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 7
+# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 8
 
 Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`. Artifacts carry state only.
 
 ## Current state
 
-- Iterations 1-7 done (6: Python `q4-extract` and `q4-train`; 7: `q4-export` and the TS reference check): data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. `eval-bids-q` has the paired gate mode (Iteration 4). The q4 model parser, scoring and `createQ4BidStrategy` exist (Iteration 5, tested on a synthetic model) but nothing is registered: no real q4 model file and no `tree-bid-v4` in the registry yet.
+- Iterations 1-8 done (8: data round 4 generated and validated, evidence only, no code; 6: Python `q4-extract` and `q4-train`; 7: `q4-export` and the TS reference check): data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. `eval-bids-q` has the paired gate mode (Iteration 4). The q4 model parser, scoring and `createQ4BidStrategy` exist (Iteration 5, tested on a synthetic model) but nothing is registered: no real q4 model file and no `tree-bid-v4` in the registry yet.
 - Seated AI for `argentina-fidepo` is still `tree-bid-v3+plan-play-v1` (`src/service/game-service.ts` ~line 190, pinned by `tests/unit/service/seat-strategy.test.ts`).
 - `plan-play-v2` exists and stays registered, not seated; do not touch it. `plan-play-v1` is the play policy `<P>` (spec A-1801).
 - `tree-bid-v1/v2/v3`, their JSON files and `plan-play-v1` must never change.
@@ -58,6 +58,8 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 - Python mirror: `bid_features_v3(BidInput)` (44), `bid_candidate_features_v3(x, bid)` (5); input is `[*x, *tail]`.
 - `bidFeaturesV3(input): number[]` returns the 44 situation numbers; `bidCandidateFeaturesV3(x, bid): number[]` returns the 5 candidate numbers; model input is `[...x, ...tail]` = 49. No-trump: trump_run = top_trump_run = 0, all suits are off-suits for `n_ak_suits`.
 
+- Datasets (Iteration 8, git-ignored): `.data/datasets/q4-3p`, `q4-4p`, `q4-5p`, `q4-6p` (62,500 games each, `tree-bid-v3-explore+plan-play-v1` in every seat, `argentina-fidepo`, shard size 5,000 = 13 shards, `--record bids`); all validate with exit 0; 250,000 games, 26,250,000 decision rows; made-bid rate 45.1 / 52.6 / 58.0 / 62.1 % at 3 / 4 / 5 / 6 players. Generation wall time 2 h 40 / 1 h 56 / 1 h 15 / 54 min (about 6 h 45 min in total). Evidence: `evaluation/data-round-4.md`. A rerun of q4-6p shard 0 into another `--out` is byte-identical (the game seed contains the run id, so a check must reuse the run id).
+
 ## Known gaps
 
-- Everything after Iteration 7 of the plan (registration of `tree-bid-v4`, seating gate run, data round 4, docs).
+- Everything after Iteration 8 of the plan (training on round 4 and registration of `tree-bid-v4`, seating gate run, docs).
