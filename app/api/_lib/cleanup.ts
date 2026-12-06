@@ -182,13 +182,34 @@ function describeError(error: unknown): { errorName: string; errorMessage: strin
  * `errorMessage` only.
  */
 export async function cleanupHandler(req: Request, deps: CleanupDeps): Promise<Response> {
+  let config: Config;
+  try {
+    config = deps.getConfig();
+  } catch (error) {
+    return failure(deps, 0, error);
+  }
+  if (!isAuthorized(req.headers.get('authorization'), config.cronSecret)) {
+    const { status, body } = toErrorResponse(new RequestError(401, 'unauthorized'));
+    return jsonResponse(status, body);
+  }
+  return cleanupResponse(deps, config);
+}
+
+/**
+ * The scheduled run: the same cleanup and logging as the route, without the bearer check (the
+ * in-process scheduler is not an HTTP caller). Never throws.
+ */
+export async function runScheduledCleanup(deps: CleanupDeps = defaultCleanupDeps): Promise<void> {
+  try {
+    await cleanupResponse(deps, deps.getConfig());
+  } catch (error) {
+    failure(deps, 0, error);
+  }
+}
+
+async function cleanupResponse(deps: CleanupDeps, config: Config): Promise<Response> {
   let gamesDeleted = 0;
   try {
-    const config = deps.getConfig();
-    if (!isAuthorized(req.headers.get('authorization'), config.cronSecret)) {
-      const { status, body } = toErrorResponse(new RequestError(401, 'unauthorized'));
-      return jsonResponse(status, body);
-    }
     const store = deps.getStore(config);
     const start = deps.now().getTime();
     const result = await runCleanup({
@@ -203,9 +224,13 @@ export async function cleanupHandler(req: Request, deps: CleanupDeps): Promise<R
     return jsonResponse(200, result);
   } catch (error) {
     if (error instanceof CleanupFailedError) gamesDeleted = error.gamesDeleted;
-    deps.log('error', { route: ROUTE, gamesDeleted, ...describeError(error) });
-    // Always the fixed `internal` body: nothing of the thrown value reaches the response.
-    const { status, body } = toErrorResponse(new Error('internal'));
-    return jsonResponse(status, body);
+    return failure(deps, gamesDeleted, error);
   }
+}
+
+function failure(deps: CleanupDeps, gamesDeleted: number, error: unknown): Response {
+  deps.log('error', { route: ROUTE, gamesDeleted, ...describeError(error) });
+  // Always the fixed `internal` body: nothing of the thrown value reaches the response.
+  const { status, body } = toErrorResponse(new Error('internal'));
+  return jsonResponse(status, body);
 }

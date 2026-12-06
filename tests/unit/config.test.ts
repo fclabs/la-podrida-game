@@ -20,16 +20,10 @@ function listedVariables(error: ConfigError): string[] {
   return [...error.message.matchAll(/^ {2}- ([A-Z_]+) /gm)].map((m) => m[1]).sort();
 }
 
-const OPTIONAL_FIELDS = [
-  'blobStoreId',
-  'vercelOidcToken',
-  'blobReadWriteToken',
-  'cronSecret',
-  'vercelEnv',
-] as const;
+const OPTIONAL_FIELDS = ['cronSecret'] as const;
 
 describe('VC-022 getConfig()', () => {
-  const TOUCHED = ['LOG_LEVEL', 'VERCEL_ENV', 'CRON_SECRET', 'STORAGE_DRIVER', 'RETENTION_DAYS'];
+  const TOUCHED = ['LOG_LEVEL', 'CRON_SECRET', 'STORAGE_DRIVER', 'RETENTION_DAYS'];
   const saved = Object.fromEntries(TOUCHED.map((name) => [name, process.env[name]]));
 
   beforeEach(() => {
@@ -75,10 +69,6 @@ describe('VC-023 defaults', () => {
     for (const field of OPTIONAL_FIELDS) expect(config[field]).toBeUndefined();
     expect(Object.isFrozen(config)).toBe(true);
   });
-
-  it("defaults storageDriver to 'blob' when VERCEL is '1'", () => {
-    expect(loadConfig({ VERCEL: '1' }).storageDriver).toBe('blob');
-  });
 });
 
 describe('VC-024 invalid values (FR-024, BR-005)', () => {
@@ -91,7 +81,6 @@ describe('VC-024 invalid values (FR-024, BR-005)', () => {
     ['RETENTION_DAYS', '1.5'],
     ['RETENTION_DAYS', 'abc'],
     ['RETENTION_DAYS', ' 365'],
-    ['VERCEL_ENV', 'staging'],
   ])('%s=%j throws ConfigError naming that variable', (name, value) => {
     expect(listedVariables(configError({ [name]: value }))).toEqual([name]);
   });
@@ -115,49 +104,13 @@ describe('VC-024 invalid values (FR-024, BR-005)', () => {
   });
 });
 
-describe('VC-025 CRON_SECRET required in preview/production (FR-025)', () => {
-  it.each<Env>([{ VERCEL_ENV: 'preview' }, { VERCEL_ENV: 'production', CRON_SECRET: '' }])(
-    '%j throws ConfigError naming CRON_SECRET',
-    (env) => {
-      expect(listedVariables(configError(env))).toEqual(['CRON_SECRET']);
-    },
-  );
-
-  it('accepts a non-empty CRON_SECRET in production', () => {
-    expect(loadConfig({ VERCEL_ENV: 'production', CRON_SECRET: 's3cret' }).cronSecret).toBe(
-      's3cret',
-    );
+describe('VC-026 CRON_SECRET is optional (FR-026)', () => {
+  it.each<Env>([{}, { CRON_SECRET: '' }])('%j succeeds with cronSecret undefined', (env) => {
+    expect(loadConfig(env).cronSecret).toBeUndefined();
   });
-
-  it('reports the CRON_SECRET check alongside field errors in one ConfigError', () => {
-    const error = configError({ VERCEL_ENV: 'production', LOG_LEVEL: 'trace' });
-    expect(listedVariables(error)).toEqual(['CRON_SECRET', 'LOG_LEVEL']);
-  });
-});
-
-describe('VC-026 CRON_SECRET optional outside preview/production (FR-026)', () => {
-  it.each<Env>([{}, { VERCEL_ENV: 'development' }, { CRON_SECRET: '' }])(
-    '%j succeeds with cronSecret undefined',
-    (env) => {
-      expect(loadConfig(env).cronSecret).toBeUndefined();
-    },
-  );
 });
 
 describe('VC-027 secrets never appear in ConfigError messages (FR-027)', () => {
-  it('omits BLOB_READ_WRITE_TOKEN and VERCEL_OIDC_TOKEN values', () => {
-    const error = configError({
-      VERCEL_ENV: 'production',
-      CRON_SECRET: '',
-      BLOB_READ_WRITE_TOKEN: 'tok-SECRET-1',
-      VERCEL_OIDC_TOKEN: 'oidc-SECRET-2',
-      LOG_LEVEL: 'trace',
-    });
-    expect(error.message).not.toContain('tok-SECRET-1');
-    expect(error.message).not.toContain('oidc-SECRET-2');
-    expect(listedVariables(error)).toEqual(['CRON_SECRET', 'LOG_LEVEL']);
-  });
-
   it('never echoes a received value, including a CRON_SECRET set alongside other errors', () => {
     const error = configError({
       CRON_SECRET: 'cron-SECRET-3',

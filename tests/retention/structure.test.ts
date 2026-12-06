@@ -49,15 +49,6 @@ function stripComments(source: string): string {
 }
 
 describe('VC-1014: wiring', () => {
-  it('vercel.json has the one daily cron and the nextjs framework', () => {
-    const json = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8')) as Record<
-      string,
-      unknown
-    >;
-    expect(json.crons).toEqual([{ path: '/api/cron/cleanup', schedule: '0 3 * * *' }]);
-    expect(json.framework).toBe('nextjs');
-  });
-
   it('the route module exports exactly GET', async () => {
     const mod = await import('@/app/api/cron/cleanup/route');
     expect(Object.keys(mod)).toEqual(['GET']);
