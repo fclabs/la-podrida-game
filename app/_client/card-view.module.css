@@ -29,6 +29,15 @@ button.card:disabled {
   cursor: default;
 }
 
+.selected {
+  /* Pre-selected: lifted, with an accent ring. */
+  border-color: var(--accent, #d4a017);
+  box-shadow:
+    0 0 0 3px var(--accent, #d4a017),
+    var(--shadow);
+  transform: translateY(-10px);
+}
+
 .dimmed {
   /* Not playable: the face is always grey; only the symbols tell the colour, dark red for red
      cards and black for the rest. */

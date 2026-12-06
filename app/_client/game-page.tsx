@@ -197,6 +197,8 @@ function Game({ id }: { id: string }) {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
   const [attempt, setAttempt] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // A card chosen ahead of the turn; played automatically when the turn starts.
+  const [selected, setSelected] = useState<PlayerView['yourHand'][number] | null>(null);
   const slotRef = useRef<GameSlot | null>(null);
   // P-4: take the kept 201 update once per instance; Strict Mode's second effect run reuses it.
   const keptRef = useRef<{ id: string; update: PlayerUpdate | null } | undefined>(undefined);
@@ -328,6 +330,31 @@ function Game({ id }: { id: string }) {
     dispatch({ type: 'move-send' });
     void send(body, RETRY_DELAYS_MS.length);
   };
+
+  // Pre-selection: play the chosen card once it is legal; drop it as soon as it is not.
+  const adoptedUpdate = state.adopted;
+  const settled = state.queue.length === 0;
+  useEffect(() => {
+    if (selected === null || adoptedUpdate === null || !settled) return;
+    const plays = adoptedUpdate.legalMoves.filter((m) => m.move.type === 'play');
+    if (plays.length > 0) {
+      const mine = plays.find(
+        (m) =>
+          m.move.type === 'play' &&
+          m.move.card.rank === selected.rank &&
+          m.move.card.suit === selected.suit,
+      );
+      setSelected(null);
+      if (mine !== undefined) act(mine.id);
+      return;
+    }
+    const v = adoptedUpdate.view;
+    const lead = v.currentTrick[0]?.card.suit;
+    const inHand = v.yourHand.some((c) => c.rank === selected.rank && c.suit === selected.suit);
+    const follows =
+      lead === undefined || selected.suit === lead || !v.yourHand.some((c) => c.suit === lead);
+    if (v.phase !== 'playing' || !inHand || !follows) setSelected(null);
+  }, [selected, adoptedUpdate, settled]);
 
   useEffect(() => {
     const key = `${id}:${attempt}`;
@@ -461,6 +488,20 @@ function Game({ id }: { id: string }) {
             interactive={queueEmpty}
             disabled={requestBusy}
             onPlay={act}
+            preselect={
+              view.phase === 'playing' &&
+              view.you !== null &&
+              (!queueEmpty || !legalMoves.some((m) => m.move.type === 'play'))
+                ? {
+                    leadSuit: model.currentTrick[0]?.card.suit ?? null,
+                    selected,
+                    onSelect: (c) =>
+                      setSelected((cur) =>
+                        cur !== null && cur.rank === c.rank && cur.suit === c.suit ? null : c,
+                      ),
+                  }
+                : undefined
+            }
           />
         }
       />

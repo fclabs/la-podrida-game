@@ -74,10 +74,17 @@ describe('bidding and playing controls (VC-921, VC-922, VC-923)', () => {
     expect(moveCalls(api)).toHaveLength(0);
   });
 
-  it('VC-923: no buttons when legalMoves is empty (hand dimmed, not clickable)', async () => {
-    await open(makeUpdate({ legalMoves: [] }));
-    expect(controls()).toHaveLength(0);
-    expect(screen.getAllByRole('img', { name: /de/ }).length).toBeGreaterThan(0);
+  it('VC-923: with no legal moves, cards can only be pre-selected: clicking one sends nothing', async () => {
+    const { api } = await open(makeUpdate({ legalMoves: [] }));
+    const buttons = controls();
+    expect(buttons.length).toBeGreaterThan(0);
+    click(buttons[0] as HTMLElement);
+    await flush();
+    expect(moveCalls(api)).toHaveLength(0);
+    expect(screen.getByRole('button', { pressed: true })).toBeTruthy();
+    click(screen.getByRole('button', { pressed: true }));
+    await flush();
+    expect(screen.queryByRole('button', { pressed: true })).toBeNull();
   });
 
   it('VC-923: controls are rendered but disabled while a move is in flight', async () => {
