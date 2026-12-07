@@ -1,10 +1,11 @@
-# CONTEXT: Bid model v4 (`tree-bid-v4`), state after Iteration 10
+# CONTEXT: Bid model v4 (`tree-bid-v4`), shipped system after Iteration 11 (final)
 
 Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`. Artifacts carry state only.
 
 ## Current state
 
-- Iteration 10 done: paired gate run once, verdict `gate: not met (failing: 3p, 4p, 5p, 6p)` (points intervals all include 0; 3p +1.4 [-0.2, +3.1], 4p -0.5 [-1.6, +0.7], 5p +0.2 [-0.7, +1.0], 6p -0.4 [-1.1, +0.2]; wall 3,749 s). No src or test change; evidence `evaluation/eval-bids-q-gate.txt` and `evaluation/README.md`. Iteration 11 (docs) must NOT run without operator confirmation.
+- Iteration 11 done (final): human docs written. `docs/bid-model.md` has a new section 9 (intent, origin, regenerate/retrain, evaluate, results, outcome, limitations) and a pointer in section 1; strategy-name lists now include `tree-bid-v3-explore` and `tree-bid-v4` in `docs/card-play-model.md` (2 places), `docs/design.md`, `docs/development.md` (2 places) and `src/players/README.md` (two table rows); `docs/architecture.md` has one sentence on v4. The seated composite string is unchanged everywhere. README.md, deployment.md and implementation.md needed no change (no strategy-name list). No src or test change. The plan is complete; the system stands as: `tree-bid-v4` registered and documented, NOT seated.
+- Iteration 10 done: paired gate run once, verdict `gate: not met (failing: 3p, 4p, 5p, 6p)` (points intervals all include 0; 3p +1.4 [-0.2, +3.1], 4p -0.5 [-1.6, +0.7], 5p +0.2 [-0.7, +1.0], 6p -0.4 [-1.1, +0.2]; wall 3,749 s). No src or test change; evidence `evaluation/eval-bids-q-gate.txt` and `evaluation/README.md`.
 - Iterations 1-9 done (9: real model trained, exported, `tree-bid-v4` registered; seating unchanged) (8: data round 4 generated and validated, evidence only, no code; 6: Python `q4-extract` and `q4-train`; 7: `q4-export` and the TS reference check): data strategy `tree-bid-v3-explore` is registered (never seated); feature set v3 exists in TypeScript and Python, verified against one shared fixture. `eval-bids-q` has the paired gate mode (Iteration 4). The q4 model parser, scoring and `createQ4BidStrategy` exist (Iteration 5, tested on a synthetic model) The real model `src/players/models/bid-q-v4.json` (1,828,919 B; `play_policy` `plan-play-v1`; fixture `tests/fixtures/bid-q4-predictions.json`) is registered as `tree-bid-v4` (STRATEGY_NAMES ends `..., tree-bid-v3-explore, tree-bid-v4`; the three pinned lists were updated). Offline gate passed: test MSE 17.5505 vs v3 17.6270; log loss 0.5375; variants A/B/C 17.5746/17.5837/17.5505; bench p95 0.41 ms at 6 players. Evidence in `evaluation/` (`offline-report.txt`, `bench-bid-ms.txt`, `training-cost.md`). Chosen cell T and M both (400, 31, 0.08).
 - Seated AI for `argentina-fidepo` is still (confirmed after the gate: stays) `tree-bid-v3+plan-play-v1` (`src/service/game-service.ts` ~line 190, pinned by `tests/unit/service/seat-strategy.test.ts`).
 - `plan-play-v2` exists and stays registered, not seated; do not touch it. `plan-play-v1` is the play policy `<P>` (spec A-1801).
@@ -63,4 +64,4 @@ Authority: spec `specs/18-bid-model-v4.md`, plan `specs/18-bid-model-v4-plan.md`
 
 ## Known gaps
 
-- Gate ran in Iteration 10 and was not met: no seating change. Docs (11) not done and awaiting operator confirmation. `extract_q4` keeps bid rows with null or `to-bid` play_mode (D-007); the recorder still writes null play_mode for `tree-bid-v3*` strategies.
+- Gate ran in Iteration 10 and was not met: no seating change; the negative result is documented (Iteration 11, operator-approved). Nothing is pending. Seating `tree-bid-v4` would need new evidence (a met paired gate) and a code change in `game-service.ts` plus `seat-strategy.test.ts`. `extract_q4` keeps bid rows with null or `to-bid` play_mode (D-007); the recorder still writes null play_mode for `tree-bid-v3*` strategies.

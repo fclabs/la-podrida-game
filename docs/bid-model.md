@@ -6,7 +6,7 @@
 
 The first AI strategy, `random`, picks a uniformly random legal move, bids included. It makes its bid in about 15 % of the hands. The default game now seats a better opponent: **`tree-bid-v1`**, a strategy that decides its bid with a small decision tree and plays its cards with a hand-written rule.
 
-New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v3+plan-play-v1`: the v3 bid-value model (§8, an offspring of this tree and of the v2 model of §7) with the card-play policy of [`card-play-model.md`](./card-play-model.md). The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
+New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v3+plan-play-v1`: the v3 bid-value model (§8, an offspring of this tree and of the v2 model of §7) with the card-play policy of [`card-play-model.md`](./card-play-model.md). A later bid model, `tree-bid-v4` (§9), is registered but not seated because it did not beat `tree-bid-v3` in the paired evaluation. The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
 
 ### 1.1 How a bid is chosen
 
@@ -324,3 +324,128 @@ Add `bid-q-v3.json` and register `createQBidStrategy(parseBidQModel(<the JSON>),
 ### 8.4 Gate result
 
 `pnpm eval-plays --preset argentina-fidepo --bid tree-bid-v3`, 1,000 paired games per player count (`specs/17-card-play-model-plan-artifacts/evaluation/eval-plays-argentina-tree-bid-v3.txt`): made-bid difference +5.6 / +5.0 / +3.7 / +2.4 pp and points difference +19.6 / +13.5 / +7.8 / +4.1 (lower CI bounds +18.4 / +12.6 / +7.2 / +3.7) at 3 / 4 / 5 / 6 players; 6-player decision time p50 / p95 0.47 / 1.14 ms. The gate is met. Details in [`card-play-model.md`](./card-play-model.md) §4.4.
+
+## 9. The v4 bid-value model (`tree-bid-v4`): built, evaluated, not seated
+
+`tree-bid-v4` is a two-head successor to `tree-bid-v3`, trained on a second round of self-play data. It was built completely (data, training, export, registration, paired evaluation) and **it did not pass the evaluation that decides seating**: against `tree-bid-v3` with the same card play, no player count showed a points improvement distinguishable from zero. `argentina-fidepo` therefore still seats `tree-bid-v3+plan-play-v1`. `tree-bid-v4` stays registered (as the plain name and as `tree-bid-v4+plan-play-v1`) so that it can be evaluated again or used as a starting point, and its files, tests and pipeline commands are kept. This section records what was tried and why, how to reproduce it, and what was measured.
+
+### 9.1 Intent: what was meant to improve
+
+`tree-bid-v3` regresses _points_ directly: one model predicts `10 + tricks` or `tricks` for every legal bid. That target mixes two different things, how many tricks the seat will take and whether that number equals the bid. The second is a yes/no event that a classification loss fits more naturally. `tree-bid-v4` splits the prediction:
+
+- **Head T** (`HistGradientBoostingRegressor`, squared error) predicts the tricks the seat will take, given the hand, the table and a candidate bid.
+- **Head M** (`HistGradientBoostingClassifier`, log loss) predicts the probability that the tricks equal the candidate bid ("made").
+- **The score of a bid** is `score = T + 10 × M`, with `M` clamped to 0..1, and the strategy asks for the legal bid with the highest score (ties go to the lower bid; the dealer's forbidden bid is never a candidate; no random numbers are read).
+
+**The scoring constant ties the model to `bonus-plus-tricks`.** Under that rule a hand scores `tricks + 10` when the bid is met and `tricks` otherwise, so expected points for a bid are exactly `E[tricks] + 10 × P(made)`. The two heads learn the scoring-independent parts, and the rule enters only through the constant 10 (`SCORE_BONUS` in `src/players/models/bid-q4-model.ts`). That is why `tree-bid-v4` assumes this scoring and is meant to be seated only for `argentina-fidepo`; the other presets keep `random`.
+
+The feature set grows from 43 numbers to 49. The six new ones (`FEATURE_NAMES_V3`, `src/players/features/bid-features-v3.ts` and `ml/bid-model/src/bid_model/features_v3.py`):
+
+| Feature | Meaning |
+|---|---|
+| `trump_run` | Length of the longest run of consecutive ranks (2..10, J, Q, K, A) held in the trump suit; 0 with no trump or none held |
+| `top_trump_run` | Trumps held in an unbroken sequence from the ace down (A, K, Q gives 3); 0 if the ace is not held |
+| `n_ak_suits` | Off-suits in which the hand holds both the ace and the king |
+| `n_low_cards` | Cards of rank 2 to 6 in the hand |
+| `bid_spread_before` | Population standard deviation of the bids already made; 0 with fewer than two bids |
+| `last_bid_before` | Bid of the seat immediately before this one; 0 for the first bidder |
+
+The vector order works this way because the model input is built from two parts: positions 1 to 38 are the situation features of v2 in their old order, 39 to 44 are the six new ones, and 45 to 49 are the five candidate-dependent features of v2 (`bid`, `bid_minus_est`, `bid_minus_unclaimed_pb`, `bid_minus_fair`, `bid_ratio`). Only the last five change with the candidate bid, so the feature function computes the first 44 once per decision and `bidCandidateFeaturesV3(x, bid)` fills the tail. With no trump card, `trump_run` and `top_trump_run` are 0 and every suit counts as an off-suit for `n_ak_suits`. TypeScript and Python agree to 1e-9 on `tests/fixtures/bid-q4-features.json` (240 real situations); a model whose stored `features_version` differs from the code's is refused at load.
+
+### 9.2 Where it came from
+
+- **Data round 4.** 250,000 games of `argentina-fidepo` (62,500 for each of 3, 4, 5 and 6 players), every seat playing `tree-bid-v3-explore+plan-play-v1`, recorded with `--record bids` (26.25 M bid rows). The made-bid rate of the data is 45.1 / 52.6 / 58.0 / 62.1 % at 3 / 4 / 5 / 6 players. Generation took about 6 h 45 min.
+- **`tree-bid-v3-explore`.** A data-generation strategy that bids like `tree-bid-v3` but, in 40 % of bids, moves the chosen target by −2, −1, +1 or +2 (clamped to 0..cards) and picks the nearest legal bid, ties to the lower. It uses the same constant and the same random-number use as `tree-bid-v2-explore`, because exploration is what shows the model what happens when a seat bids away from its best guess. It exists only to generate data and is never seated.
+- **The play policy it is trained for.** `tree-bid-v4` stores `play_policy` (`plan-play-v1`) in its model file, and the data was played with that policy. **A Q model is trained for one play policy and is only valid as `tree-bid-v4+<that policy>`, because the points a bid earns depend on how the cards are played afterwards** (§8.1: `tree-bid-v2+plan-play-v1` failed for exactly this reason). If the card-play policy changes, regenerate the data with it and retrain.
+- **Splits.** Games, never rows, go to train / validation / test (80 / 10 / 10) by `fnv1a32(game_id) % 100`, because the rows of one game are strongly correlated and a row split would overstate quality. Features use only what the seat sees when it bids; the extractor never reads `hidden_*` columns.
+
+### 9.3 Regenerate and retrain
+
+Commands run for the shipped model (data generation and training are long: cited here, not meant to be rerun casually).
+
+```sh
+for n in 3 4 5 6; do   # S = n copies of tree-bid-v3-explore+plan-play-v1, comma separated
+  pnpm generate-data run --run-id q4-${n}p --players $n --games 62500 --shard-size 5000 \
+    --record bids --strategies $S
+  pnpm generate-data validate --run-id q4-${n}p
+done
+cd ml/bid-model
+OMP_NUM_THREADS=1 uv run bid-model q4-extract --run-id q4-3p --run-id q4-4p --run-id q4-5p \
+  --run-id q4-6p --out ../../.data/features/q4
+OMP_NUM_THREADS=1 uv run bid-model q4-train --features ../../.data/features/q4 \
+  --out ../../.data/models/q4 --run-id q4-3p --run-id q4-4p --run-id q4-5p --run-id q4-6p \
+  --report-variants
+OMP_NUM_THREADS=1 uv run bid-model q4-export --model ../../.data/models/q4/q4-model.json \
+  --features ../../.data/features/q4 --out ../../src/players/models/bid-q-v4.json \
+  --fixture ../../tests/fixtures/bid-q4-predictions.json
+```
+
+To check the grammar cheaply, run one count with `--games 4 --shard-size 4` and `--out` pointing at a scratch directory (then `pnpm generate-data validate --run-id <id> --out <dir>`); every `bid-model` subcommand also prints its options with `--help`.
+
+- **`q4-extract`** keeps the played bid of every decision (one row per bid, all 49 feature columns, `hand_tricks_won`, `hand_points`, `made`) from rows whose `play_mode` is empty or `to-bid`, and drops `natural` rows. This works this way because the recorder writes an empty `play_mode` for `tree-bid-v3*` strategies, so requiring `to-bid` would keep no rows at all; `natural` rows are baseline bids not chosen by a model. `--fraction` (default 0.4) subsamples rows; the real run kept 10,500,307 of 26,250,000.
+- **`q4-train`** fits head T on `hand_tricks_won` and head M on `made` for every cell of the grid `max_iter` in {400, 800}, `max_leaf_nodes` in {31, 63, 127}, `learning_rate` in {0.05, 0.08} (`min_samples_leaf` 200, `l2_regularization` 1.0, `early_stopping=False`, so the number of iterations is chosen on the game-level validation split and never on scikit-learn's internal random split). It then scores every (T, M) pair as `validation MSE(T) + validation log loss(M)`, keeps only pairs whose exported file is at most 2,000,000 bytes, and picks the lowest score (ties: the smaller file, then the earlier cell). This works this way because the two heads are used together, so the pair is what must be good and what must fit the size cap. Features are cast to 32-bit floats before every fit, and each exported threshold is the largest 32-bit float not above scikit-learn's threshold, so the TypeScript comparison `Math.fround(x) <= threshold` gives exactly scikit-learn's answer. It writes `q4-model.json`, `q4-metrics.json` and `q4-estimators.joblib`. `--report-variants` adds the attribution report of §9.6. The command exits 1 and writes `train-failed.txt` when no pair fits the size cap, or when the offline gate (§9.6) fails. `--grid-small`, `--max-bytes` and `--v3-model` are test and tooling knobs.
+- **`q4-export`** reads the selected estimators saved by `q4-train` (it never refits, which would take hours), writes the model JSON and a fixture of 200 situations with scikit-learn's predictions for both heads, reloads the written file and compares 10,000 rows of the test split (read from `--features`) against scikit-learn within 1e-9, head M on its raw log-odds score rather than `predict_proba`. A mismatch deletes both outputs and exits 1. Run `q4-train` and `q4-export` on the same machine and output directory. `--features` is needed because the check reads the test split.
+- **Determinism.** With the same rows, seed (default 1), pinned scikit-learn (`~=1.7.0` in `ml/bid-model/pyproject.toml`) and `OMP_NUM_THREADS=1`, two runs of `q4-train` write byte-identical `q4-model.json`. The guarantee is only made with `OMP_NUM_THREADS=1`.
+- **The model file** `src/players/models/bid-q-v4.json` (schema `bid-q4`) holds `features_version` (3), `play_policy`, `trained_on` (run ids), the two heads (each `base_score` plus trees in the node layout of `bid-q-model.ts`; head M stores the raw log-odds sum and the strategy applies the logistic function) and the 49 `feature_names`. `parseBidQ4Model` validates every field and throws `BidQ4ModelError` on a missing field or a `features_version` other than the code's. The strategy throws `UnsupportedDeckError` on any non-`french-52` card.
+
+### 9.4 Evaluate
+
+```sh
+pnpm eval-bids-q --baseline tree-bid-v3+plan-play-v1 --candidate tree-bid-v4+plan-play-v1 --games 2000
+```
+
+`--players` defaults to all four counts (3 to 6); `--seed-prefix` defaults to `eval-q`. Both names are composite or plain strategy names checked by the registry; a bad name prints `eval-bids-q: unknown strategy <name>` and exits 1 before any game. Without `--baseline` and `--candidate` the command behaves as in §7.3 (`--model`). The run takes about an hour (62 min for the real run).
+
+**What the gate measures.** Tables are mixed: seats alternate between candidate and baseline, the parity flips every game, and both sides see the same seeded deals. For each game the _paired difference_ is the mean points per seat of the candidate seats minus the mean points per seat of the baseline seats (made-bid rate likewise). With `g` games, the 95 % interval is the mean of those differences ± 1.96 × sd / √g. A player count passes when the **lower end of the points interval is above 0** and the made-bid difference is not negative; the gate is met only when all four counts pass. The last line is `gate: met`, `gate: not met (failing: 3p, …)` or `gate: not evaluated (partial run)` (when `--players` leaves out a count). When the candidate model's `play_policy` differs from the policy in the candidate's composite name, the command prints `play-policy mismatch: model <x>, composite <y>` and the gate is `not met`; the mismatch outranks a partial run, which outranks failing counts. This works this way because a Q model is only valid with the play policy it was trained for (§9.2). The exit code is 0 whatever the verdict, so read the last line.
+
+### 9.5 Results: the paired evaluation
+
+2,000 games per player count, `tree-bid-v4+plan-play-v1` against `tree-bid-v3+plan-play-v1`, seed prefix `eval-q`, run once:
+
+| Players | Made-bid v4 | Made-bid v3 | Made-bid difference, pp [95 %] | Points per seat per game, v4 − v3 [95 %] | Cell |
+|---|---|---|---|---|---|
+| 3 | 51.7 % | 50.7 % | +1.1 [+0.6, +1.5] | +1.4 [−0.2, +3.1] | fail |
+| 4 | 60.9 % | 60.8 % | +0.1 [−0.3, +0.6] | −0.5 [−1.6, +0.7] | fail |
+| 5 | 67.8 % | 67.5 % | +0.3 [−0.1, +0.8] | +0.2 [−0.7, +1.0] | fail |
+| 6 | 72.8 % | 73.1 % | −0.3 [−0.6, +0.1] | −0.4 [−1.1, +0.2] | fail |
+
+Final line: `gate: not met (failing: 3p, 4p, 5p, 6p)`. Every points interval contains 0. The 3-player result is the closest (+1.4 points, lower end −0.2) and the only made-bid difference whose interval excludes 0; at 4 and 6 players the point estimates are even slightly negative. In play, `tree-bid-v4` is statistically indistinguishable from `tree-bid-v3`.
+
+### 9.6 Results: offline quality, attribution, cost
+
+**Offline gate.** On the test split (1,048,130 rows of the played bid; games never used in training) the test MSE of the predicted points `T + 10 × M` against the realized hand points is **17.5505** for `tree-bid-v4` and **17.6270** for the `tree-bid-v3` model on the same rows. `q4-train` requires the first to be strictly lower, and it is, by 0.077 (0.4 %), a small margin. Head M log loss is 0.5375. Calibration of head M by decile of predicted made-probability is close: the gap between predicted and observed made rate is at most 0.0071 in every decile (0.0001 at the median), well under the 0.02 target.
+
+**Attribution.** `q4-train --report-variants` retrains simpler variants on the same data and split so that the gain has a named cause:
+
+| Variant | What it is | Test MSE |
+|---|---|---|
+| A | v3 recipe (one regression head on points, 43 v2 features) retrained on the round-4 data | 17.5746 |
+| B | A with the six new features | 17.5837 |
+| C | Two heads, 49 features (the shipped candidate) | 17.5505 |
+
+Reading it: of the 0.077 gain over `tree-bid-v3`, about 0.052 appears already in A, that is, from retraining on the new data alone; the two heads add about 0.024 over A; the new features did not help by themselves (B is slightly worse than A). The offline margin is small and the new features, one of the main ideas, show no measurable offline value in this experiment.
+
+**Chosen model.** The joint grid had 144 (T, M) pairs; only 4 fit the 2,000,000-byte cap. The pair selected uses the same cell for both heads (400 iterations, 31 leaves, learning rate 0.08). The file is 1,828,919 bytes and all bundled model files together are 3,895,768 bytes (cap 5,000,000). The larger cells of the grid did not fit the cap.
+
+**Decision time.** 10,008 seeded six-player bidding decisions on the hand size with the most legal bids (8 cards, 9 legal bids), timed in-process: `tree-bid-v4` p50 0.37 ms, p95 0.41 ms; `tree-bid-v3` p50 0.15 ms, p95 0.17 ms. Both are far under the 5 ms target. (`pnpm bench-moves` measures HTTP move latency, not bid decisions, so this was a throwaway script that is not in the repository.)
+
+**Training cost.** On a 10-core Apple Silicon machine with 64 GB, `OMP_NUM_THREADS=1`: `q4-extract` 2 min 29 s and 3.6 GB; `q4-train --report-variants` 7 h 41 min and 19.1 GB peak; `q4-export` 10 s and 10 GB. Generating the data took about 6 h 45 min. Single-threaded training is what makes the output byte-identical, and the variant fits add to the time. A retraining session is an overnight job.
+
+### 9.7 Outcome
+
+- **The evaluation that decides seating was not met.** `argentina-fidepo` keeps `tree-bid-v3+plan-play-v1`. This works this way because seating is a code change made only after the paired evaluation shows an improvement (lower end of the interval above 0 at every player count), not because a model scores better offline.
+- **`tree-bid-v4` is registered, not seated.** It can be named in `pnpm simulate --strategy tree-bid-v4+plan-play-v1`, in `eval-bids-q` and in generator runs. New games and stored games are not affected; `tree-bid-v1`, `tree-bid-v2` and `tree-bid-v3`, their model files and the stored-game strategy names are unchanged.
+- **Not a regression either.** The evaluation found no difference, positive or negative, that the sample can resolve. 2,000 games per count give intervals of about ±0.7 to ±1.7 points; an improvement smaller than that would not be detected.
+
+The experiment shows that a second self-play round, two heads and six extra trump-sequence, low-card and bid-pattern features did not produce a measurable gain over `tree-bid-v3` with the same card play, within the 2,000-game evaluation. It does not show why. Untested explanations include that the size cap forced small trees, that the offline target (predicted points on rows played by `tree-bid-v3-explore`) rewards things the table play does not, and that `tree-bid-v3` was already close to what this model family can learn from this kind of data.
+
+### 9.8 Limitations
+
+- **Self-play evidence only.** The data, the offline score and the paired evaluation all come from AI seats playing each other; nothing was measured against people (a mixed table of two AIs is a proxy for play against humans only in a weak sense).
+- **Off-policy comparison offline.** The test rows were played by `tree-bid-v3-explore` (with 40 % exploration), not by `tree-bid-v3` or `tree-bid-v4`. The offline MSE of both models is computed on those rows, so it measures prediction of that data, not bidding strength. This is why the paired evaluation, not the offline number, decides seating.
+- **Small offline margin and a one-run evaluation.** The offline gain is 0.4 %; the gate was run once with the default seed prefix, so a different prefix would give somewhat different intervals.
+- **One scoring rule, one deck, one preset.** `bonus-plus-tricks` with bonus 10 (the constant is in the strategy) and the `french-52` deck; a Spanish-deck card throws `UnsupportedDeckError`. Other presets keep `random`.
+- **One play policy.** Valid only as `tree-bid-v4+plan-play-v1`; with another card play it must be retrained, and `eval-bids-q` reports a `play-policy mismatch`.
+- **Size caps.** A model file is limited to 2,000,000 bytes and all bundled models to 5,000,000. Only 4 of 144 grid pairs fit, so larger ensembles were never tried.
+- **Training cost.** 7 h 41 min and 19 GB for one training session, about 14 h with data generation. Fine for a rare retraining, expensive for experiments.
+- **A fixed extractor rule.** `q4-extract` drops rows with `natural` play mode. A future strategy that records that mode for its own bids would be dropped by design.
