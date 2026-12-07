@@ -83,9 +83,11 @@ def extract_q4(
 ) -> QExtractSummary:
     """Writes ``out/*.parquet``: key columns, the 49 model inputs and the row targets.
 
-    Every kept row is a ``to-bid`` row, so each is the bid the seat played; the targets
-    are ``hand_tricks_won``, ``hand_points`` and ``made`` (tricks equal the bid). No
-    ``hidden_*`` column is read (BR-1803): ``Q_DECISION_COLUMNS`` is an allow-list.
+    Every kept row is a bid row whose ``play_mode`` is ``to-bid`` or null (model
+    strategies record null; ``natural`` baseline rows are dropped), so each is the
+    bid the seat played; the targets are ``hand_tricks_won``, ``hand_points`` and
+    ``made`` (tricks equal the bid). No ``hidden_*`` column is read
+    (BR-1803): ``Q_DECISION_COLUMNS`` is an allow-list.
     """
     if not 0 < fraction <= 1:
         raise BidModelError("--fraction must be in (0, 1]")
@@ -99,7 +101,12 @@ def extract_q4(
     width = len(FEATURE_NAMES_V3)
     for run_index, run in enumerate(runs):
         for shard, rows in iter_bid_shards(run, Q_DECISION_COLUMNS):
-            rows = rows.filter(pl.col("play_mode") == "to-bid")
+            # Bid rows only; play_mode is null for model strategies such as
+            # tree-bid-v3-explore, so only the baseline `natural` mode is dropped.
+            rows = rows.filter(
+                (pl.col("decision_type") == "bid")
+                & (pl.col("play_mode").is_null() | (pl.col("play_mode") == "to-bid"))
+            )
             candidates += rows.height
             rng = np.random.default_rng([seed, run_index, shard])
             rows = rows.filter(pl.Series(rng.random(rows.height) < fraction))

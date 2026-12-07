@@ -60,9 +60,9 @@ def test_extract_ignores_hidden_columns(tmp_path: Path) -> None:
 
 
 def test_extract_keeps_only_to_bid_rows_and_is_deterministic(tmp_path: Path) -> None:
-    """Given natural/null rows, they are dropped; the fraction sample is seeded."""
+    """Given natural rows, they are dropped; the fraction sample is seeded."""
     rows = [q_row(i) for i in range(400)]
-    rows += [q_row(900, play_mode="natural"), q_row(901, play_mode=None)]
+    rows += [q_row(900, play_mode="natural")]
     write_run(tmp_path / "ds", "r", [rows])
     for name, seed in (("a", "1"), ("b", "1"), ("c", "2")):
         assert (
@@ -75,7 +75,15 @@ def test_extract_keeps_only_to_bid_rows_and_is_deterministic(tmp_path: Path) -> 
     assert part["a"] == part["b"] != part["c"]
     frame = _read(tmp_path / "a")
     assert 120 < frame.height < 280
-    assert not any(g in ("g-900", "g-901") for g in frame["game_id"])
+    assert "g-900" not in set(frame["game_id"])
+
+
+def test_extract_keeps_rows_with_null_play_mode(tmp_path: Path) -> None:
+    """Regression: round-4 rows have a null play_mode and are kept."""
+    rows = [q_row(i, play_mode=None) for i in range(5)]
+    write_run(tmp_path / "ds", "r", [rows])
+    assert _extract(tmp_path / "ds", tmp_path / "out") == 0
+    assert _read(tmp_path / "out").height == 5
 
 
 def test_extract_rejects_a_bad_fraction(

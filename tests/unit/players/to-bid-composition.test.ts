@@ -101,6 +101,7 @@ describe('VC-1710..1712 registry', () => {
       'tree-bid-v2-explore',
       'tree-bid-v3',
       'tree-bid-v3-explore',
+      'tree-bid-v4',
     ]);
     expect(getStrategy('random')).toBe(randomStrategy);
     expect(getStrategy('random')).toBe(getStrategy('random'));

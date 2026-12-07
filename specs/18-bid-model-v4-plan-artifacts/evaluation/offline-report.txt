@@ -1,0 +1,20 @@
+q4-train: 12 fits per head; 4 of 144 pairs fit 2000000 bytes
+q4-train: selected T (400, 31, 0.08) M (400, 31, 0.08) score 1.336819 (1828919 bytes)
+gate (a) test MSE of T + 10 x M (v4) on 1048130 rows: 17.550501
+gate (b) test MSE of tree-bid-v3 on the same rows: 17.627016
+gate (c) head-M test log loss: 0.537512; calibration by decile:
+  decile  1  predicted 0.0756  observed 0.0685  rows   104813  gap 0.0071 *
+  decile  2  predicted 0.2609  observed 0.2565  rows   104813  gap 0.0044 *
+  decile  3  predicted 0.3948  observed 0.3907  rows   104813  gap 0.0041 *
+  decile  4  predicted 0.4671  observed 0.4676  rows   104813  gap 0.0005 *
+  decile  5  predicted 0.5223  observed 0.5225  rows   104813  gap 0.0001 *
+  decile  6  predicted 0.5765  observed 0.5757  rows   104813  gap 0.0008 *
+  decile  7  predicted 0.6385  observed 0.6408  rows   104813  gap 0.0023 *
+  decile  8  predicted 0.7202  observed 0.7199  rows   104813  gap 0.0003 *
+  decile  9  predicted 0.8307  observed 0.8352  rows   104813  gap 0.0045 *
+  decile 10  predicted 0.9487  observed 0.9558  rows   104813  gap 0.0070 *
+  (* = at least 1000 rows; target gap <= 0.02, not a gate)
+variant A (v3 recipe, one head on points, v2 features) test MSE: 17.574557
+variant B (A with the v3 features) test MSE: 17.583716
+variant C (two heads, v3 features; the candidate) test MSE: 17.550501
+q4-train: wrote ../../.data/models/q4/q4-model.json (1828919 bytes)

@@ -18,6 +18,7 @@ import {
   predictBidScores,
 } from '@/src/players/models/bid-q4-model';
 import type { AIStrategy } from '@/src/players/player';
+import { getStrategy } from '@/src/players/registry';
 import { UnsupportedDeckError } from '@/src/players/strategies/baseline';
 import { createQ4BidStrategy } from '@/src/players/strategies/q4-bid';
 import { bidInputOf } from '@/src/players/strategies/q-bid';
@@ -257,6 +258,39 @@ describe('createQ4BidStrategy (synthetic model)', () => {
       seats.map((s) => createAiPlayer(s.seat, s.name, strategy)),
     );
     expect(result.state.phase).toBe('game-over');
+  });
+});
+
+describe('createQ4BidStrategy (real model, VC-1812)', () => {
+  interface FixtureCase {
+    input: Parameters<typeof bidFeaturesV3>[0];
+    legal_bids: number[];
+    chosen: number;
+  }
+  const model = parseBidQ4Model(
+    JSON.parse(readFileSync('src/players/models/bid-q-v4.json', 'utf8')),
+  );
+  const fixture = JSON.parse(readFileSync('tests/fixtures/bid-q4-predictions.json', 'utf8')) as {
+    cases: FixtureCase[];
+  };
+
+  it('stores play_policy plan-play-v1 and is registered as tree-bid-v4', () => {
+    expect(model.play_policy).toBe('plan-play-v1');
+    expect(getStrategy('tree-bid-v4+plan-play-v1').name).toBe('tree-bid-v4+plan-play-v1');
+    expect(getStrategy('tree-bid-v4').playPolicy).toBe('plan-play-v1');
+  });
+
+  it('chooses the Python reference bid on the 200 fixture decisions', () => {
+    expect(fixture.cases).toHaveLength(200);
+    for (const c of fixture.cases) {
+      const x = bidFeaturesV3(c.input);
+      const scores = predictBidScores(model, x, c.legal_bids);
+      let best = 0;
+      scores.forEach((sc, i) => {
+        if (sc > (scores[best] ?? -Infinity)) best = i;
+      });
+      expect(c.legal_bids[best]).toBe(c.chosen);
+    }
   });
 });
 
