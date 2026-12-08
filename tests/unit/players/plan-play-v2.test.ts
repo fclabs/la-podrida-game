@@ -1,5 +1,5 @@
 // plan-play-v2 (spec 19 FR-1902..1904; VC-1905..VC-1908, VC-1915).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cardId, type Card } from '@/src/domain/cards';
 import { getPreset } from '@/src/domain/presets';
 import type { LegalMove, PlayerView, PlayKnowledge, Rng, SeatInfo } from '@/src/domain/types';
@@ -30,6 +30,9 @@ import { randomStrategy } from '@/src/players/strategies/random';
 import { runAiLoop } from '@/src/service/ai-loop';
 import { recordingStrategy } from '../support/record-decisions';
 import { rolloutReference } from '../support/reference-rollout';
+
+// Several tests replay 2,000 recorded states; the CI runners are slower than a laptop.
+vi.setConfig({ testTimeout: 60_000 });
 
 interface Rec {
   view: PlayerView;
@@ -480,7 +483,7 @@ describe('VC-1909 optimized rollout equals the reference (exact)', () => {
         rolloutReference(rec.view, rec.knowledge, deals, cards),
       );
     });
-  }, 60_000);
+  });
 
   it('the to-bid mode equals the straightforward loop with to-bid at every seat', () => {
     const fast = makeRolloutFast('to-bid');
