@@ -583,7 +583,7 @@ const randomStrategy: AIStrategy = {
 Strategies are picked per seat by name (`seats[i].strategy`) through a registry:
 
 ```ts
-STRATEGY_NAMES: readonly string[]                       // ['random', 'baseline-v1', 'baseline-v1-tobid', 'tree-bid-v1', 'tree-bid-v1-explore', 'tree-bid-v2', 'tree-bid-v2-explore', 'tree-bid-v3']
+STRATEGY_NAMES: readonly string[]                       // ['random', 'baseline-v1', 'baseline-v1-tobid', 'tree-bid-v1', 'tree-bid-v1-explore', 'tree-bid-v2', 'tree-bid-v2-explore', 'tree-bid-v3', 'tree-bid-v3-explore', 'tree-bid-v4']
 getStrategy(name: string | undefined): AIStrategy       // 'random' → randomStrategy; undefined or '' → randomStrategy
 class UnknownStrategyError extends Error                // any other name; the message contains the name
 createPlayers(seats: readonly SeatInfo[]): Player[]     // one player per seat, in seat order

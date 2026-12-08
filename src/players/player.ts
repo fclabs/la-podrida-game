@@ -23,6 +23,8 @@ export interface Player {
 /** An AI strategy: picks one of the legal moves from the seat's view and the seat's AI RNG. */
 export interface AIStrategy {
   name: string;
+  /** The play policy a bid model was trained for (spec 18 BR-1801); set by the v4 factory. */
+  readonly playPolicy?: string;
   choose(view: PlayerView, moves: LegalMove[], rng: Rng, knowledge?: PlayKnowledge): LegalMove;
 }
 

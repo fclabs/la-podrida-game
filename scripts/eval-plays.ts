@@ -5,12 +5,15 @@
 // decision time of the play policy. Usage:
 //
 //   pnpm eval-plays [--preset argentina-fidepo|spain-ludoteka] [--players 3..6] [--games g]
-//                   [--seed-prefix p] [--bid <strategy>]
+//                   [--seed-prefix p] [--bid <strategy>] [--baseline <play policy>]
+//                   [--candidate <play policy>] [--ablate rules|weights]
 //
 // Defaults: both presets; players 3,4,5,6 in turn; 1,000 games; prefix `eval-plays`; bid model
 // `tree-bid-v1`. `--bid` names the plain bid strategy of the argentina-fidepo composites
 // (`<bid>+to-bid-v1` baseline, `<bid>+plan-play-v1` candidate); spain-ludoteka always uses
-// `random` (the bid models are french-52 only). Game i uses
+// `random` (the bid models are french-52 only). `--baseline`/`--candidate` name the play policies
+// (defaults `to-bid-v1` and `plan-play-v1`); `--ablate rules|weights` (spec 19 FR-1908) needs
+// `--candidate plan-play-v2` and switches that part off (not a gate run). Game i uses
 // seed `<prefix>-<i>`. Output is deterministic except the last column (decision ms p50/p95), which
 // is the only thing measured with a clock (kept here, never fed back into a choice).
 import { pathToFileURL } from 'node:url';
@@ -19,6 +22,7 @@ import type { SeatInfo } from '@/src/domain/types';
 import { createGame } from '@/src/engine/engine';
 import { createAiPlayer } from '@/src/players/ai-player';
 import type { AIStrategy, PlayPolicy } from '@/src/players/player';
+import { createPlanPlayV2Policy } from '@/src/players/policies/plan-play-v2';
 import { STRATEGY_NAMES, getPlayPolicy, getStrategy } from '@/src/players/registry';
 import { evaluate } from '@/src/score/score-engine';
 import { runAiLoop } from '@/src/service/ai-loop';
@@ -29,6 +33,10 @@ import { percentile } from './lib/stats';
 export const DEFAULT_GAMES = 1000;
 export const DEFAULT_SEED_PREFIX = 'eval-plays';
 export const DEFAULT_BID = 'tree-bid-v1';
+export const DEFAULT_BASELINE = 'to-bid-v1';
+export const DEFAULT_CANDIDATE = 'plan-play-v1';
+export const ABLATIONS = ['rules', 'weights'] as const;
+export type Ablation = (typeof ABLATIONS)[number];
 export const PLAYER_COUNTS = [3, 4, 5, 6] as const;
 export const PRESETS = ['argentina-fidepo', 'spain-ludoteka'] as const;
 export type EvalPreset = (typeof PRESETS)[number];
@@ -40,9 +48,40 @@ export type EvalPreset = (typeof PRESETS)[number];
 export function compositesFor(
   preset: EvalPreset,
   bid: string = DEFAULT_BID,
+  baseline: string = DEFAULT_BASELINE,
+  candidate: string = DEFAULT_CANDIDATE,
 ): { baseline: string; candidate: string } {
   const bidName = preset === 'argentina-fidepo' ? bid : 'random';
-  return { baseline: `${bidName}+to-bid-v1`, candidate: `${bidName}+plan-play-v1` };
+  return { baseline: `${bidName}+${baseline}`, candidate: `${bidName}+${candidate}` };
+}
+
+/** The play-policy pair of a run and its optional ablation (spec 19 FR-1906, FR-1908). */
+export interface PairOptions {
+  baseline: string;
+  candidate: string;
+  ablate?: Ablation;
+  /** Collects the effective sample size of every weighted `plan-play-v2` decision of the candidate. */
+  ess?: number[];
+}
+
+const DEFAULT_PAIR: PairOptions = { baseline: DEFAULT_BASELINE, candidate: DEFAULT_CANDIDATE };
+
+const isDefaultPair = (pair: PairOptions): boolean =>
+  pair.baseline === DEFAULT_BASELINE && pair.candidate === DEFAULT_CANDIDATE;
+
+/**
+ * The candidate play policy to run. `plan-play-v2` is built with `createPlanPlayV2Policy` so its
+ * ESS can be collected (identical decisions to the registered policy) and so ablations exist;
+ * every other name comes from the registry.
+ */
+function candidatePolicy(pair: PairOptions): PlayPolicy | undefined {
+  if (pair.candidate !== 'plan-play-v2') return undefined;
+  const onEss = pair.ess === undefined ? undefined : (e: number) => void pair.ess?.push(e);
+  return createPlanPlayV2Policy({
+    rules: pair.ablate === 'rules' ? 'to-bid' : 'v2',
+    weights: pair.ablate !== 'weights',
+    onEss,
+  });
 }
 
 const OPTIONS = {
@@ -51,6 +90,9 @@ const OPTIONS = {
   games: { type: 'integer', min: 1, max: 100_000_000, default: DEFAULT_GAMES },
   'seed-prefix': { type: 'string', default: DEFAULT_SEED_PREFIX },
   bid: { type: 'string', default: DEFAULT_BID },
+  baseline: { type: 'string', default: DEFAULT_BASELINE },
+  candidate: { type: 'string', default: DEFAULT_CANDIDATE },
+  ablate: { type: 'string' },
 } as const;
 
 /** Per-game results of one composite and the decision times (ms) of its play policy. */
@@ -65,10 +107,10 @@ export interface CompositeResult {
  * registry composite (first legal move a bid -> bid strategy, else the policy, same rng), but the
  * policy call is timed. The clock only reads; nothing it returns reaches a choice.
  */
-function timedComposite(name: string, sink: number[]): AIStrategy {
+function timedComposite(name: string, sink: number[], override?: PlayPolicy): AIStrategy {
   const [bidName, playName] = name.split('+');
   const bid = getStrategy(bidName);
-  const play: PlayPolicy = getPlayPolicy(playName);
+  const play: PlayPolicy = override ?? getPlayPolicy(playName);
   return {
     name,
     choose(view, moves, rng, knowledge) {
@@ -91,6 +133,7 @@ export function playComposite(
   players: number,
   games: number,
   seedPrefix: string,
+  override?: PlayPolicy,
 ): CompositeResult {
   const rules = getPreset(preset);
   const seats: SeatInfo[] = Array.from({ length: players }, (_, i) => ({
@@ -100,7 +143,7 @@ export function playComposite(
     kind: 'ai' as const,
   }));
   const decisionMs: number[] = [];
-  const strategy = timedComposite(name, decisionMs);
+  const strategy = timedComposite(name, decisionMs, override);
   const madeRate: number[] = [];
   const pointsPerSeat: number[] = [];
   for (let i = 0; i < games; i += 1) {
@@ -151,6 +194,8 @@ export interface Cell {
   candidate: CompositeResult;
   /** The composite names played. */
   names: { baseline: string; candidate: string };
+  /** The ablation switched on in the candidate, if any. */
+  ablate?: Ablation;
   madeDiff: Interval;
   pointsDiff: Interval;
 }
@@ -161,11 +206,20 @@ export function playCell(
   games: number,
   seedPrefix: string,
   bid: string = DEFAULT_BID,
+  pair: PairOptions = DEFAULT_PAIR,
 ): Cell {
-  const names = compositesFor(preset, bid);
+  const names = compositesFor(preset, bid, pair.baseline, pair.candidate);
   const baseline = playComposite(preset, names.baseline, players, games, seedPrefix);
-  const candidate = playComposite(preset, names.candidate, players, games, seedPrefix);
+  const candidate = playComposite(
+    preset,
+    names.candidate,
+    players,
+    games,
+    seedPrefix,
+    candidatePolicy(pair),
+  );
   return {
+    ...(pair.ablate === undefined ? {} : { ablate: pair.ablate }),
     preset,
     players,
     games,
@@ -204,7 +258,8 @@ export function formatCell(cell: Cell): string {
       timing(r.decisionMs),
     ].join('');
   return [
-    `preset: ${cell.preset}  players: ${cell.players}  games: ${cell.games}  baseline: ${names.baseline}`,
+    `preset: ${cell.preset}  players: ${cell.players}  games: ${cell.games}  baseline: ${names.baseline}` +
+      (cell.ablate === undefined ? '' : `  ablate: ${cell.ablate}`),
     head,
     row(names.baseline, cell.baseline, ['—', '—']),
     row(names.candidate, cell.candidate, [
@@ -214,9 +269,20 @@ export function formatCell(cell: Cell): string {
   ].join('\n');
 }
 
-/** FR-1751 and FR-1753 verdict lines for the cells that ran. */
-export function verdict(cells: readonly Cell[], bid: string = DEFAULT_BID): string[] {
+/**
+ * Verdict lines for the cells that ran. The default pair keeps the spec 17 text (`FR-1751`, plus
+ * the `FR-1753` line); another pair reads `FR-1906` and has no FR-1753 line; an ablation prints
+ * `gate: not evaluated (ablation)`. The criterion is the same: every count has the lower end of the
+ * points-difference interval > 0 and a made-bid point estimate >= 0.
+ */
+export function verdict(
+  cells: readonly Cell[],
+  bid: string = DEFAULT_BID,
+  pair: PairOptions = DEFAULT_PAIR,
+): string[] {
   const tag = bid === DEFAULT_BID ? '' : ` [bid: ${bid}]`;
+  if (pair.ablate !== undefined) return [`gate: not evaluated (ablation)${tag}`];
+  const rule = isDefaultPair(pair) ? 'FR-1751' : 'FR-1906';
   const arg = cells.filter((c) => c.preset === 'argentina-fidepo');
   const complete = PLAYER_COUNTS.every((n) => arg.some((c) => c.players === n));
   const lines: string[] = [];
@@ -228,10 +294,11 @@ export function verdict(cells: readonly Cell[], bid: string = DEFAULT_BID): stri
       .map((c) => `${c.players}p`);
     lines.push(
       failing.length === 0
-        ? `gate: met (FR-1751)${tag}`
-        : `gate: not met (FR-1751; failing: ${failing.join(', ')})${tag}`,
+        ? `gate: met (${rule})${tag}`
+        : `gate: not met (${rule}; failing: ${failing.join(', ')})${tag}`,
     );
   }
+  if (rule === 'FR-1906') return lines;
   const five = arg.find((c) => c.players === 5);
   if (five === undefined) {
     lines.push(`FR-1753 (5 players made-bid diff >= +1.5 pp): not evaluated${tag}`);
@@ -242,6 +309,11 @@ export function verdict(cells: readonly Cell[], bid: string = DEFAULT_BID): stri
     );
   }
   return lines;
+}
+
+/** `ess: <mean to 1 decimal>` over the collected weighted decisions, `ess: n/a` when none. */
+export function essLine(ess: readonly number[]): string {
+  return ess.length === 0 ? 'ess: n/a' : `ess: ${oneDecimal(mean(ess))}`;
 }
 
 export interface CliIo {
@@ -264,6 +336,28 @@ export function runCli(args: readonly string[], io: CliIo): number {
     io.stderr(`eval-plays: --bid must be one of: ${STRATEGY_NAMES.join(', ')}\n`);
     return 1;
   }
+  for (const name of [options.baseline, options.candidate]) {
+    try {
+      getPlayPolicy(name);
+    } catch {
+      io.stderr(`eval-plays: unknown play policy ${name}\n`);
+      return 1;
+    }
+  }
+  const ablate = options.ablate;
+  if (
+    ablate !== undefined &&
+    (!(ABLATIONS as readonly string[]).includes(ablate) || options.candidate !== 'plan-play-v2')
+  ) {
+    io.stderr('eval-plays: --ablate must be rules or weights and needs --candidate plan-play-v2\n');
+    return 1;
+  }
+  const pair: PairOptions = {
+    baseline: options.baseline,
+    candidate: options.candidate,
+    ...(ablate === undefined ? {} : { ablate: ablate as Ablation }),
+    ess: [],
+  };
   const presets: readonly EvalPreset[] =
     options.preset === undefined ? PRESETS : [options.preset as EvalPreset];
   const counts = options.players === undefined ? PLAYER_COUNTS : [options.players];
@@ -271,12 +365,16 @@ export function runCli(args: readonly string[], io: CliIo): number {
     const cells: Cell[] = [];
     for (const preset of presets) {
       for (const players of counts) {
-        const cell = playCell(preset, players, options.games, options['seed-prefix'], bid);
+        const cell = playCell(preset, players, options.games, options['seed-prefix'], bid, pair);
         cells.push(cell);
         io.stdout(formatCell(cell) + '\n\n');
       }
     }
-    io.stdout(verdict(cells, bid).join('\n') + '\n');
+    const lines = verdict(cells, bid, pair);
+    if (options.candidate === 'plan-play-v2') {
+      lines.push(pair.ablate === 'weights' ? 'ess: n/a' : essLine(pair.ess ?? []));
+    }
+    io.stdout(lines.join('\n') + '\n');
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message.split('\n')[0] : String(error);

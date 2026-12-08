@@ -1,0 +1,26 @@
+ WARN  Unsupported engine: wanted: {"node":">=24 <25"} (current: {"node":"v26.14.0","pnpm":"10.15.1"})
+
+> la-podrida-game@0.0.0 eval-bids-q /Users/fede/orca/workspaces/la-podrida-game/leviathan
+> tsx scripts/eval-bids-q.ts --baseline tree-bid-v3+plan-play-v1 --candidate tree-bid-v4+plan-play-v1 --games 2000
+
+eval-bids-q: players 3  games 2000  seed-prefix eval-q  candidate tree-bid-v4+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 51.7%  baseline 50.7%  diff +1.1 pp [+0.6, +1.5]
+  points/seat/game candidate − baseline +1.4 [-0.2, +3.1]
+  3p: fail
+
+eval-bids-q: players 4  games 2000  seed-prefix eval-q  candidate tree-bid-v4+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 60.9%  baseline 60.8%  diff +0.1 pp [-0.3, +0.6]
+  points/seat/game candidate − baseline -0.5 [-1.6, +0.7]
+  4p: fail
+
+eval-bids-q: players 5  games 2000  seed-prefix eval-q  candidate tree-bid-v4+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 67.8%  baseline 67.5%  diff +0.3 pp [-0.1, +0.8]
+  points/seat/game candidate − baseline +0.2 [-0.7, +1.0]
+  5p: fail
+
+eval-bids-q: players 6  games 2000  seed-prefix eval-q  candidate tree-bid-v4+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 72.8%  baseline 73.1%  diff -0.3 pp [-0.6, +0.1]
+  points/seat/game candidate − baseline -0.4 [-1.1, +0.2]
+  6p: fail
+
+gate: not met (failing: 3p, 4p, 5p, 6p)

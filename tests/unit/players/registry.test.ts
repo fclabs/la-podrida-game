@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatInfo } from '@/src/domain/types';
 import {
+  PLAY_POLICY_NAMES,
+  getPlayPolicy,
   STRATEGY_NAMES,
   UnknownStrategyError,
   createPlayers,
@@ -43,6 +45,8 @@ describe('VC-403 getStrategy', () => {
       'tree-bid-v2',
       'tree-bid-v2-explore',
       'tree-bid-v3',
+      'tree-bid-v3-explore',
+      'tree-bid-v4',
     ]);
   });
 });
@@ -68,5 +72,13 @@ describe('VC-403 createPlayers', () => {
     expect(() => createPlayers([seat(0, 'human', 'Ana'), seat(1, 'ai', 'Bot', 'genius')])).toThrow(
       UnknownStrategyError,
     );
+  });
+});
+
+describe('spec 19 registry', () => {
+  it('lists plan-play-v2 and composes it with a bid strategy', () => {
+    expect(PLAY_POLICY_NAMES).toContain('plan-play-v2');
+    expect(getPlayPolicy('plan-play-v2').name).toBe('plan-play-v2');
+    expect(getStrategy('tree-bid-v3+plan-play-v2').name).toBe('tree-bid-v3+plan-play-v2');
   });
 });

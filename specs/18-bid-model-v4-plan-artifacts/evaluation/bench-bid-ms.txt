@@ -1,0 +1,8 @@
+NFR-1801 bid decision time (equivalent run: pnpm bench-moves is an HTTP benchmark, not a bid-decision timer).
+Command: npx tsx scripts/tmp-bench-bid.ts (temporary script, not committed): 10,008 seeded six-player bidding views at 8 cards (the largest hand at 6 players, 9 legal bids), each strategy timed with performance.now over all views after a 500-decision warm-up; two rounds each, same views, same process.
+decisions 10008, 6 players, 8 cards, legal bids 9 max
+tree-bid-v3: p50 0.1419 ms  p95 0.1616 ms  p99 0.2115 ms  max 0.477 ms
+tree-bid-v4: p50 0.3693 ms  p95 0.4218 ms  p99 0.4490 ms  max 0.696 ms
+tree-bid-v3: p50 0.1580 ms  p95 0.1787 ms  p99 0.1873 ms  max 0.524 ms
+tree-bid-v4: p50 0.3669 ms  p95 0.4129 ms  p99 0.4331 ms  max 1.570 ms
+Limit: tree-bid-v4 p95 <= 5 ms. Result: PASS (about 0.41 ms; v3 about 0.16 ms).

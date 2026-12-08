@@ -122,3 +122,75 @@ def write_features(
     directory.mkdir(parents=True, exist_ok=True)
     pl.DataFrame(data).write_parquet(directory / "part-00000.parquet")
     return n
+
+
+def q_row(
+    game: int,
+    seat: int = 1,
+    bid: int = 1,
+    tricks: int = 1,
+    play_mode: str | None = "to-bid",
+    hidden: object | None = None,
+) -> dict[str, Any]:
+    """A ``--record bids`` row with the Q columns; ``hidden`` fills ``hidden_*``."""
+    row = bid_row(game, seat=seat, play_mode=play_mode, y=tricks)
+    row["hand_bid"] = bid
+    row["hand_points"] = tricks + (10 if tricks == bid else 0)
+    if hidden is not None:
+        row["hidden_hands"] = hidden
+        row["hidden_trump_order"] = hidden
+    return row
+
+
+def write_q4_features(
+    out: Path,
+    n_games: int,
+    rows_per_game: int = 4,
+    seed: int = 7,
+    bid_span: int = 2,
+    bid_low: int = 0,
+) -> int:
+    """Writes ``<out>/part-00000.parquet``: synthetic q4 rows (49 inputs + targets).
+
+    ``hand_tricks_won`` equals ``n_trumps``; ``bid`` is ``n_trumps`` plus an offset
+    in ``-bid_low..bid_span - 1`` (floored at 0), so ``made`` (tricks equal the bid)
+    is a function of ``bid_minus_est``. Returns rows.
+    """
+    import numpy as np
+    import polars as pl
+
+    from bid_model.features_v3 import FEATURE_NAMES_V3
+
+    rng = np.random.default_rng(seed)
+    n = n_games * rows_per_game
+    trumps = rng.integers(0, 4, n)
+    bid = np.maximum(trumps + rng.integers(-bid_low, bid_span, n), 0)
+    data: dict[str, Any] = {
+        "game_id": [f"s-{g}" for g in range(n_games) for _ in range(rows_per_game)],
+        "hand_index": np.zeros(n, dtype=np.int64),
+        "seat": rng.integers(0, 4, n),
+    }
+    for name in FEATURE_NAMES_V3:
+        data[name] = rng.normal(0, 1, n)
+    data["n_trumps"] = trumps.astype(np.float64)
+    data["bid"] = bid.astype(np.float64)
+    data["bid_minus_est"] = (bid - trumps).astype(np.float64)
+    made = (bid == trumps).astype(np.int64)
+    data["hand_tricks_won"] = trumps.astype(np.int64)
+    data["hand_points"] = trumps + 10 * made
+    data["made"] = made
+    out.mkdir(parents=True, exist_ok=True)
+    pl.DataFrame(data).write_parquet(out / "part-00000.parquet")
+    return n
+
+
+def constant_q_model(value: float) -> dict[str, Any]:
+    """A ``bid-q-v3.json``-shaped model that predicts ``value`` for every row."""
+    tree = {
+        "feature": [-2],
+        "threshold": [0.0],
+        "left": [-1],
+        "right": [-1],
+        "value": [0.0],
+    }
+    return {"base_score": value, "trees": [tree]}

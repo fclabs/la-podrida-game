@@ -18,7 +18,7 @@ In new `argentina-fidepo` games the AI seats play **`tree-bid-v3+plan-play-v1`**
 
 ### 1.1 Strategy names
 
-A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
+A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
 
 | Part | Names | Notes |
 |---|---|---|
@@ -246,7 +246,7 @@ The golden file changes only when the policy intentionally changes; regenerate i
 
 | Symptom | Cause and fix |
 |---|---|
-| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`; play parts: `to-bid-v1`, `plan-play-v1`. |
+| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; play parts: `to-bid-v1`, `plan-play-v1`. |
 | `pnpm generate-data` rejects a composite name | `--strategies` accepts plain names and `<bid strategy>+<play policy>` composites (one `+`, both parts registered). Check the spelling. |
 | `needs PlayKnowledge for a playing decision` | A composite strategy was called outside `runAiLoop` without the fourth `choose` argument. Pass the `PlayKnowledge` or call the loop. |
 | `pnpm simulate` or `pnpm test:sim` got much slower | Rollout play does real work. Use `--games` / `SIM_SEEDS` to shrink the run, and do not raise `ROLLOUT_WORK` (§3.6). |
