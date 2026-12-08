@@ -145,11 +145,30 @@ describe('VC-705: meta and commit 0 of a 4-player game', () => {
     const { gameId } = await service.createGame({ humanName: '  Ana  ', aiCount: 3 });
     const [meta, commit0] = await Promise.all([state.loadMeta(gameId), state.load(gameId, 0)]);
 
+    // The AI seats carry distinct Spanish names (see `ai-names.test.ts`).
     const seats: SeatInfo[] = [
       { seat: 0, playerId: 'human-0', name: 'Ana', kind: 'human' },
-      { seat: 1, playerId: 'ai-1', name: 'AI 1', kind: 'ai', strategy: 'tree-bid-v3+plan-play-v1' },
-      { seat: 2, playerId: 'ai-2', name: 'AI 2', kind: 'ai', strategy: 'tree-bid-v3+plan-play-v1' },
-      { seat: 3, playerId: 'ai-3', name: 'AI 3', kind: 'ai', strategy: 'tree-bid-v3+plan-play-v1' },
+      {
+        seat: 1,
+        playerId: 'ai-1',
+        name: meta.seats[1]?.name ?? '',
+        kind: 'ai',
+        strategy: 'tree-bid-v3+plan-play-v1',
+      },
+      {
+        seat: 2,
+        playerId: 'ai-2',
+        name: meta.seats[2]?.name ?? '',
+        kind: 'ai',
+        strategy: 'tree-bid-v3+plan-play-v1',
+      },
+      {
+        seat: 3,
+        playerId: 'ai-3',
+        name: meta.seats[3]?.name ?? '',
+        kind: 'ai',
+        strategy: 'tree-bid-v3+plan-play-v1',
+      },
     ];
     expect(meta.gameId).toBe(gameId);
     expect(meta.seats).toEqual(seats);

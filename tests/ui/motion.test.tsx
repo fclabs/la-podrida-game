@@ -7,7 +7,7 @@ import { GamePage } from '@/app/_client/game-page';
 import type { GameEvent, PlayerUpdate } from '@/src/domain/types';
 import { card, makeUpdate } from './support/fixtures';
 import { makeInProcessApi } from './support/in-process-api';
-import { armLoad, armMove, bid, flush, play } from './support/moves';
+import { armLoad, armMove, bid, flush, play, drain } from './support/moves';
 import { renderWithDeps, resetClientState } from './support/render';
 
 beforeEach(() => {
@@ -118,17 +118,15 @@ describe('motion classes follow the playing event (FR-1360-FR-1362)', () => {
   });
 });
 
-describe('VC-1339: Saltar and trick-won', () => {
-  it('after Saltar no element has an animation class and the adopted view is shown', async () => {
+describe('VC-1339: end of the queue', () => {
+  it('after the queue drains no element has an animation class and the adopted view is shown', async () => {
     await start();
     expect(motion().length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: COPY.skip }));
-    await flush();
+    await drain();
     expect(motion()).toHaveLength(0);
     expect(
       document.querySelectorAll('[data-motion],[class*="entering"],[class*="pop"]'),
     ).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: COPY.skip })).toBeNull();
     expect(screen.getByRole('group', { name: COPY.bidPrompt })).toBeTruthy();
   });
 });

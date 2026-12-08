@@ -11,7 +11,6 @@ import { applyEvent, emptyTable, eventDelayMs, viewToDisplay, type DisplayModel 
 import { type UpdateSource, captureAction, isAnimated, shouldAdopt } from './game-state';
 import { GameOver } from './game-over';
 import { Hand } from './hand';
-import { LastTrickDialog } from './last-trick-dialog';
 import styles from './game-page.module.css';
 import { takeKeptUpdate } from './kept-update';
 import { getMemorySlot, setMemorySlot } from './memory-slot';
@@ -19,7 +18,6 @@ import { Notice } from './notice';
 import { ScoreSheet } from './score-sheet';
 import { type GameSlot, clearSlot, readSlot, writeSlot } from './slot';
 import { Table } from './table';
-import { ThemeFooter } from './theme-toggle';
 import type { PlayerView } from '@/src/domain/types';
 
 /** How the page loaded; everything but `ready` shows a message instead of the table. */
@@ -57,8 +55,7 @@ export type GameAction =
   | { type: 'notice'; message: string }
   | { type: 'notice-clear' }
   // Queue playback (FR-920, FR-923): the head's delay ended / `Saltar`.
-  | { type: 'tick' }
-  | { type: 'skip' };
+  | { type: 'tick' };
 
 type MoveBody = ReturnType<typeof captureAction>;
 
@@ -122,9 +119,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const base = state.display ?? viewToDisplay(state.adopted.view);
       return { ...state, queue: rest, display: applyEvent(base, next, state.adopted.view) };
     }
-    case 'skip':
-      if (state.queue.length === 0) return state;
-      return { ...state, queue: [], display: null, shownBefore: state.adopted?.view ?? null };
     case 'move-start':
       return { ...state, request: 'in-flight', notice: null };
     case 'move-send':
@@ -203,6 +197,8 @@ function Game({ id }: { id: string }) {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
   const [attempt, setAttempt] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // A card chosen ahead of the turn; played automatically when the turn starts.
+  const [selected, setSelected] = useState<PlayerView['yourHand'][number] | null>(null);
   const slotRef = useRef<GameSlot | null>(null);
   // P-4: take the kept 201 update once per instance; Strict Mode's second effect run reuses it.
   const keptRef = useRef<{ id: string; update: PlayerUpdate | null } | undefined>(undefined);
@@ -335,6 +331,31 @@ function Game({ id }: { id: string }) {
     void send(body, RETRY_DELAYS_MS.length);
   };
 
+  // Pre-selection: play the chosen card once it is legal; drop it as soon as it is not.
+  const adoptedUpdate = state.adopted;
+  const settled = state.queue.length === 0;
+  useEffect(() => {
+    if (selected === null || adoptedUpdate === null || !settled) return;
+    const plays = adoptedUpdate.legalMoves.filter((m) => m.move.type === 'play');
+    if (plays.length > 0) {
+      const mine = plays.find(
+        (m) =>
+          m.move.type === 'play' &&
+          m.move.card.rank === selected.rank &&
+          m.move.card.suit === selected.suit,
+      );
+      setSelected(null);
+      if (mine !== undefined) act(mine.id);
+      return;
+    }
+    const v = adoptedUpdate.view;
+    const lead = v.currentTrick[0]?.card.suit;
+    const inHand = v.yourHand.some((c) => c.rank === selected.rank && c.suit === selected.suit);
+    const follows =
+      lead === undefined || selected.suit === lead || !v.yourHand.some((c) => c.suit === lead);
+    if (v.phase !== 'playing' || !inHand || !follows) setSelected(null);
+  }, [selected, adoptedUpdate, settled]);
+
   useEffect(() => {
     const key = `${id}:${attempt}`;
     if (startedRef.current === key) return;
@@ -432,23 +453,6 @@ function Game({ id }: { id: string }) {
   return (
     <main className={`container ${styles.ready}`}>
       <h1 className={styles.title}>{COPY.title}</h1>
-      <div className={styles.bar}>
-        <button
-          type="button"
-          className={`btn-secondary ${styles.sheetButton}`}
-          onClick={() => setSheetOpen(true)}
-        >
-          {COPY.scoreSheet}
-        </button>
-        {model.lastTrick !== null && (
-          <LastTrickDialog lastTrick={model.lastTrick} seats={model.seats} deck={deck} />
-        )}
-        {!queueEmpty && (
-          <button type="button" className="btn-tertiary" onClick={() => dispatch({ type: 'skip' })}>
-            {COPY.skip}
-          </button>
-        )}
-      </div>
       {sheetOpen && (
         <ScoreSheet
           scoreboard={shown?.scoreboard ?? null}
@@ -484,11 +488,29 @@ function Game({ id }: { id: string }) {
             interactive={queueEmpty}
             disabled={requestBusy}
             onPlay={act}
+            preselect={
+              view.phase === 'playing' &&
+              view.you !== null &&
+              (!queueEmpty || !legalMoves.some((m) => m.move.type === 'play'))
+                ? {
+                    leadSuit: model.currentTrick[0]?.card.suit ?? null,
+                    selected,
+                    onSelect: (c) =>
+                      setSelected((cur) =>
+                        cur !== null && cur.rank === c.rank && cur.suit === c.suit ? null : c,
+                      ),
+                  }
+                : undefined
+            }
           />
         }
       />
       {shown?.phase === 'game-over' && shown.finalRanking !== undefined && (
-        <GameOver ranking={shown.finalRanking} seats={model.seats} />
+        <GameOver
+          ranking={shown.finalRanking}
+          seats={model.seats}
+          onOpenSheet={() => setSheetOpen(true)}
+        />
       )}
       {state.request === 'failed' && (
         <div className={styles.moveFailed}>
@@ -500,7 +522,6 @@ function Game({ id }: { id: string }) {
           </button>
         </div>
       )}
-      <ThemeFooter />
     </main>
   );
 }

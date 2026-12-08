@@ -40,7 +40,7 @@ const rows: Row[] = [
   ['VC-013', 'src/engine/x.ts', imp('crypto'), true],
   ['VC-013', 'src/engine/x.ts', imp('next/server'), true],
   ['VC-013', 'src/engine/x.ts', imp('react'), true],
-  ['VC-013', 'src/engine/x.ts', imp('@vercel/blob'), true],
+  ['VC-013', 'src/engine/x.ts', imp('lodash'), true],
   ['VC-013', 'src/engine/x.ts', imp('lodash'), true],
   ['VC-013', 'src/domain/x.ts', "import type { X } from 'next';\nexport type Y = X;\n", true],
   // VC-014 (FR-014)
@@ -59,9 +59,7 @@ const rows: Row[] = [
   ['VC-016', 'src/service/x.ts', imp('../state/y'), false],
   // VC-017 (FR-017, BR-003)
   ['VC-017', 'src/storage/x.ts', imp('node:fs'), false],
-  ['VC-017', 'src/storage/x.ts', imp('@vercel/blob'), false],
   ['VC-017', 'src/state/x.ts', imp('node:fs/promises'), true],
-  ['VC-017', 'src/service/x.ts', imp('@vercel/blob'), true],
   ['VC-017', 'src/service/x.ts', imp('fs'), true],
   // VC-018 (FR-018, BR-004)
   [

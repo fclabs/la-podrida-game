@@ -2,12 +2,10 @@
 // route handlers (including the cron route) over a MemoryObjectStore through the in-process fetch.
 import { describe, expect, it } from 'vitest';
 import { STEP_NAMES, runCli, runSmoke, type SmokeDeps } from '@/scripts/smoke';
-import { BYPASS_HEADER } from '@/scripts/lib/http';
 import { inProcessApi } from './helpers/in-process-fetch';
 
 const URL_ = 'https://smoke.example.test';
 const SECRET = 'cron-SECRET-value-123';
-const BYPASS = 'bypass-SECRET-value-456';
 
 type Fetch = typeof fetch;
 
@@ -123,11 +121,11 @@ describe('VC-1119 CRON_SECRET handling', () => {
     expect(all).not.toContain(SECRET);
   });
 
-  it('a normal run exits 0 and prints one line without the secret or the bypass value', async () => {
+  it('a normal run exits 0 and prints one line without the secret', async () => {
     const api = inProcessApi({ cronSecret: SECRET });
     const h = harness();
     const code = await runCli(['--base-url', URL_], {
-      env: { CRON_SECRET: SECRET, VERCEL_PROTECTION_BYPASS: BYPASS },
+      env: { CRON_SECRET: SECRET },
       io: h.io,
       fetch: api.fetch,
     });
@@ -136,7 +134,6 @@ describe('VC-1119 CRON_SECRET handling', () => {
     expect(h.stderr).toEqual([]);
     const all = h.stdout.join('\n');
     expect(all).not.toContain(SECRET);
-    expect(all).not.toContain(BYPASS);
     expect(JSON.parse(h.stdout[0]).passed).toBe(true);
   });
 
@@ -236,41 +233,5 @@ describe('failure paths stop the run at the failing step', () => {
     const { line, error } = await runSmoke(deps(hang, { timeoutMs: 20 }), { baseUrl: URL_ });
     expect(line.steps).toEqual([{ name: 'presets', ok: false }]);
     expect(error?.name).toBe('RequestTimeoutError');
-  });
-});
-
-describe('VC-1106 bypass header logic', () => {
-  it('is sent on every request when the variable is set', async () => {
-    const api = inProcessApi({ cronSecret: SECRET });
-    const { line } = await runSmoke(deps(api.fetch, { bypass: BYPASS }), { baseUrl: URL_ });
-    expect(line.passed).toBe(true);
-    expect(api.requests.length).toBeGreaterThan(10);
-    expect(api.requests.every((r) => r.headers.get(BYPASS_HEADER) === BYPASS)).toBe(true);
-  });
-
-  it('is not sent when the variable is unset or empty', async () => {
-    for (const env of [
-      { CRON_SECRET: SECRET },
-      { CRON_SECRET: SECRET, VERCEL_PROTECTION_BYPASS: '' },
-    ]) {
-      const api = inProcessApi({ cronSecret: SECRET });
-      const h = harness();
-      expect(await runCli(['--base-url', URL_], { env, io: h.io, fetch: api.fetch })).toBe(0);
-      expect(api.requests.some((r) => r.headers.has(BYPASS_HEADER))).toBe(false);
-    }
-  });
-
-  it('a bypass value in an error message is redacted', async () => {
-    const boom = (async () => {
-      throw new Error(`failed with ${BYPASS}`);
-    }) as Fetch;
-    const h = harness();
-    const code = await runCli(['--base-url', URL_], {
-      env: { CRON_SECRET: SECRET, VERCEL_PROTECTION_BYPASS: BYPASS },
-      io: h.io,
-      fetch: boom,
-    });
-    expect(code).toBe(1);
-    expect([...h.stdout, ...h.stderr].join('\n')).not.toContain(BYPASS);
   });
 });

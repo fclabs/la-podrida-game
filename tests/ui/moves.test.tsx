@@ -6,7 +6,7 @@ import { setMemorySlot } from '@/app/_client/memory-slot';
 import { SLOT_KEY } from '@/app/_client/slot';
 import { makeInProcessApi } from './support/in-process-api';
 import { makeUpdate } from './support/fixtures';
-import { armLoad, armMove, bid, errorBody, flush, moveCalls, play } from './support/moves';
+import { armLoad, armMove, bid, errorBody, flush, moveCalls, play, drain } from './support/moves';
 import { createStoredGame, renderWithDeps, resetClientState } from './support/render';
 
 beforeEach(() => {
@@ -38,17 +38,12 @@ async function open(update = biddingUpdate(), api = makeInProcessApi()) {
   return { ...result, api };
 }
 
-// The page chrome (`Planilla`, `Saltar`, the theme toggle) is not a game control; the tests below count controls only.
+// The page chrome (`Planilla`, the theme toggle) is not a game control; the tests below count controls only.
 const controls = () =>
   screen
     .queryAllByRole('button')
     .filter((b) => b.closest(`[aria-label="${COPY.themeLabel}"]`) === null)
-    .filter(
-      (b) =>
-        b.textContent !== COPY.scoreSheet &&
-        b.textContent !== COPY.lastTrickLabel &&
-        b.textContent !== COPY.skip,
-    )
+    .filter((b) => b.textContent !== COPY.scoreSheet)
     // The disabled `<n>, prohibido` numbers of the bid bar (FR-1320) are not legal controls.
     .filter((b) => !(b.getAttribute('aria-label') ?? '').endsWith(', prohibido'));
 const bidButtons = () => controls().map((b) => b.textContent);
@@ -79,10 +74,17 @@ describe('bidding and playing controls (VC-921, VC-922, VC-923)', () => {
     expect(moveCalls(api)).toHaveLength(0);
   });
 
-  it('VC-923: no buttons when legalMoves is empty (hand dimmed, not clickable)', async () => {
-    await open(makeUpdate({ legalMoves: [] }));
-    expect(controls()).toHaveLength(0);
-    expect(screen.getAllByRole('img', { name: /de/ }).length).toBeGreaterThan(0);
+  it('VC-923: with no legal moves, cards can only be pre-selected: clicking one sends nothing', async () => {
+    const { api } = await open(makeUpdate({ legalMoves: [] }));
+    const buttons = controls();
+    expect(buttons.length).toBeGreaterThan(0);
+    click(buttons[0] as HTMLElement);
+    await flush();
+    expect(moveCalls(api)).toHaveLength(0);
+    expect(screen.getByRole('button', { pressed: true })).toBeTruthy();
+    click(screen.getByRole('button', { pressed: true }));
+    await flush();
+    expect(screen.queryByRole('button', { pressed: true })).toBeNull();
   });
 
   it('VC-923: controls are rendered but disabled while a move is in flight', async () => {
@@ -153,9 +155,8 @@ describe('retries (VC-925, VC-926, FR-917)', () => {
     expect(tip.version).toBe(version + 1);
 
     // The UI adopted v + 1: its next action is captured at that version.
-    // The 200's events animate first (FR-911); skip them to reach the next legal action.
-    click(screen.getByRole('button', { name: COPY.skip }));
-    await flush();
+    // The 200's events animate first (FR-911); let them play to reach the next legal action.
+    await drain();
     const next = controls();
     expect(next.length).toBeGreaterThan(0);
     api.failNext({ status: 500, body: {} }, { method: 'POST' });

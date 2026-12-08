@@ -516,7 +516,7 @@ class GameStateManager {
 // before any I/O.
 ```
 
-If two requests try to create the same version, exactly one wins; the other gets `CommitConflictError { gameId, version }`. The state layer cannot import the service, so it never throws `VersionConflict` itself: `GameService` catches `CommitConflictError` and turns it into `VersionConflict` (§9 step 7). The caller supplies the `gameId`, the timestamps and the seat-token hashes; the manager generates nothing. Document fields, the storage layout and how exclusivity is guaranteed on Vercel Blob: `architecture.md` §6.2–§6.3. Usage, errors and tests: `development.md` §14.
+If two requests try to create the same version, exactly one wins; the other gets `CommitConflictError { gameId, version }`. The state layer cannot import the service, so it never throws `VersionConflict` itself: `GameService` catches `CommitConflictError` and turns it into `VersionConflict` (§9 step 7). The caller supplies the `gameId`, the timestamps and the seat-token hashes; the manager generates nothing. Document fields, the storage layout and how exclusivity is guaranteed: `architecture.md` §6.2–§6.3. Usage, errors and tests: `development.md` §14.
 
 **Replay.** A game can be rebuilt from its seed and its event log without re-running any AI:
 

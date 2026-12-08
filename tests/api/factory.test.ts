@@ -6,15 +6,10 @@ import { makeService } from '../unit/service/support/service-fixtures';
 
 const ENV_KEYS = [
   'STORAGE_DRIVER',
-  'VERCEL',
-  'VERCEL_ENV',
   'CRON_SECRET',
   'LOG_LEVEL',
   'DEFAULT_RULES_PRESET',
   'RETENTION_DAYS',
-  'BLOB_READ_WRITE_TOKEN',
-  'BLOB_STORE_ID',
-  'VERCEL_OIDC_TOKEN',
 ];
 
 async function loadFactory() {

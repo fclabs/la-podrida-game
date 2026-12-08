@@ -118,18 +118,17 @@ describe('ThemeToggle first render and mount (VC-1352)', () => {
   });
 });
 
-describe('ThemeToggle on both pages (VC-1352)', () => {
+describe('ThemeToggle only on the setup page (VC-1352)', () => {
   it('is present on /', () => {
     renderWithDeps(<NewGamePage />);
     expect(screen.getByRole('group', { name: COPY.themeLabel })).toBeTruthy();
   });
 
-  it('is present on /game/[id] and shows the stored choice', async () => {
+  it('is absent from /game/[id]', async () => {
     const api = makeInProcessApi();
     const { slot } = await createStoredGame(api);
-    window.localStorage.setItem(THEME_KEY, 'light');
     renderWithDeps(<GamePage id={slot.gameId} />, { api });
-    await screen.findByRole('group', { name: COPY.themeLabel });
-    await waitFor(() => expect(option('Claro').getAttribute('aria-pressed')).toBe('true'));
+    await screen.findByRole('main');
+    expect(screen.queryByRole('group', { name: COPY.themeLabel })).toBeNull();
   });
 });

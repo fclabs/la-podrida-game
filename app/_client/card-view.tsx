@@ -11,6 +11,8 @@ interface CardViewProps {
   onClick?: () => void;
   disabled?: boolean;
   dimmed?: boolean;
+  /** Pre-selected to play automatically on the player's turn. */
+  selected?: boolean;
 }
 
 // french-52 suits are drawn as inline SVG paths (D-003), never as text glyphs (FR-1311).
@@ -41,7 +43,7 @@ function Suit({ card, shown, spanish }: { card: Card; shown: string; spanish: bo
  * Rank and suit at the top-left and, rotated, at the bottom-right; one suit mark truly centred
  * (oversized on an ace), with no rank text in the centre on any card.
  */
-export function CardView({ card, deck, onClick, disabled, dimmed }: CardViewProps) {
+export function CardView({ card, deck, onClick, disabled, dimmed, selected }: CardViewProps) {
   const label = cardLabel(card, deck);
   const spanish = deck === 'spanish-40';
   const kind = COURT_RANKS[spanish ? 'spanish' : 'french'].includes(card.rank)
@@ -54,6 +56,7 @@ export function CardView({ card, deck, onClick, disabled, dimmed }: CardViewProp
     styles[label.colour],
     spanish ? styles.spanish : '',
     dimmed ? styles.dimmed : '',
+    selected ? styles.selected : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -80,6 +83,7 @@ export function CardView({ card, deck, onClick, disabled, dimmed }: CardViewProp
         type="button"
         className={className}
         aria-label={label.name}
+        aria-pressed={selected === undefined ? undefined : selected}
         onClick={onClick}
         disabled={disabled}
       >

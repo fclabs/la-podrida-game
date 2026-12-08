@@ -17,7 +17,7 @@ export interface ContractStore {
 }
 
 export interface ContractOptions {
-  /** `true` when the cursor is present iff more keys exist (memory, file); `false` for Blob. */
+  /** `true` when the cursor is present iff more keys exist (memory, file). */
   exactCursor: boolean;
 }
 

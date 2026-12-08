@@ -59,13 +59,11 @@ describe('Table (VC-940, FR-925)', () => {
     expect(screen.getByText(COPY.trumpInDealerHand)).toBeTruthy();
     expect(screen.getAllByRole('img', { name: '9 de corazones' })).toHaveLength(1);
 
-    // Current trick: each card is named after the player; the last trick is a dialog, not here.
+    // Current trick: each card is named after the player.
     const current = screen.getByText(COPY.currentTrickLabel).parentElement!;
     expect(
       within(current).getByRole('img', { name: COPY.playAria('Ana', '10 de picas') }),
     ).toBeTruthy();
-    expect(screen.queryByText(COPY.lastTrickWinner('Bot 2'))).toBeNull();
-    expect(screen.queryByText(COPY.lastTrickLabel)).toBeNull();
 
     // The human's hand.
     const hand = screen.getByText(COPY.yourHandLabel).parentElement!;
@@ -80,7 +78,6 @@ describe('Table (VC-940, FR-925)', () => {
     const view = makeView({ lastTrick: null, trumpCardInDealerHand: false });
     render(<Table model={viewToDisplay(view)} toAct={null} deck="french-52" />);
     expect(screen.queryByText(COPY.trumpInDealerHand)).toBeNull();
-    expect(screen.queryByText(COPY.lastTrickLabel)).toBeNull();
     expect(document.querySelector('[data-turn="true"]')).toBeNull();
   });
 });

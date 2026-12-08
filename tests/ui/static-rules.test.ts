@@ -19,14 +19,7 @@ function files(dir: string, ext: RegExp): string[] {
 }
 
 // Baseline `dependencies` of package.json at the start of phase 13 (BR-1304).
-const BASELINE_DEPENDENCIES = [
-  '@noble/hashes',
-  '@vercel/blob',
-  'next',
-  'react',
-  'react-dom',
-  'zod',
-];
+const BASELINE_DEPENDENCIES = ['@noble/hashes', 'next', 'react', 'react-dom', 'zod'];
 
 describe('static rules', () => {
   it('has no <img in app tsx files', () => {
@@ -110,7 +103,6 @@ const LITERAL_TEXT_FILES = [
   'app/_client/seat-layout.ts',
   'app/_client/trick-pile.tsx',
   'app/_client/dialog.tsx',
-  'app/_client/last-trick-dialog.tsx',
   'app/_client/logo.tsx',
   'app/_client/rules-dialog.tsx',
   'app/_client/new-game-page.tsx',

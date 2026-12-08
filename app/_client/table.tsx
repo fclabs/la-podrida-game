@@ -18,7 +18,7 @@ interface TableProps {
   deck: string | undefined;
   /** Replaces the plain hand list (the page passes the interactive `Hand`, FR-913/FR-915). */
   hand?: ReactNode;
-  /** The bid bar, rendered in the hand region above the hand (FR-1307); absent when not bidding. */
+  /** The bid bar, rendered in the hand region below the hand (FR-1307); absent when not bidding. */
   bidBar?: ReactNode;
   /** A transient notice, drawn as an overlay on the felt (FR-1334). */
   notice?: ReactNode;
@@ -132,7 +132,6 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
       </div>
 
       <div className={styles.handRegion} data-part="hand-region">
-        {bidBar}
         <div className={styles.hand}>
           <h3 className={styles.handTitle}>{COPY.yourHandLabel}</h3>
           {hand ?? (
@@ -144,6 +143,10 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
               ))}
             </ul>
           )}
+        </div>
+        {/* Below the cards, in a slot kept even when empty, so the hand does not move between bidding and playing. */}
+        <div className={styles.bidSlot} data-part="bid-slot">
+          {bidBar}
         </div>
       </div>
     </section>
