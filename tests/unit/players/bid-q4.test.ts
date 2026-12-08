@@ -301,7 +301,6 @@ describe('BR-1807 dependencies', () => {
     };
     expect(pkg.dependencies).toEqual({
       '@noble/hashes': '2.4.0',
-      '@vercel/blob': '2.9.0',
       next: '16.4.6',
       react: '19.3.1',
       'react-dom': '19.3.1',

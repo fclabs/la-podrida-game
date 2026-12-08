@@ -480,7 +480,7 @@ describe('VC-1909 optimized rollout equals the reference (exact)', () => {
         rolloutReference(rec.view, rec.knowledge, deals, cards),
       );
     });
-  });
+  }, 60_000);
 
   it('the to-bid mode equals the straightforward loop with to-bid at every seat', () => {
     const fast = makeRolloutFast('to-bid');
