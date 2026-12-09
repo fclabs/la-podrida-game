@@ -21,6 +21,7 @@
     "eval-bids-q": "tsx scripts/eval-bids-q.ts",
     "bench-moves": "tsx scripts/bench-moves.ts",
     "smoke": "tsx scripts/smoke.ts",
+    "backfill-stats": "tsx scripts/backfill-stats.ts",
     "generate-data": "tsx scripts/generate-data.ts",
     "measure:bundle": "node scripts/measure-bundle.mjs"
   },

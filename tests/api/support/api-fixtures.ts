@@ -1,5 +1,6 @@
 // Shared fixtures for the API tests (plan P-11). Handlers are called directly with injected deps:
 // a real `GameService` over a `RecordingStore` around a fresh `MemoryObjectStore`.
+import { StatsManager } from '@/src/state/stats-manager';
 import { expect } from 'vitest';
 import type { HandlerDeps } from '@/app/api/_lib/handlers';
 import { createGameHandler, submitMoveHandler } from '@/app/api/_lib/handlers';
@@ -60,6 +61,7 @@ export function makeApi(opts: MakeApiOptions = {}): Api {
   let clock = 0;
   const deps: HandlerDeps = {
     getService: () => service,
+    getStats: () => new StatsManager(store).report(),
     getConfig: () => config,
     now: () => clock++,
     log: (level, line) => {

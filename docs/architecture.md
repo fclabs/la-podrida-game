@@ -65,7 +65,7 @@ flowchart LR
 | Production | Docker image from GHCR | `file` (`FILE_STORE_DIR=/data`) | Volume mounted at `/data` |
 
 - The image sets `STORAGE_DRIVER=file` and `FILE_STORE_DIR=/data`; the volume must be persistent and backed up by the operator.
-- The only background work is one **daily cleanup run**, started by a timer inside the server process (03:00 server local time), that deletes games older than a year (§6.5). There are no queues or workers. The timer is per process, so run a single instance.
+- The only background work is one **daily run**, started by a timer inside the server process (03:00 server local time): it first backfills missing statistics (§6.6), then deletes games older than a year (§6.5). The statistics backfill also runs once at server start. There are no queues or workers. The timer is per process, so run a single instance.
 - The app can be served under a sub-path chosen at build time with `NEXT_PUBLIC_BASE_PATH`.
 
 ---
@@ -248,6 +248,7 @@ games/{gameId}/commits/{version:08d}.json   create-only   Commit: one per accept
 games/{gameId}/head.json                    overwrite     Head: { version } — a hint only, never trusted alone
 games/{gameId}/scores/final.json            create-only   FinalScores: best-effort cache at game over; the terminal commit is authoritative
 index/created/{yyyy-mm-dd}/{gameId}         create-only   empty marker written at creation; used by retention (§6.5)
+stats/games/{gameId}.json                   create-only   GameStats: per-seat numbers of one finished game (§6.6); outside games/{gameId}/, so retention keeps it
 ```
 
 The state layer (`src/state`) owns these keys and documents; the storage layer only stores bytes (§6.1). Every document is a strict Zod schema (unknown keys rejected) with `schemaVersion: 1`, checked on every read and every write:
@@ -296,6 +297,16 @@ Games are **deleted one year (365 days) after they were created**, whether finis
 - The job is shipped in `app/api/_lib/cleanup.ts` (route: `app/api/cron/cleanup/route.ts`; details in [`development.md`](./development.md) §18).
 - The local and test stores support the same job, so it is covered by an API test with `MemoryObjectStore` and a fake clock.
 
+### 6.6 Statistics
+
+Global statistics (games won, hands made and missed, tricks off on a miss, and so on) are derived from finished games and shown on `/stats`, reachable from the **Estadísticas** button of the game-over screen.
+
+- **One record per finished game**, `stats/games/{gameId}.json` (`GameStats`, `src/stats/game-stats.ts`): for each seat, its place, total and per-hand counts (hands made/missed, tricks won/bid, tricks off on misses, over/under misses, zero bids, best/worst hand, streaks, made-by-bid-size). It is a pure function of `meta.json` seats and the terminal commit's scoreboard, so computing it twice gives the same bytes.
+- **Idempotent.** The record is written create-only (`StatsManager.record`): a second write for the same game changes nothing and returns `false`. The global report (`src/stats/aggregate.ts`) is computed on read from all records, never kept as running counters, so there is nothing to double count. Humans are told apart by their name (trimmed, lower case); AI seats are grouped by strategy.
+- **When it is written.** `GameService.submitMove` records it right after the terminal commit and `final.json` (best-effort: a failure never fails the move).
+- **Backfill.** `runStatsBackfill` (`app/api/_lib/stats-backfill.ts`) walks `index/created/`, and for each game without a record that is in `game-over` computes and writes it. It covers games played before the feature and any game whose hook failed. It runs at server start and daily just before the cleanup, and by hand with `pnpm backfill-stats`. Games already deleted by retention cannot be recovered; records survive the deletion of their game.
+- `GET /api/stats` (§7) returns the report; it is public and carries player names only.
+
 ---
 
 ## 7. HTTP API
@@ -308,6 +319,7 @@ Next.js Route Handlers under `app/api`. JSON in, JSON out, validated with Zod. H
 | `GET /api/games/{id}[?since={version}]` | seat token | – | 200 `PlayerUpdate`. Without `since`, `events` is `[]`; with it, the events of every commit after that version. |
 | `POST /api/games/{id}/moves` | seat token | `{ version, moveId, clientRequestId }` | 200 the new `PlayerUpdate`. Resending the same request (same `clientRequestId`) answers 200 with the original body. |
 | `GET /api/presets` | – | – | 200 `{ defaultPresetId, presets: [{ id, name, description, players: { min, max }, deck }] }` |
+| `GET /api/stats` | – | – | 200 `{ totals, players, ais }`: the global statistics report (§6.6). |
 | `GET /api/cron/cleanup` | `CRON_SECRET` | – | Internal, for manual runs (the daily run is started by the in-process scheduler). Deletes games older than `RETENTION_DAYS` (§6.5). Authenticated with a constant-time bearer check; answers `{ gamesDeleted, capReached, skippedMarkers }`. How it works: [`development.md`](./development.md) §18. |
 
 `PlayerUpdate = { version, events, view, legalMoves }` (design §7). The full score sheet is part of `view.scoreboard`, so no separate scores endpoint is needed. The seat token is in the 201 body and in no other response.
