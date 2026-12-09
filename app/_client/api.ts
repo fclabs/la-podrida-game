@@ -1,6 +1,12 @@
 import type { PlayerUpdate } from '@/src/domain/types';
-import type { CreateGameBody, CreateGameRequest, MoveRequest, PresetsBody } from './api-types';
-import { isCreateBody, isPlayerUpdate, isPresetsBody } from './shape';
+import type {
+  CreateGameBody,
+  CreateGameRequest,
+  MoveRequest,
+  PresetsBody,
+  StatsBody,
+} from './api-types';
+import { isCreateBody, isPlayerUpdate, isPresetsBody, isStatsBody } from './shape';
 
 export type ApiResult<T> =
   | { kind: 'ok'; status: number; body: T }
@@ -153,5 +159,16 @@ export function submitMove(
     errorStatuses: [400, 401, 403, 404, 410, 413, 422],
     conflict: true,
     parse: isPlayerUpdate,
+  });
+}
+
+/** `GET /api/stats`: 200. */
+export function getStats(deps: ApiDeps): Promise<ApiResult<StatsBody>> {
+  return call(deps, {
+    method: 'GET',
+    url: '/api/stats',
+    okStatus: 200,
+    errorStatuses: [],
+    parse: isStatsBody,
   });
 }

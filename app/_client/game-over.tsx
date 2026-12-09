@@ -43,6 +43,9 @@ export function GameOver({ ranking, seats, onOpenSheet }: GameOverProps) {
       <button type="button" className="btn-secondary" onClick={onOpenSheet}>
         {COPY.scoreSheet}
       </button>
+      <Link className="btn-secondary" href="/stats">
+        {COPY.stats}
+      </Link>
       <Link className={`btn-primary ${styles.link}`} href="/">
         {COPY.newGame}
       </Link>

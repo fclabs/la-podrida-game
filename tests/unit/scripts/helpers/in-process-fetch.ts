@@ -5,6 +5,7 @@
 //   const api = inProcessApi();                  // fresh MemoryObjectStore
 //   const api = inProcessApi({ store });         // share a store with the script under test
 //   runBench({ fetch: api.fetch, ... })
+import { StatsManager } from '@/src/state/stats-manager';
 import { cleanupHandler, type CleanupDeps } from '@/app/api/_lib/cleanup';
 import {
   createGameHandler,
@@ -43,6 +44,7 @@ export function inProcessApi(options: InProcessOptions = {}): InProcessApi {
   });
   const deps: HandlerDeps = {
     getService: () => service,
+    getStats: () => new StatsManager(store).report(),
     getConfig: () => config,
     now: () => 0,
     log: () => undefined,

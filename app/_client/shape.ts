@@ -1,5 +1,5 @@
 import type { PlayerUpdate } from '@/src/domain/types';
-import type { CreateGameBody, PresetsBody } from './api-types';
+import type { CreateGameBody, PresetsBody, StatsBody } from './api-types';
 
 // Top-level shape checks of FR-936; deeper fields are trusted (plan P-8).
 
@@ -41,4 +41,14 @@ export function isPresetsBody(value: unknown): value is PresetsBody {
     (p) => isObject(p) && typeof p.id === 'string' && typeof p.deck === 'string',
   );
   return wellFormed && entries.some((p) => (p as { id: string }).id === value.defaultPresetId);
+}
+
+export function isStatsBody(value: unknown): value is StatsBody {
+  return (
+    isObject(value) &&
+    isObject(value.totals) &&
+    typeof value.totals.games === 'number' &&
+    Array.isArray(value.players) &&
+    Array.isArray(value.ais)
+  );
 }

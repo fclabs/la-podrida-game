@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { Config } from '@/src/config';
 import { getPreset, PRESET_IDS } from '@/src/domain/presets';
 import type { GameService } from '@/src/service/game-service';
+import type { StatsReport } from '@/src/stats/aggregate';
 import { assertGameIdFormat, parseBearer } from './auth';
 import { readJsonBody } from './body';
 import { type LogSink, withRequestLog } from './log';
@@ -15,6 +16,8 @@ import { CreateGameBodySchema, parseBody, parseSince, SubmitMoveBodySchema } fro
 /** The injectable collaborators of every handler (FR-813). */
 export interface HandlerDeps {
   getService: () => GameService;
+  /** The global statistics report (`GET /api/stats`). */
+  getStats: () => Promise<StatsReport>;
   getConfig: () => Config;
   /** Milliseconds, for durations. */
   now: () => number;
@@ -103,5 +106,12 @@ export function submitMoveHandler(
     meta.fromVersion = body.version;
     const update = await deps.getService().submitMove(id, token, body);
     return { status: 200, body: update, update };
+  });
+}
+
+/** `GET /api/stats`: 200 with the global `StatsReport`. Public: no seat token, no game data. */
+export function statsHandler(req: Request, deps: HandlerDeps): Promise<Response> {
+  return withRequestLog('GET /api/stats', deps, async () => {
+    return { status: 200, body: await deps.getStats() };
   });
 }

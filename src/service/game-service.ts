@@ -21,6 +21,8 @@ import {
   InvalidGameIdError,
 } from '@/src/state/errors';
 import type { GameStateManager } from '@/src/state/game-state-manager';
+import type { StatsManager } from '@/src/state/stats-manager';
+import { computeGameStats } from '@/src/stats/game-stats';
 import { assertValidGameId, MAX_COMMIT_VERSION } from '@/src/state/keys';
 import type { Commit, CommitBody, GameMeta } from '@/src/state/schemas';
 import { pickAiNames } from './ai-names';
@@ -39,6 +41,8 @@ import { buildPlayerView } from './player-view';
 /** The collaborators of `GameService` (FR-700). Only `state` is required. */
 export interface GameServiceDeps {
   state: GameStateManager;
+  /** Records the statistics of a game when it ends (best-effort; the backfill repairs a miss). */
+  stats?: StatsManager;
   /** The preset used when a `createGame` request names none (default `DEFAULT_PRESET_ID`). */
   defaultPresetId?: PresetId;
   /** The clock (default: the system clock). */
@@ -162,6 +166,7 @@ interface AuthenticatedGame {
 
 export class GameService {
   readonly #state: GameStateManager;
+  readonly #stats: StatsManager | undefined;
   readonly #defaultPresetId: PresetId;
   readonly #now: () => Date;
   readonly #randomBytes: (n: number) => Uint8Array;
@@ -169,6 +174,7 @@ export class GameService {
   /** Stores `deps`; does no I/O and does not read the app config (FR-700). */
   constructor(deps: GameServiceDeps) {
     this.#state = deps.state;
+    this.#stats = deps.stats;
     this.#defaultPresetId = deps.defaultPresetId ?? DEFAULT_PRESET_ID;
     this.#now = deps.now ?? (() => new Date());
     this.#randomBytes = deps.randomBytes ?? ((n: number) => randomBytes(n));
@@ -253,7 +259,7 @@ export class GameService {
   ): Promise<PlayerUpdate> {
     this.#validateIdAndToken(gameId, seatToken);
     this.#validateSubmit(req);
-    const { tip, seat } = await this.#loadAndAuthenticate(gameId, seatToken);
+    const { meta, tip, seat } = await this.#loadAndAuthenticate(gameId, seatToken);
 
     if (req.version !== tip.version) {
       if (req.version < tip.version) {
@@ -289,8 +295,27 @@ export class GameService {
     }
     if (committed.state.phase === 'game-over') {
       await this.#state.writeFinalScores(gameId, committed.version, committed.scoreboard);
+      await this.#recordStats(meta, committed);
     }
     return this.#update(committed, seat, committed.events);
+  }
+
+  /** Writes the game's statistics record; never throws (a miss is repaired by the backfill). */
+  async #recordStats(meta: GameMeta, terminal: Commit): Promise<void> {
+    if (this.#stats === undefined) return;
+    try {
+      await this.#stats.record(
+        computeGameStats({
+          gameId: meta.gameId,
+          presetId: meta.presetId,
+          playedAt: meta.createdAt,
+          seats: meta.seats,
+          scoreboard: terminal.scoreboard,
+        }),
+      );
+    } catch {
+      // Statistics are derived data: the game result is already committed.
+    }
   }
 
   /**

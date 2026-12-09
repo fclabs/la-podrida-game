@@ -10,6 +10,7 @@ import { InvalidGameIdError } from './errors';
  *   games/{id}/head.json
  *   games/{id}/scores/final.json
  *   index/created/{yyyy-mm-dd}/{id}
+ *   stats/games/{id}.json      (outside games/{id}/, so retention cleanup never deletes it)
  */
 
 /** The highest commit version a key can hold (8 zero-padded digits). */
@@ -99,4 +100,20 @@ export function parseCommitKey(gameId: string, key: string): number | null {
   if (typeof key !== 'string' || !key.startsWith(prefix)) return null;
   const match = COMMIT_FILE.exec(key.slice(prefix.length));
   return match === null ? null : Number(match[1]);
+}
+
+/** The list prefix of every per-game statistics record. */
+export const statsGamesPrefix = 'stats/games/';
+
+/** `stats/games/{id}.json` — the statistics of one finished game. */
+export function statsGameKey(id: string): string {
+  assertValidGameId(id);
+  return `${statsGamesPrefix}${id}.json`;
+}
+
+/** The game id of a `statsGameKey`, or `null` when `key` is not one. */
+export function parseStatsGameKey(key: string): string | null {
+  if (!key.startsWith(statsGamesPrefix) || !key.endsWith('.json')) return null;
+  const id = key.slice(statsGamesPrefix.length, -'.json'.length);
+  return GAME_ID_PATTERN.test(id) ? id : null;
 }

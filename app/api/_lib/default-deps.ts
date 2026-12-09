@@ -2,11 +2,12 @@
 import { getConfig } from '@/src/config';
 import type { HandlerDeps } from './handlers';
 import { consoleLog } from './log';
-import { getService } from './service-factory';
+import { getService, getStatsManager } from './service-factory';
 
 /** The real factory, the memoised config, `performance.now` and the console sink. */
 export const defaultDeps: HandlerDeps = {
   getService,
+  getStats: () => getStatsManager().report(),
   getConfig,
   now: () => performance.now(),
   log: consoleLog,
