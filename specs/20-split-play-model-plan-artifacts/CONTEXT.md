@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 9)
+# CONTEXT: spec 20 split-play-model (state after Iteration 10)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -10,6 +10,7 @@
 - Iteration 7 done: `play-train` (three value models + state-only baselines), see section 11.
 - Iteration 8 done: `play-export` (tree JSON, parity self-check, fixtures), see section 12.
 - Iteration 9 done: TS play model loader and `split-play-v1` / `single-play-v1` policy factories (NOT registered), see section 13.
+- Iteration 10 done: end-to-end pipeline smoke (`scripts/smoke-play-pipeline.sh` + opt-in vitest), see section 14.
 - Not yet built: registry entries (Iter 12), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
@@ -141,3 +142,13 @@ Files: `src/players/models/play-model.ts`, `src/players/policies/split-play.ts`,
 - VC-2023 test uses two handcrafted one-split models (`high`/`low` on `rank_value` index 17) so regime selection is observable; presets: those of `getPreset` with `deck.id === 'french-52'` = `argentina-fidepo`, `gamerules`, `mexico-bazas` (`spain-ludoteka` is spanish-40 and excluded; the test pins that list).
 - Model-evaluation counter in tests: a `Proxy` over the model that counts reads of `.trees`.
 - Not measured here: decision time (NFR-2001 is measured by the Iteration 14 run). The policy recomputes `playStateFeatures` once per decision and the candidate group per card.
+
+## 14. End-to-end pipeline smoke (Iteration 10)
+Files: `scripts/smoke-play-pipeline.sh` (new, executable), `tests/unit/pipeline/play-model-smoke.test.ts` (new). No Python or src change. Decisions D-026, D-027.
+- Smoke command (repo root; needs `pnpm` and `uv`): `scripts/smoke-play-pipeline.sh [work-dir]` (default a new `mktemp -d` dir under `$TMPDIR`, kept; prints `smoke-play-pipeline: OK <dir>` last). Runtime about 26 s.
+- Steps (all outputs under the work dir, `OMP_NUM_THREADS=1`): `generate-data run --run-id smoke-plays --preset argentina-fidepo --players 3 --games 20 --shard-size 10 --record plays --workers 1 --strategies <3 x tree-bid-v3+plan-play-v1-explore> --out <w>/datasets` + `validate`; then twice (`run-a`, `run-b`): `play-extract --run-id smoke-plays --datasets <w>/datasets --out <leg>/features`, `play-train --features .. --out <leg>/trained --run-id smoke-plays --smoke`, `play-export --smoke --model <leg>/trained --out-dir <leg>/models --run-id smoke-plays --datasets <w>/datasets --fixture <leg>/predictions.json --features-fixture <leg>/features-fixture.json`.
+- Reproducibility compared inside the script: `diff -r` of `features/` (Parquet), `trained/` (joblib + report.json) and `models/` (the three JSON), `cmp` of both fixtures, then sha256 listing. All byte-identical on the dev machine (D-027 for what is compared).
+- Vitest `tests/unit/pipeline/play-model-smoke.test.ts`: (1) always on: full 3-player `argentina-fidepo` game with `tree-bid-v3` bids and `createSplitPlayPolicy` on the committed synthetic models, asserting every chosen card is one of the legal moves and both regimes occur (about 0.2 s); (2) opt-in `PLAY_MODEL_E2E=1 pnpm vitest run tests/unit/pipeline/play-model-smoke.test.ts` (about 26 s): runs the script into a temp dir, parses the three models with `parsePlayModel`, plays the same full game with the freshly trained trump/notrump models. Opt-in because CI has no `uv` (same convention as `BID_MODEL_E2E`, D-026).
+- The `eval-plays --candidate split-play-v1` leg of VC-2027 is NOT here (D-026): Iteration 13.
+- Smoke data (20 games): 5,629 kept rows (trump 3,043, no_trump 2,586); with 20 trees the trump model's test MSE is above its baseline (a warning, tolerated by `--smoke`).
+- Repository still has NO shipped play model: `src/players/models/play-*-v1.json` absent (checked at commit).

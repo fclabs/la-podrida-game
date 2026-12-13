@@ -144,3 +144,21 @@ Context: D-019 reserved 4096 bytes for header fields.
 Decision: envelope = the D-019 keys and tree arrays plus `trained_on` {runs, rows, seed, sklearn, numpy} and `metrics` {test_mse, baseline_test_mse}; the file must be <= 1,500,000 and <= the stored estimate. `export_play(report_hook=, doc_hook=)` are the test hooks (force an MSE, corrupt a tree); the MSE refusal is also tested through the CLI by editing `report.json`.
 Rejected: a hook flag on the CLI.
 Consequences: Iteration 9's zod schema may ignore `trained_on`/`metrics` (zod objects strip unknown keys) or declare them.
+
+## D-026: Pipeline smoke is a shell script plus an opt-in vitest; eval-plays leg moves to Iteration 13 (Iteration 10)
+Context: VC-2027 also asks for `eval-plays --candidate split-play-v1` with shipped models, which do not exist until Iteration 12 (R-032). The repo's pipeline test (`bid-model-smoke.test.ts`) is opt-in (`BID_MODEL_E2E=1`) because CI has no `uv`.
+Decision: the chain lives in `scripts/smoke-play-pipeline.sh` (about 26 s, includes the reproducibility comparison); `tests/unit/pipeline/play-model-smoke.test.ts` runs it only with `PLAY_MODEL_E2E=1` and then parses its models and plays a full game; a fast always-on test plays the same game with the committed synthetic models, so `pnpm test` gains about 0.2 s. The `eval-plays` smoke (`gate: not evaluated (partial run) [bid: tree-bid-v3]` plus the per-regime lines) moves to Iteration 13.
+Rejected: always-on E2E (needs `uv`, adds about 26 s); training shipped-like models here (Iteration 11/12).
+Consequences: Iteration 13 must cover that VC-2027 leg; Iteration 16 documents the smoke command and env var in `docs/`.
+
+## D-027: What reproducibility compares (Iteration 10)
+Context: NFR-2005/VC-2020 say extract output and model JSON are byte-identical.
+Decision: the script runs extract, train and export twice with `OMP_NUM_THREADS=1` (`random_state` fixed in code) and compares `diff -r` on the Parquet extract, the trained dir (joblib estimators and `report.json`), the exported model JSON and both fixtures. Everything was byte-identical, so no joblib allowance was needed. Same machine only; generation itself runs once (both legs read the same dataset).
+Rejected: comparing only JSON.
+Consequences: a future change adding timestamps to any of these files breaks the smoke.
+
+## D-028: Governance scan allows the play-feature seed script (Iteration 10)
+Context: `bid-model-governance.test.ts` (VC-1566) failed at HEAD: `scripts/make-play-feature-seed.ts` (Iteration 5) names the git-ignored `.data/play-feature-seed.json`; the whole suite had not been run since Iteration 5.
+Decision: add that one script to `DATA_DIR_ALLOWED` in the test (it is developer tooling, not app code; the ML/python and `ml/` checks still apply to it).
+Rejected: editing the script's path strings (the path is the point of the script); excluding all `scripts/` from the scan.
+Consequences: any other script naming `.data/` still fails the scan.
