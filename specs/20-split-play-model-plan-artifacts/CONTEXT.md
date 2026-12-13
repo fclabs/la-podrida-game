@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 14)
+# CONTEXT: spec 20 split-play-model (state after Iteration 15)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -15,7 +15,8 @@
 - Iteration 12 done: models exported and committed, `split-play-v1` / `single-play-v1` registered and pinned, see section 16.
 - Iteration 13 done: `eval-plays` supports `split-play-v1` / `single-play-v1`, per-regime lines, FR-2041 gate text, `parseSixPlayerP95`, see section 17.
 - Iteration 14 done: gate and ablation run; `gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]`; 6p p95 0.14 ms (NFR-2001 holds). See section 18.
-- Not yet built: seating decision (Iter 15; rule: NOT seated because the gate is not met), docs (Iter 16).
+- Iteration 15 done: seating decision applied mechanically: NOT seated (gate not met); `argentina-fidepo` AI seats stay `tree-bid-v3+plan-play-v1`; no source change. See section 19.
+- Not yet built: docs (Iter 16).
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -67,7 +68,7 @@ Generator, all under `scripts/datagen/`:
 - (resolved Iteration 12) the two policies are registered.
 - (resolved Iteration 12) real models and fixtures are committed.
 - (resolved Iteration 11) `play-train` now ran on all four runs.
-- `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); a test pinning that `createGame` never seats it comes in a later iteration (VC-2022).
+- `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); the pin test exists since Iteration 15 (VC-2022).
 - A 3-player, 2-game random-strategy plays run yields 1938 decision rows (969 per game); the made-bid rate there (17.6%) is not meaningful for FR-2003 (random strategies).
 
 ## 7. Data generation runs (Iteration 3)
@@ -211,3 +212,11 @@ Evidence in `evaluation/`: `gate.txt` (full stdout, one process, four counts, 1,
 - Single vs split (report-only, no gate line): split minus single points per seat per game 3p +1.5 [+0.5, +2.5], 4p +0.6 [-0.1, +1.3], 5p -1.1 [-1.5, -0.6], 6p -1.0 [-1.4, -0.7]. Mixed: the split gives no consistent gain over the single model.
 - Wall: gate 2,453 s, ablation 1,093 s; NFR-2004 total 1.34 h elapsed / 3.09 h sequential (4.07 h with eval); PASS.
 - Iteration 15 rule: seat `tree-bid-v3+split-play-v1` iff `gate: met` AND 6p p95 <= 2 ms. Here the gate is not met, so seating stays `tree-bid-v3+plan-play-v1`; the policies remain registered and unseated (BR-2006).
+
+## 19. Seating decision (Iteration 15)
+- Seated strategy as committed: `argentina-fidepo` AI seats are `tree-bid-v3+plan-play-v1` (unchanged); other presets `random`. `src/service/game-service.ts` NOT changed. `split-play-v1` / `single-play-v1` stay registered and unseated (BR-2006).
+- Gate evidence line (verbatim, `evaluation/gate.txt`): `gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]`; 6p candidate p95 0.14 ms (<= 2 ms, but the gate is not met, so no seating).
+- Tests: `tests/unit/service/support/seating-rule.ts` (pure helpers `expectedSeated`, `seatingViolations`; uses `parseSixPlayerP95`), `seating-gate.test.ts` (real gate.txt vs createGame, plus mutated-text cases that must fail), `seat-strategy.test.ts` (pins `expectedSeated(gate.txt)`, VC-2022 never `plan-play-v1-explore`, stored games keep names). Tests read gate.txt relative to `process.cwd()`; no runtime code reads it.
+- If the gate is ever re-run and becomes `met` with p95 <= 2 ms, the tests will demand the seating change (edit the one `strategy` line in `game-service.ts`).
+- Docs (Iteration 16) must describe an UNSEATED policy: gate not met, numbers from section 18.
+- Not run (not seating): `pnpm simulate --games 5 --players 3` and the full-game seated check.

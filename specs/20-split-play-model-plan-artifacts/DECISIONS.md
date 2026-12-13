@@ -199,3 +199,10 @@ Decision: regime lines print two decimals; the name column is `max(26, longest n
 Rejected: widening the column for everyone (changes existing output).
 Consequences: none for other candidates.
 
+
+## D-035: Split-play-v1 is not seated (Iteration 15)
+Context: FR-2043 seats `tree-bid-v3+split-play-v1` for argentina-fidepo only if `gate.txt` has `gate: met` and the 6-player candidate p95 <= 2 ms.
+Evidence: `gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]`; 6p p95 0.14 ms.
+Decision: no source change; `tree-bid-v3+plan-play-v1` stays seated; the rule is pinned by tests (`seat-strategy.test.ts`, `seating-gate.test.ts` with the pure helper in `support/seating-rule.ts`). Nothing at runtime reads gate.txt (BR-2006).
+Rejected: seating on the NFR-2001 pass alone (the gate is the condition); a runtime check of gate.txt.
+Consequences: Iteration 16 docs describe an unseated policy.
