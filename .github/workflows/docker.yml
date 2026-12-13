@@ -10,10 +10,16 @@ permissions:
   contents: read
   packages: write
 
+# Never cancel a publish mid-push; queue per ref instead.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Build and push to GHCR
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
