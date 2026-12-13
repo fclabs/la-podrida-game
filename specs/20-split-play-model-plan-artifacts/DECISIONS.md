@@ -120,3 +120,27 @@ Context: export must reproduce scikit-learn within 1e-9 and the TS side casts in
 Decision: `<out>/{trump,notrump,single}.joblib` (one fitted `HistGradientBoostingRegressor` each) and `<out>/report.json`; features are read as float32 (all are integer-valued, so exact) and passed to `fit`/`predict` in `PLAY_FEATURE_NAMES` order (29 columns, also for `trump` and `notrump`, where `no_trump` is constant); `y` stays float64; the state-only baseline is trained on `x[:, :13]` (`state_slice()`) and is not saved. `report.json` has no timings, so the directory is byte-identical across re-runs (one thread).
 Rejected: pickling a dict with parameters (the report already carries them); saving the baselines.
 Consequences: Iteration 8 loads the three joblib files, reads `report.json` for the chosen cell, and applies the float32 cast to features before comparing predictions.
+
+## D-021: play-export reads decisions from the recorded runs (Iteration 8)
+Context: the spec 7.3 command has no data source, yet the parity fixture needs `PlayInput`s and the extract Parquet holds only feature vectors.
+Decision: `play-export` also takes `--datasets` (default `<repo>/.data/datasets`) and repeatable `--run-id` (default: the `run_ids` of `report.json`, so the real command needs only `--model`, `--out-dir` and `--datasets`). It samples TEST-split decisions with >= 2 legal cards (`fnv1a32("fx|<game>|<hand>|<step>") % 20 == 0`; smoke keeps all), up to 1,300 candidate rows per (player count, regime) cell, and uses the same decisions for the self-check rows and both fixtures. A run is assumed to hold one player count (recipe 7.4); a missing cell is refused loudly (non-smoke).
+Rejected: sampling from the extract (no inputs); a `--features` dir; training rows (held-out rows are a better parity sample).
+Consequences: smoke recipes pass `--run-id` because a smoke `report.json` may have no runs; the hash modulus is a module constant tests monkeypatch.
+
+## D-022: --smoke requires explicit fixture paths and refuses the committed ones (R-031) (Iteration 8)
+Context: plan R-031 second half.
+Decision: non-smoke defaults are `tests/fixtures/play-split-predictions.json` and `tests/fixtures/play-features.json` (spec 7.3); with `--smoke` both `--fixture` and `--features-fixture` are required (exit 1, nothing written) and a path resolving to either default is refused. The committed synthetic fixtures are produced once by hand with explicit paths (CONTEXT.md section 12).
+Rejected: only requiring the paths (a typo-free copy of the default would still overwrite).
+Consequences: tests and the smoke recipe pass temp paths.
+
+## D-023: Fixture shapes (Iteration 8)
+Context: spec asks for TS-recomputable rows incl. expected predictions, and a prediction fixture; 10,000 rows with inputs risk size.
+Decision: features fixture = per decision `{input, cards:[{card, features}]}` (input stored once; row = one candidate card; every legal card kept); predictions are NOT repeated there: the prediction fixture holds `{input, legal_cards, regime, predictions{trump,notrump,single}, chosen{split,single}}` for 300 of the same decisions. Integer-valued features are written as ints. Schemas in CONTEXT.md section 12.
+Rejected: predictions in every features row (about +1 MB); one entry per card.
+Consequences: Iteration 9/12 TS tests recompute features from the features fixture and predictions/argmax from the prediction fixture; `.prettierignore` lists the generated play fixtures (as for the bid fixtures).
+
+## D-024: Model envelope and test hooks (Iteration 8)
+Context: D-019 reserved 4096 bytes for header fields.
+Decision: envelope = the D-019 keys and tree arrays plus `trained_on` {runs, rows, seed, sklearn, numpy} and `metrics` {test_mse, baseline_test_mse}; the file must be <= 1,500,000 and <= the stored estimate. `export_play(report_hook=, doc_hook=)` are the test hooks (force an MSE, corrupt a tree); the MSE refusal is also tested through the CLI by editing `report.json`.
+Rejected: a hook flag on the CLI.
+Consequences: Iteration 9's zod schema may ignore `trained_on`/`metrics` (zod objects strip unknown keys) or declare them.
