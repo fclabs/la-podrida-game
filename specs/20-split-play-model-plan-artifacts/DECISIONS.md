@@ -101,3 +101,22 @@ Context: `read_bid_rows` filters `decision_type == 'bid'` and its column set lac
 Decision: `io.py` gets `PLAY_DECISION_COLUMNS` (17 columns, no `hidden_*`) and `read_play_rows(path)`; existing functions untouched.
 Rejected: parametrising `read_bid_rows` (touches the frozen bid pipeline).
 Consequences: none for existing commands.
+
+## D-018: `--smoke` of `play-train` and `--run-id` (R-031) (Iteration 7)
+Context: spec 7.3 does not list `--smoke`; the plan asks for a definition and not to edit the spec (Iteration 16 documents the flag).
+Decision: `play-train --smoke` fits exactly one grid cell per model (`max_iter = 20`, `max_leaf_nodes = 15`, other hyperparameters as in the full grid); the JSON size limit is not enforced (no cell is rejected); `--run-id` is optional (without `--smoke` it is required, as for `train`, and is recorded in `report.json`). Without `--smoke` the size limit is enforced in the selection; if no cell fits, the command exits 1 and writes no `report.json`.
+Rejected: smoke that shrinks the data or `min_samples_leaf`; a train-time refusal when the test MSE is not below the baseline (FR-2022 puts that refusal in `play-export`).
+Consequences: `play-train` always writes the models and reports `beats_baseline` per model (stdout warning when false); `play-export` refuses. Smoke output is not a releasable model.
+
+## D-019: JSON size estimate used in the selection (Iteration 7)
+Context: selection needs the exported JSON size before `play-export` (Iteration 8) exists.
+Decision: `play_model.estimate_json_bytes(est, name)` builds the dict `{model_version:1, kind:"gbm-play", model:<name>, features_version:1, feature_names:[29], base_score, trees:[{feature,threshold,left,right,value}]}` with the same tree arrays as the bid Q exporters (`q4_model._head_dict`: leaf = feature -2, thresholds floored to float32 so `Math.fround(x) <= threshold` agrees), serialised with `export.dump_model` (compact, trailing newline), plus `METADATA_RESERVE_BYTES = 4096` for header fields Iteration 8 may add (provenance, metrics). Estimate = bytes of that text + 4096.
+Decision (relation to the final file): the estimate is an upper bound of the final file as long as the extra header fields stay under 4096 bytes. Iteration 8 asserts `final_size <= estimate` (the estimate for a model is in `report.json` as `json_bytes_estimate`) and `final_size <= 1,500,000`; it may change the envelope keys but must then keep the tree arrays byte-for-byte as here.
+Rejected: a looser formula (nodes x bytes per node); dumping the full model with metrics during training.
+Consequences: a cell whose true file would be in (1,500,000 - 4096, 1,500,000] is rejected conservatively.
+
+## D-020: Model directory holds joblib estimators, trained on float32 inputs (Iteration 7)
+Context: export must reproduce scikit-learn within 1e-9 and the TS side casts inputs with `Math.fround`.
+Decision: `<out>/{trump,notrump,single}.joblib` (one fitted `HistGradientBoostingRegressor` each) and `<out>/report.json`; features are read as float32 (all are integer-valued, so exact) and passed to `fit`/`predict` in `PLAY_FEATURE_NAMES` order (29 columns, also for `trump` and `notrump`, where `no_trump` is constant); `y` stays float64; the state-only baseline is trained on `x[:, :13]` (`state_slice()`) and is not saved. `report.json` has no timings, so the directory is byte-identical across re-runs (one thread).
+Rejected: pickling a dict with parameters (the report already carries them); saving the baselines.
+Consequences: Iteration 8 loads the three joblib files, reads `report.json` for the chosen cell, and applies the float32 cast to features before comparing predictions.

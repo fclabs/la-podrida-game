@@ -12,6 +12,7 @@ from bid_model.export import DEFAULT_FIXTURE, export_model
 from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
 from bid_model.play_extract import extract_plays
+from bid_model.play_model import train_play
 from bid_model.q4_model import (
     DEFAULT_V3_MODEL,
     FIXTURE_ROWS,
@@ -111,6 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--datasets", type=Path, default=DEFAULT_DATASETS)
     px.add_argument("--out", type=Path, required=True)
     px.add_argument("--workers", type=int, default=1)
+    pt = commands.add_parser("play-train", help="play model: trump, no-trump, single")
+    pt.add_argument("--features", type=Path, required=True)
+    pt.add_argument("--out", type=Path, required=True)
+    pt.add_argument("--run-id", action="append", default=[], dest="run_ids")
+    pt.add_argument("--smoke", action="store_true")
     return parser
 
 
@@ -187,6 +193,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "play-extract: splits "
                 + " ".join(f"{name}={n}" for name, n in ps.kept_by_split)
             )
+        elif args.command == "play-train":
+            if not args.run_ids and not args.smoke:
+                raise BidModelError(
+                    "play-train needs --run-id (recorded in report.json)"
+                )
+            train_play(args.features, args.out, args.run_ids, args.smoke)
         elif args.command == "export":
             checked = export_model(args.model, args.out, args.fixture, args.smoke)
             print(
