@@ -1,11 +1,18 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 1)
+# CONTEXT: spec 20 split-play-model (state after Iteration 2)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
-- Not yet built: `plan-play-v1-explore` (Iter 2), data runs (Iter 3), features TS/Python (Iter 4-5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
+- Iteration 2 done: play policy `plan-play-v1-explore` (10% uniform random legal card, else `plan-play-v1`) is registered.
+- Not yet built: data runs (Iter 3), features TS/Python (Iter 4-5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
-## 2. File map (generator, all under `scripts/datagen/`)
+## 2. File map
+Play policies (Iteration 2):
+- `src/players/policies/plan-play-explore.ts`: `EXPLORE_PLAY_PERCENT = 10`, `createPlanPlayExplorePolicy()` -> `PlayPolicy` named `plan-play-v1-explore`.
+- `src/players/registry.ts`: `PLAY_POLICIES` order is `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore` (explore appended last; later iterations append `split-play-v1`, `single-play-v1`).
+- Tests: `tests/unit/players/plan-play-explore.test.ts` (new, VC-2001), `registry.test.ts` (new `spec 20 registry` block); the pinned lists in `plan-play.test.ts` and `to-bid-composition.test.ts` now have four names.
+
+Generator, all under `scripts/datagen/`:
 - `constants.ts`: `SCHEMA_VERSION = 2`, `GENERATOR_VERSION = 4`, `RECORD_MODES = ['all','bids','plays']`, `RecordMode`.
 - `args.ts`: `--record` validated against `RECORD_MODES`; error `--record must be all, bids or plays` (CLI prefixes `generate-data: `).
 - `recorder.ts`: `createRecorder(state, record)`; `plays` and `bids` rows omit `hidden_*`; `step` counts every decision (bid and play), so play-only rows start at step = number of bids of that hand.
@@ -18,6 +25,9 @@
 - Tests: `tests/unit/datagen/record-plays.test.ts` (new), `record-bids.test.ts`, `manifest.test.ts`, `no-trump.test.ts` (version pins updated).
 
 ## 3. Public interfaces
+- Play policy name `plan-play-v1-explore`, factory `createPlanPlayExplorePolicy()`, constant `EXPLORE_PLAY_PERCENT = 10` (all in `src/players/policies/plan-play-explore.ts`). Behavior: no legal move throws; one legal move returns it, no rng read; L >= 2: one `rng.int(0,99)`; if < 10 one `rng.int(0, L-1)` and that move; else `planPlayPolicy.choose(view, moves, rng, knowledge)` (its rng reads follow the single draw).
+- `PLAY_POLICY_NAMES` (so far) = `['to-bid-v1','plan-play-v1','plan-play-v2','plan-play-v1-explore']`; `getStrategy('tree-bid-v3+plan-play-v1-explore')` resolves; `STRATEGY_NAMES` unchanged.
+- rng-copy rule for comparisons with `plan-play-v1` (D-005): the copy of the rng state is taken AFTER the explore draw, for both the non-explore equality check and the 5-10% statistic.
 - `RECORD_MODES = ['all','bids','plays']`; `type RecordMode = 'all' | 'bids' | 'plays'`.
 - Error text (stderr, exit 1, nothing written): `generate-data: --record must be all, bids or plays`.
 - `GENERATOR_VERSION = 4` (runs from Iteration 3 on are tagged `generator_version: 4`).
@@ -40,5 +50,6 @@
 - Use the scratchpad `/private/tmp/claude-501/s/046201403087/scratchpad` for temp dirs.
 
 ## 6. Known gaps
-- Everything from Iteration 2 on (see section 1).
+- Everything not listed as done in section 1.
+- `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); a test pinning that `createGame` never seats it comes in a later iteration (VC-2022).
 - A 3-player, 2-game random-strategy plays run yields 1938 decision rows (969 per game); the made-bid rate there (17.6%) is not meaningful for FR-2003 (random strategies).

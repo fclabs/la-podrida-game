@@ -10,6 +10,7 @@ import { parseBidQ4Model } from './models/bid-q4-model';
 import { parseBidTreeModel } from './models/bid-tree-model';
 import type { AIStrategy, Player, PlayPolicy } from './player';
 import { planPlayPolicy } from './policies/plan-play';
+import { createPlanPlayExplorePolicy } from './policies/plan-play-explore';
 import { planPlayV2Policy } from './policies/plan-play-v2';
 import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
@@ -47,10 +48,12 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
 export const STRATEGY_NAMES: readonly string[] = Object.freeze([...STRATEGIES.keys()]);
 
 /** Registered card-play policies by name (spec 17). */
+const planPlayExplorePolicy = createPlanPlayExplorePolicy();
 const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([
   [toBidPolicy.name, toBidPolicy],
   [planPlayPolicy.name, planPlayPolicy],
   [planPlayV2Policy.name, planPlayV2Policy],
+  [planPlayExplorePolicy.name, planPlayExplorePolicy],
 ]);
 
 /** The registered play-policy names (FR-1712). Frozen. */

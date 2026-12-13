@@ -23,3 +23,15 @@ Context: FR-2002 requires the generator version to increase by 1; table schemas 
 Decision: only `GENERATOR_VERSION` becomes 4; `SCHEMA_VERSION` stays 2; existing tests pinning 3 and the refusal tests (generator 2 and 3 now refused) were updated.
 Rejected: bumping the schema version (no column changed for existing modes).
 Consequences: existing datasets of generator 3 cannot be validated or resumed with this build (expected, FR-2002).
+
+## D-005: One rng-copy rule for the explore policy comparisons (Iteration 2)
+Context: VC-2001 names two copy points: the non-explore branch compares against `plan-play-v1` on a copy "taken after that draw", while the 5-10% statistic says "copy taken before the explore draw". A copy before the draw would feed `plan-play-v1` the explore draw's value as its first rng read, so the non-explore branch could never match it.
+Decision: both the non-explore equality test and the 5-10% statistic use `plan-play-v1` run on an identical copy of the rng state taken AFTER the single `rng.int(0,99)` draw. The spec text is unchanged (R-034).
+Rejected: copy before the draw for the statistic (inconsistent with FR-2001's "that policy's own rng reads follow").
+Consequences: in the statistic, a difference arises only from exploration (probability about 10% x (L-1)/L, so 6.7% to 9% for L >= 3); tests build the copy by reseeding a counting stream and skipping the drawn values.
+
+## D-006: Existing pinned policy lists updated (Iteration 2)
+Context: `plan-play.test.ts` and `to-bid-composition.test.ts` pinned `PLAY_POLICY_NAMES` to three names; registering the explore policy (FR-2000) changes it.
+Decision: both pins now list the four names; no other assertion changed. No golden fixture touched.
+Rejected: none.
+Consequences: Iteration 9 appends `split-play-v1`, `single-play-v1` to these pins too.
