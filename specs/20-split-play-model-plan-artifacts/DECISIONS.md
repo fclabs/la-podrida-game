@@ -83,3 +83,21 @@ Context: emitting every legal card of every decision of 300 games would write ov
 Decision: `--stride 10` (default) keeps every 10th decision with >= 2 legal moves; entries are `{input, row, cards:[{card, features}]}`, so input and row are stored once per decision.
 Rejected: one entry per card (input duplicated, 36 MB per 20 games).
 Consequences: 62,279 vectors for the default 300 games, above the 10,000 floor of VC-2004.
+
+## D-015: play-extract rejects runs not recorded with `--record plays` (Iteration 6)
+Context: VC-2002-derived; a `--record all` run has bid rows (step numbering and `hidden_*` columns) and the pipeline contract is `plays`.
+Decision: `extract_plays` reads `manifest.params.record` and raises `bid-model: run "<id>" was recorded with --record <mode>; play-extract needs --record plays` (exit 1, nothing written, checked before any shard is read) for `all`, `bids` or a missing value.
+Rejected: handling `all` by filtering `decision_type == 'play'` (would silently accept rows with `hidden_*` columns present in the file and a different volume; the allow-list read would still avoid them, but the contract is `plays`).
+Consequences: synthetic test runs must carry `params.record` in their manifest (`make_run` in the test file patches it).
+
+## D-016: Output is one Parquet file per (run, shard), Float64 features, string regime and split (Iteration 6)
+Context: tens of millions of decisions; Python features cost about 80 us per row.
+Decision: stream shard by shard, write `<run-id>-<shard:05d>.parquet` as each shard finishes (as `q-extract`); optional `--workers N` runs shards in parallel with `ProcessPoolExecutor` (file content is independent of N). Columns: keys (`game_id, hand_index, step, seat`), `regime`, `split`, 29 Float64 features, `y` Int64. No sampling randomness: every choice is a hash of the ids, so output is a pure function of the inputs.
+Rejected: one big file (memory); Float32 features (no benefit, risk against the 1e-9 parity); a `--seed` (nothing is random).
+Consequences: Iteration 7 reads all `*.parquet` of the directory, filters on `regime` and `split`; row order is run order, shard order, game order within the shard.
+
+## D-017: Play rows are read through a separate allow-listed reader (Iteration 6)
+Context: `read_bid_rows` filters `decision_type == 'bid'` and its column set lacks the play-state columns.
+Decision: `io.py` gets `PLAY_DECISION_COLUMNS` (17 columns, no `hidden_*`) and `read_play_rows(path)`; existing functions untouched.
+Rejected: parametrising `read_bid_rows` (touches the frozen bid pipeline).
+Consequences: none for existing commands.

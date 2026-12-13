@@ -11,6 +11,7 @@ from typing import NoReturn
 from bid_model.export import DEFAULT_FIXTURE, export_model
 from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
+from bid_model.play_extract import extract_plays
 from bid_model.q4_model import (
     DEFAULT_V3_MODEL,
     FIXTURE_ROWS,
@@ -105,6 +106,11 @@ def build_parser() -> argparse.ArgumentParser:
     q4e.add_argument("--out", type=Path, required=True)
     q4e.add_argument("--fixture", type=Path, required=True)
     q4e.add_argument("--rows", type=int, default=FIXTURE_ROWS)
+    px = commands.add_parser("play-extract", help="play model: extract play decisions")
+    px.add_argument("--run-id", action="append", required=True, dest="run_ids")
+    px.add_argument("--datasets", type=Path, default=DEFAULT_DATASETS)
+    px.add_argument("--out", type=Path, required=True)
+    px.add_argument("--workers", type=int, default=1)
     return parser
 
 
@@ -169,6 +175,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif args.command == "q4-export":
             export_q4(args.model, args.features, args.out, args.fixture, args.rows)
+        elif args.command == "play-extract":
+            ps = extract_plays(args.run_ids, args.datasets, args.out, args.workers)
+            print(
+                f"play-extract: kept {ps.kept} of {ps.seen} play rows "
+                f"(forced single-move dropped {ps.forced}); "
+                f"trump {ps.kept_trump} of {ps.trump_candidates} candidates, "
+                f"no_trump {ps.kept_no_trump}"
+            )
+            print(
+                "play-extract: splits "
+                + " ".join(f"{name}={n}" for name, n in ps.kept_by_split)
+            )
         elif args.command == "export":
             checked = export_model(args.model, args.out, args.fixture, args.smoke)
             print(

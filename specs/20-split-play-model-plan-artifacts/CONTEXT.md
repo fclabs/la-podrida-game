@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 5)
+# CONTEXT: spec 20 split-play-model (state after Iteration 6)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -6,7 +6,8 @@
 - Iteration 3 done: the four data runs `play1-3p`..`play1-6p` were launched in the background from a frozen source copy (no repository source changed). See section 7.
 - Iteration 4 done: TypeScript per-card play features (`src/players/features/play-features.ts`), see section 8.
 - Iteration 5 done: Python per-card play features and the TS parity seed script, see section 9. `EXPECTED_GENERATOR_VERSION` in `ml/bid-model` is now 4 (D-012).
-- Not yet built: extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
+- Iteration 6 done: `play-extract` (regime, split, sampling), see section 10.
+- Not yet built: train/export (Iter 7-8), TS model + policies (Iter 9+), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -85,3 +86,15 @@ File `ml/bid-model/src/bid_model/play_features.py`; tests `ml/bid-model/tests/te
 - Scratch parity file: `scripts/make-play-feature-seed.ts` writes `.data/play-feature-seed.json` (git-ignored, never committed): `{features_version, names, entries:[{input, row, cards:[{card, features}]}]}`, `row` = dataset-style columns incl. `trump_card` and `legal_move_ids` with `play:` prefix. Games: seeded `argentina-fidepo`, `random+to-bid-v1`, 3..6 players; every STRIDE-th decision with >= 2 legal moves is kept.
 - Regenerate and test (repo root, then project): `pnpm tsx scripts/make-play-feature-seed.ts` (options `--games-per-count 75 --stride 10 --out <path>`; ~25 s, 14,274 decisions, 62,279 vectors, ~17 MB), then `cd ml/bid-model && uv run pytest tests/test_play_features.py`. The committed cross-check is the fixture of Iteration 8/12.
 - Python checks: new files pass ruff/format/ty; full-package ruff/ty is WAIVED (D-013): `q_model.py`/`cli.py` have 27 ruff errors, 1 format issue, 1 ty error at HEAD. `uv run pytest` is green (95 tests).
+
+## 10. play-extract (Iteration 6)
+Files: `ml/bid-model/src/bid_model/play_extract.py` (`extract_plays`, `split_of`, `trump_row_kept`, `OUTPUT_COLUMNS`, `PlayExtractSummary`), `io.py` (new `PLAY_DECISION_COLUMNS`, `read_play_rows`), `cli.py` (subcommand `play-extract`), tests `ml/bid-model/tests/test_play_extract.py` (12 tests; two build a real 3-player 6-game `--record plays` run with `pnpm generate-data`, ~4 s). Full pytest: 107 passed.
+- Command (from `ml/bid-model`): `uv run bid-model play-extract --run-id <id>... [--datasets <dir>] --out <dir> [--workers N]`. `--datasets` default is `<repo>/.data/datasets` (same as `extract`); for the real runs pass `--datasets /Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/datasets` with `--run-id play1-3p --run-id play1-4p --run-id play1-5p --run-id play1-6p`. `--workers N` processes N shards in parallel (output identical for any N); default 1. Stdout: `play-extract: kept K of S play rows (forced single-move dropped F); trump a of b candidates, no_trump c` and `play-extract: splits train=.. validation=.. test=..`. Exit 1 with `bid-model: <problem>` on a bad run; nothing is written then.
+- Output layout: directory `--out` holds one Parquet file per (run, shard): `<run-id>-<shard:05d>.parquet` (e.g. `play1-3p-00000.parquet`); stale `*.parquet` in `--out` are deleted first. No other file. Same inputs give byte-identical files.
+- Columns, in order (36): `game_id` String, `hand_index` Int64, `step` Int64, `seat` Int64, `regime` String (`trump` | `no_trump`), `split` String (`train` | `validation` | `test`), then the 29 `PLAY_FEATURE_NAMES` in their order (State 0-12, Hand 13-16, Candidate 17-28) each Float64 (integer-valued), then `y` Int64 (= `hand_points`). Features are those of the CHOSEN card (`chosen_move_id` without `play:`).
+- Rules: rows with `len(legal_move_ids) == 1` dropped; `regime = no_trump` iff `trump_card` is null; every other no-trump row kept; trump row kept iff `fnv1a32("<game_id>|<hand_index>|<step>") % 4 == 0` (decided before features are computed); `split` from `fnv1a32(game_id) % 100` (< 80 train, < 90 validation, else test), `fnv1a32` from `bid_model.features`.
+- Input contract: manifest `params.record` must be `plays`; any other value or a missing value is rejected (D-015). Manifest versions 2/4, shard sha256 checked (as `extract`).
+- Counts on `play1-smoke` (20 games, 3 players, read-only dataset): 19,380 play rows, 4,604 forced dropped, trump 3,051 of 12,201 candidates kept, no_trump 2,575 kept (5,626 total); splits train 4,498 / validation 849 / test 279 (20 games only).
+- Counts per shard 0 of each real run (1,000 games): 3p 969,000 rows -> trump 152,298 + no_trump 129,417; 4p 780,000 -> 104,548 + 122,714; 5p 600,000 -> 67,024 + 108,812; 6p 480,000 -> 44,458 + 96,015. Whole-run projection (x10): no_trump ~4.6M, trump ~2.4M rows in about 117 MB of Parquet (shard files 1.8-4.0 MB).
+- Throughput (one process, Apple silicon, one real shard each): 3p 23.6 s (41k decisions/s, 11.9k kept rows/s), 4p 17.9 s, 5p 12.9 s, 6p 9.6 s (50k decisions/s, 14.6k kept rows/s). Projected all four runs (40 shards): about 640 s (~11 min) with `--workers 1`, measured on the whole `play1-3p` run with `--workers 8`: 71.6 s wall (2,816,081 kept of 9,690,000 rows: trump 1,521,389 of 6,087,487 candidates, no_trump 1,294,692; splits 2,251,856 / 283,243 / 280,982 = 79.96 / 10.06 / 9.98 %; 38 MB Parquet), so all four runs take about 3.5 min with 8 workers.
+- Python checks: new/touched files pass ruff check, ruff format --check, ty check. Full package at HEAD and now: ruff 22 errors, format 1 file, ty 1 diagnostic (all pre-existing in `q_model.py`/`cli.py`; `cli.py` alone: 1 ruff error (E501 line 149, q-train, `# fmt: skip`), 0 format, 0 ty, same before and after). D-013's earlier "27" was a different count of the same findings.
