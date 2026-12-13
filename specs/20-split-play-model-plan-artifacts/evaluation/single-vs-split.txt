@@ -1,0 +1,33 @@
+ WARN  Unsupported engine: wanted: {"node":">=24 <25"} (current: {"node":"v26.15.0","pnpm":"10.15.1"})
+
+> la-podrida-game@0.0.0 eval-plays /Users/fede/orca/workspaces/la-podrida-game/featherduster
+> tsx scripts/eval-plays.ts --preset argentina-fidepo --bid tree-bid-v3 --baseline single-play-v1 --candidate split-play-v1 --games 1000 --seed-prefix eval-plays
+
+preset: argentina-fidepo  players: 3  games: 1000  baseline: tree-bid-v3+single-play-v1
+composite                  made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+single-play-v1 47.8 %     274.9           —                         —                         0.08 / 0.29
+tree-bid-v3+split-play-v1  48.2 %     276.4           +0.4 pp [+0.1, +0.7]      +1.5 [+0.5, +2.5]         0.08 / 0.29
+trump hands: points/seat/hand diff (95% CI) +0.05 [+0.02, +0.09]
+no-trump hands: points/seat/hand diff (95% CI) -0.09 [-0.20, +0.01]
+
+preset: argentina-fidepo  players: 4  games: 1000  baseline: tree-bid-v3+single-play-v1
+composite                  made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+single-play-v1 58.6 %     207.0           —                         —                         0.06 / 0.22
+tree-bid-v3+split-play-v1  58.8 %     207.6           +0.2 pp [-0.1, +0.5]      +0.6 [-0.1, +1.3]         0.06 / 0.22
+trump hands: points/seat/hand diff (95% CI) +0.03 [+0.00, +0.06]
+no-trump hands: points/seat/hand diff (95% CI) -0.06 [-0.15, +0.03]
+
+preset: argentina-fidepo  players: 5  games: 1000  baseline: tree-bid-v3+single-play-v1
+composite                  made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+single-play-v1 65.9 %     162.4           —                         —                         0.05 / 0.17
+tree-bid-v3+split-play-v1  65.4 %     161.4           -0.5 pp [-0.7, -0.3]      -1.1 [-1.5, -0.6]         0.05 / 0.17
+trump hands: points/seat/hand diff (95% CI) -0.04 [-0.06, -0.01]
+no-trump hands: points/seat/hand diff (95% CI) -0.12 [-0.20, -0.04]
+
+preset: argentina-fidepo  players: 6  games: 1000  baseline: tree-bid-v3+single-play-v1
+composite                  made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+single-play-v1 71.5 %     134.8           —                         —                         0.05 / 0.14
+tree-bid-v3+split-play-v1  70.9 %     133.8           -0.6 pp [-0.8, -0.4]      -1.0 [-1.4, -0.7]         0.05 / 0.14
+trump hands: points/seat/hand diff (95% CI) -0.07 [-0.09, -0.05]
+no-trump hands: points/seat/hand diff (95% CI) -0.03 [-0.09, +0.02]
+

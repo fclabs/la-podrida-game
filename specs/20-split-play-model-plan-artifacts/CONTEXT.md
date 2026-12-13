@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 13)
+# CONTEXT: spec 20 split-play-model (state after Iteration 14)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -14,7 +14,8 @@
 - Iteration 11 done: the three real models are trained on the four full runs (not committed, in `.data/`), see section 15. Iteration 12 exports them.
 - Iteration 12 done: models exported and committed, `split-play-v1` / `single-play-v1` registered and pinned, see section 16.
 - Iteration 13 done: `eval-plays` supports `split-play-v1` / `single-play-v1`, per-regime lines, FR-2041 gate text, `parseSixPlayerP95`, see section 17.
-- Not yet run/built: the real gate and ablation runs (Iter 14), seating (Iter 15).
+- Iteration 14 done: gate and ablation run; `gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]`; 6p p95 0.14 ms (NFR-2001 holds). See section 18.
+- Not yet built: seating decision (Iter 15; rule: NOT seated because the gate is not met), docs (Iter 16).
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -201,3 +202,12 @@ for n in 3 4 5 6; do pnpm eval-plays --preset argentina-fidepo --players $n --ga
 for n in 3 4 5 6; do pnpm eval-plays --preset argentina-fidepo --players $n --games 1000 --seed-prefix eval-plays --bid tree-bid-v3 --baseline single-play-v1 --candidate split-play-v1 > <scratch>/ablation-${n}p.txt; done
 ```
   A per-count run prints `gate: not evaluated (partial run)`, so `gate.txt` cannot be the concatenation. Because the gate line needs all four counts in ONE process, the durable recipe is: run the four per-count processes (independent evidence, also gives the 6-player decision time), then run the single 4-count command (`--players` omitted, add `--preset argentina-fidepo`) to produce `gate.txt` with the one `gate:` line (about 1 h). Cell results are deterministic (seed `eval-plays-<i>`), so both agree except timing columns. `--games 1000` and `--seed-prefix eval-plays` are the spec's required values (FR-2041, FR-2042).
+
+## 18. Gate evaluation, ablation, cost (Iteration 14)
+Evidence in `evaluation/`: `gate.txt` (full stdout, one process, four counts, 1,000 games, seed prefix `eval-plays`, `--bid tree-bid-v3`), `single-vs-split.txt`, `cost.md`. No `bench-decision-ms.txt` (no rerun needed). No repository source changed.
+- Verbatim: `gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]`. Split is worse than `plan-play-v1` at every count (made-bid pp / points per seat per game, 95% CI): 3p -2.8 [-3.2, -2.5] / -9.9 [-11.0, -8.8]; 4p -2.0 [-2.3, -1.8] / -5.5 [-6.3, -4.7]; 5p -2.4 [-2.6, -2.1] / -5.0 [-5.5, -4.4]; 6p -2.0 [-2.2, -1.7] / -3.4 [-3.8, -2.9].
+- Regime (points/seat/hand diff split - plan): trump 3p -0.28, 4p -0.20, 5p -0.23, 6p -0.21 (all CIs below 0); no-trump -0.33, -0.26, -0.29, -0.15 (all below 0).
+- NFR-2001: 6p candidate p95 0.14 ms (p50 0.05), baseline 1.14 ms; `parseSixPlayerP95(gate.txt)` = 0.14 <= 2: holds.
+- Single vs split (report-only, no gate line): split minus single points per seat per game 3p +1.5 [+0.5, +2.5], 4p +0.6 [-0.1, +1.3], 5p -1.1 [-1.5, -0.6], 6p -1.0 [-1.4, -0.7]. Mixed: the split gives no consistent gain over the single model.
+- Wall: gate 2,453 s, ablation 1,093 s; NFR-2004 total 1.34 h elapsed / 3.09 h sequential (4.07 h with eval); PASS.
+- Iteration 15 rule: seat `tree-bid-v3+split-play-v1` iff `gate: met` AND 6p p95 <= 2 ms. Here the gate is not met, so seating stays `tree-bid-v3+plan-play-v1`; the policies remain registered and unseated (BR-2006).
