@@ -35,3 +35,9 @@ Context: `plan-play.test.ts` and `to-bid-composition.test.ts` pinned `PLAY_POLIC
 Decision: both pins now list the four names; no other assertion changed. No golden fixture touched.
 Rejected: none.
 Consequences: Iteration 9 appends `split-play-v1`, `single-play-v1` to these pins too.
+
+## D-007: Four runs in parallel, 2 workers each, detached via perl setsid (Iteration 3)
+Context: machine has 10 cores; plan requires at least 2 free; macOS has no `setsid` binary.
+Decision: all four runs start at once with `--workers 2` (8 busy cores), each in its own session via `perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV'` under `nohup`, logs in the datasets dir.
+Rejected: default workers (all cores per run, 40 workers contending); sequential runs (longer wall time).
+Consequences: runs survive the launching session; resuming uses the same command in the frozen copy (see evaluation/data-recipe.md).

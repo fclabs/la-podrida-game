@@ -1,9 +1,10 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 2)
+# CONTEXT: spec 20 split-play-model (state after Iteration 3)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
 - Iteration 2 done: play policy `plan-play-v1-explore` (10% uniform random legal card, else `plan-play-v1`) is registered.
-- Not yet built: data runs (Iter 3), features TS/Python (Iter 4-5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
+- Iteration 3 done: the four data runs `play1-3p`..`play1-6p` were launched in the background from a frozen source copy (no repository source changed). See section 7.
+- Not yet built: features TS/Python (Iter 4-5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -50,6 +51,13 @@ Generator, all under `scripts/datagen/`:
 - Use the scratchpad `/private/tmp/claude-501/s/046201403087/scratchpad` for temp dirs.
 
 ## 6. Known gaps
+- datasets complete? see `evaluation/data-recipe.md` (complete only when all four `validate` calls pass).
 - Everything not listed as done in section 1.
 - `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); a test pinning that `createGame` never seats it comes in a later iteration (VC-2022).
 - A 3-player, 2-game random-strategy plays run yields 1938 decision rows (969 per game); the made-bid rate there (17.6%) is not meaningful for FR-2003 (random strategies).
+
+## 7. Data generation runs (Iteration 3)
+- Frozen source copy: `/Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/src/` (Iteration 2 commit ce250f5; never edit; run generation only from here).
+- Datasets dir: `/Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/datasets/` with runs `play1-3p`, `play1-4p`, `play1-5p`, `play1-6p` (10,000 games, shard size 1000, `--record plays`, `--workers 2` each, strategy `tree-bid-v3+plan-play-v1-explore` on every seat) and `play1-smoke` (20 games). Logs `datasets/play1-<n>p.log`.
+- Check: `cd <frozen src> && pnpm generate-data validate --run-id play1-3p --out <datasets dir>` (same for 4p, 5p, 6p); complete only when all four pass (status OK, `record: plays`, made-bid 30-70 %). Resume: same command and run id (see `evaluation/data-recipe.md` for exact commands and PIDs).
+- Smoke: validate OK, `record: plays`, made-bid 48.6 %.
