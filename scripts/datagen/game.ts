@@ -131,12 +131,9 @@ export function playRecordedGame(options: PlayRecordedGameOptions): GameTables {
     );
   }
   // Check 3 (FR-1512: in `bids` mode, the bid moves applied).
-  const applied =
-    record === 'bids'
-      ? moveIds(result.events).filter((id) => id.startsWith('bid:')).length
-      : result.moves;
+  const applied = moveIds(result.events).filter((id) => recordsMove(record, id)).length;
   if (tables.decisions.length !== applied) {
-    const what = record === 'bids' ? 'bid moves' : 'moves';
+    const what = record === 'bids' ? 'bid moves' : record === 'plays' ? 'play moves' : 'moves';
     fail(`check 3: ${tables.decisions.length} decisions rows, ${applied} ${what} applied`);
   }
   // Check 4.
@@ -167,6 +164,13 @@ export function playRecordedGame(options: PlayRecordedGameOptions): GameTables {
 
   if (index % options.replay_every === 0) replayCheck(options, seed, tables, replayLoop, fail);
   return tables;
+}
+
+/** Whether a move id is recorded under `record` (`bids`: bid moves, `plays`: the others). */
+function recordsMove(record: RecordMode | undefined, id: string): boolean {
+  if (record === 'bids') return id.startsWith('bid:');
+  if (record === 'plays') return !id.startsWith('bid:');
+  return true;
 }
 
 /** FR-1213: replays the game without recording; every chosen move and the final totals must match. */
@@ -200,7 +204,7 @@ export interface ReplayAgainstOptions {
   /** The recorded final totals per seat. */
   recordedTotals: readonly number[];
   replayLoop?: RunAiLoopFn;
-  /** `bids`: the recorded moves are the bid moves only, so only the replay's bids are compared. */
+  /** `bids`/`plays`: the recorded moves are the bid (play) moves only, so only those of the replay are compared. */
   record?: RecordMode;
   /** Called with the message of the first difference; must throw. */
   fail: (message: string) => never;
@@ -221,10 +225,7 @@ export function replayAgainst(options: ReplayAgainstOptions): void {
   }).state;
   const players = initial.seats.map((s) => createAiPlayer(s.seat, s.name, getStrategy(s.strategy)));
   const replay = (options.replayLoop ?? runAiLoop)(initial, players);
-  const replayed =
-    options.record === 'bids'
-      ? moveIds(replay.events).filter((id) => id.startsWith('bid:'))
-      : moveIds(replay.events);
+  const replayed = moveIds(replay.events).filter((id) => recordsMove(options.record, id));
   const recorded = options.recordedMoveIds;
   const n = Math.max(replayed.length, recorded.length);
   for (let step = 0; step < n; step++) {

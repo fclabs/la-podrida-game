@@ -59,8 +59,8 @@ function playRecorded(n: number, seed: string) {
 }
 
 describe('versions (FR-1462)', () => {
-  it('GENERATOR_VERSION is 3 and SCHEMA_VERSION is 2 (spec 15 FR-1514)', () => {
-    expect(GENERATOR_VERSION).toBe(3);
+  it('GENERATOR_VERSION is 4 and SCHEMA_VERSION is 2 (spec 15 FR-1514)', () => {
+    expect(GENERATOR_VERSION).toBe(4);
     expect(SCHEMA_VERSION).toBe(2);
   });
 });

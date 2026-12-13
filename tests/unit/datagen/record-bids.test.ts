@@ -66,7 +66,7 @@ describe('--record bids (FR-1510, FR-1511, FR-1512, FR-1515)', () => {
       expect(manifest.params.record).toBe('bids');
       expect(manifest.params.strategies).toEqual(Array(5).fill('baseline-v1'));
       expect(manifest.schema_version).toBe(2);
-      expect(manifest.generator_version).toBe(3);
+      expect(manifest.generator_version).toBe(4);
       const v = await runCli(['validate', '--run-id', 'b', '--out', a]);
       expect(v.code).toBe(0);
       expect(v.stdout.split('\n').slice(0, 2)).toEqual(['validate: b  status: OK', 'record: bids']);
@@ -139,7 +139,7 @@ describe('usage, resume guard and versions (FR-1513, FR-1514, §7.3)', () => {
       const r = await run(out, 'm', ['--record', 'maybe']);
       expect(r.code).toBe(1);
       expect(r.stdout).toBe('');
-      expect(r.stderr).toBe('generate-data: --record must be all or bids\n');
+      expect(r.stderr).toBe('generate-data: --record must be all, bids or plays\n');
       expect((await runCli(['validate', '--run-id', 'm', '--out', out])).code).toBe(1);
     },
     T,
@@ -168,15 +168,15 @@ describe('usage, resume guard and versions (FR-1513, FR-1514, §7.3)', () => {
       expect((await run(out, 'o', ['--record', 'bids'], 3, 2)).code).toBe(0);
       const file = path.join(out, 'o', 'manifest.json');
       for (const [schema, generator] of [
-        [2, 2],
-        [1, 3],
+        [2, 3],
+        [1, 4],
       ]) {
         const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
         manifest.schema_version = schema;
         manifest.generator_version = generator;
         writeFileSync(file, JSON.stringify(manifest, null, 2));
         const text = readFileSync(file, 'utf8');
-        const message = `generate-data: run "o" was written by schema ${schema}/generator ${generator}; this build needs 2/3\n`;
+        const message = `generate-data: run "o" was written by schema ${schema}/generator ${generator}; this build needs 2/4\n`;
         const v = await runCli(['validate', '--run-id', 'o', '--out', out]);
         expect([v.code, v.stdout, v.stderr]).toEqual([1, '', message]);
         const r = await run(out, 'o', ['--record', 'bids'], 3, 2);

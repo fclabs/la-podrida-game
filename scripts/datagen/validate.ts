@@ -26,6 +26,7 @@ import {
 import { createReportAccumulator, formatReport } from './report';
 import {
   BidDecisionRowSchema,
+  PlayDecisionRowSchema,
   DecisionRowSchema,
   type GamesRow,
   GamesRowSchema,
@@ -217,7 +218,9 @@ async function checkShard(
   const decisionSchema: z.ZodType<z.infer<typeof DecisionRowSchema>> =
     record === 'bids'
       ? (BidDecisionRowSchema as unknown as z.ZodType<z.infer<typeof DecisionRowSchema>>)
-      : DecisionRowSchema;
+      : record === 'plays'
+        ? (PlayDecisionRowSchema as unknown as z.ZodType<z.infer<typeof DecisionRowSchema>>)
+        : DecisionRowSchema;
   for await (const row of parsedRows(runDir, entry, 'decisions', decisionSchema)) {
     const state = games.get(row.game_id);
     if (state === undefined) {
@@ -269,7 +272,8 @@ async function checkShard(
       }
       // FR-1512: `bids` rows are one bid per seat per hand.
       const plays = record === 'bids' ? 0 : handPlan.reduce((a, b) => a + b, 0);
-      const expected = game.n_players * (game.n_hands + plays);
+      const bids = record === 'plays' ? 0 : game.n_hands;
+      const expected = game.n_players * (bids + plays);
       if (state.decisions !== expected) {
         failures.add(5, `${id}: ${state.decisions} decisions rows, expected ${expected}`);
       }
