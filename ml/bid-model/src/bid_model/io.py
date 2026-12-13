@@ -1,4 +1,4 @@
-"""Reading a generator run directory (spec 12 layout, spec 15 versions 2/3)."""
+"""Reading a generator run directory (spec 12 layout, spec 15 versions 2/4)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ __all__ = [
 ]
 
 EXPECTED_SCHEMA_VERSION: Final[int] = 2
-EXPECTED_GENERATOR_VERSION: Final[int] = 3
+EXPECTED_GENERATOR_VERSION: Final[int] = 4
 
 # Explicit allow-list of the columns read from a decisions shard (BR-1502, FR-1531):
 # the player-view columns at decision time, the play mode, and the one label `y`.

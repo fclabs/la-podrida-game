@@ -44,7 +44,7 @@ def write_run(
     run_id: str,
     shards: list[list[dict[str, Any]]],
     schema_version: int = 2,
-    generator_version: int = 3,
+    generator_version: int = 4,
 ) -> Path:
     """Writes a run directory whose decisions shards hold the given rows."""
     run_dir = datasets / run_id

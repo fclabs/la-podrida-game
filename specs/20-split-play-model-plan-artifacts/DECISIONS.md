@@ -65,3 +65,21 @@ Context: Iteration 5/6 read recorded rows.
 Decision: `trick_number` is the recorded 0-based column (completed tricks); `legal_cards` are card ids, not move ids; `bids_so_far` is all non-null at play time.
 Rejected: 1-based trick number.
 Consequences: Iteration 6 strips the move-id prefix from `legal_move_ids`.
+
+## D-012: Python EXPECTED_GENERATOR_VERSION bumped to 4 (Iteration 5)
+Context: Iteration 1 raised the generator to 4 but `ml/bid-model/src/bid_model/io.py` still required 3, so `test_extract_real_run_has_one_row_per_bid_row` failed and Iteration 6 extraction would refuse new runs.
+Decision: operator decision: `EXPECTED_GENERATOR_VERSION = 4`; pins updated in `tests/helpers.py` (default `generator_version`) and `tests/test_extract.py` (message `needs 2/4`). Nothing else changed.
+Rejected: accepting both 3 and 4 (spec 20 FR-2002 retires generator 3).
+Consequences: bid datasets of generator 3 can no longer be extracted by Python (same as TS validate).
+
+## D-013: Full-package ruff/ty waived; checks run on new/touched files only (Iteration 5)
+Context: at HEAD (before any Iteration 5 change) `uv run ruff check` reports 27 errors, `ruff format --check` 1 file, and `ty check` 1 error, all in `q_model.py` and `cli.py`.
+Decision: operator decision: leave those untouched (no reformat); run ruff check, ruff format --check and ty check on the new and touched files; full `uv run pytest` must be green.
+Rejected: fixing q_model.py/cli.py here (out of scope, risk to frozen bid pipeline).
+Consequences: later Python iterations keep the same per-file rule unless the operator cleans up q_model.py/cli.py.
+
+## D-014: Parity seed keeps every 10th decision, grouped per decision (Iteration 5)
+Context: emitting every legal card of every decision of 300 games would write over 500 MB.
+Decision: `--stride 10` (default) keeps every 10th decision with >= 2 legal moves; entries are `{input, row, cards:[{card, features}]}`, so input and row are stored once per decision.
+Rejected: one entry per card (input duplicated, 36 MB per 20 games).
+Consequences: 62,279 vectors for the default 300 games, above the 10,000 floor of VC-2004.

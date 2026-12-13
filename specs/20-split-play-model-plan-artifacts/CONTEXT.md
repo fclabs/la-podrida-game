@@ -1,11 +1,12 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 4)
+# CONTEXT: spec 20 split-play-model (state after Iteration 5)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
 - Iteration 2 done: play policy `plan-play-v1-explore` (10% uniform random legal card, else `plan-play-v1`) is registered.
 - Iteration 3 done: the four data runs `play1-3p`..`play1-6p` were launched in the background from a frozen source copy (no repository source changed). See section 7.
 - Iteration 4 done: TypeScript per-card play features (`src/players/features/play-features.ts`), see section 8.
-- Not yet built: features Python (Iter 5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
+- Iteration 5 done: Python per-card play features and the TS parity seed script, see section 9. `EXPECTED_GENERATOR_VERSION` in `ml/bid-model` is now 4 (D-012).
+- Not yet built: extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -77,3 +78,10 @@ File `src/players/features/play-features.ts`; tests `tests/unit/players/play-fea
 - `is_lowest_legal` / `is_highest_legal`: candidate strength equals the min / max over `legal_cards` (strength with no led suit when leading); both 1 when one card or equal strengths.
 - `playInputFromView(view, knowledge)`: legal cards from `knowledge.legalPlays(view.yourHand, view.currentTrick)`; throws if `playedTricks` null, `view.you` null or a seat has not bid. Does not call the tracker (voids and unseen come from the input itself; test checks agreement with `track` for voids and count).
 - french-52 only: other decks throw `UnsupportedDeckError` (via `rankValue`).
+
+## 9. Play features, Python (Iteration 5)
+File `ml/bid-model/src/bid_model/play_features.py`; tests `ml/bid-model/tests/test_play_features.py` (10 tests; the TS parity test skips when the scratch file is absent). Exports: `PLAY_FEATURES_VERSION = 1`, `PLAY_FEATURE_NAMES` (29, identical to the TS list and order), `PlayInput` (frozen dataclass, `from_mapping`), `play_features(row_or_input, card) -> list[float]`, `state_slice()` (= `slice(0, 13)`, the State group and the FR-2021 state-only baseline). Definitions mirror D-008..D-011 exactly (voids rebuilt from `cards_played_this_hand`, face-up trump unseen, tie rules).
+- Row-to-input mapping (`PlayInput.from_mapping(row)`, accepts a recorded `decisions` row or a parity `input`): `n_players = len(bids_so_far)` (unless given); `trump_suit = trump_card[-1:]` or `None` when `trump_card` is null (unless `trump_suit` given); `legal_cards = legal_move_ids` with the `play:` prefix removed (unless `legal_cards` given); `current_trick` `{seat, card}` -> `(seat, card)`; `your_hand`, `bids_so_far`, `tricks_won_so_far`, `cards_played_this_hand`, `cards_dealt`, `dealer`, `seat`, `trick_number` copied. Raises `ValueError` if `len(cards_played_this_hand) != trick_number*n + len(current_trick)`, or if the candidate is not in `legal_cards`.
+- Scratch parity file: `scripts/make-play-feature-seed.ts` writes `.data/play-feature-seed.json` (git-ignored, never committed): `{features_version, names, entries:[{input, row, cards:[{card, features}]}]}`, `row` = dataset-style columns incl. `trump_card` and `legal_move_ids` with `play:` prefix. Games: seeded `argentina-fidepo`, `random+to-bid-v1`, 3..6 players; every STRIDE-th decision with >= 2 legal moves is kept.
+- Regenerate and test (repo root, then project): `pnpm tsx scripts/make-play-feature-seed.ts` (options `--games-per-count 75 --stride 10 --out <path>`; ~25 s, 14,274 decisions, 62,279 vectors, ~17 MB), then `cd ml/bid-model && uv run pytest tests/test_play_features.py`. The committed cross-check is the fixture of Iteration 8/12.
+- Python checks: new files pass ruff/format/ty; full-package ruff/ty is WAIVED (D-013): `q_model.py`/`cli.py` have 27 ruff errors, 1 format issue, 1 ty error at HEAD. `uv run pytest` is green (95 tests).
