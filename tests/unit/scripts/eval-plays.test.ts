@@ -1,7 +1,7 @@
 // eval-plays (spec 17 VC-1750, VC-1754, FR-1751, FR-1753). Drives `runCli` in process.
 import { describe, expect, it } from 'vitest';
 import { pairedDifference } from '@/scripts/eval-bids';
-import { type Cell, compositesFor, runCli, verdict } from '@/scripts/eval-plays';
+import { type Cell, compositesFor, parseSixPlayerP95, runCli, verdict } from '@/scripts/eval-plays';
 
 function run(args: string[]): { code: number; out: string; err: string } {
   let out = '';
@@ -296,4 +296,201 @@ describe('spec 19 pair, ablations and ESS (VC-1910, VC-1912, VC-1913)', () => {
     },
     TIMEOUT,
   );
+});
+
+describe('spec 20 split-play candidates (VC-2015, VC-2016, VC-2017, VC-2027, FR-2040..2042)', () => {
+  const iv = (mean: number, low: number) => ({ mean, low, high: mean + (mean - low) });
+  const cell = (players: number, made: number, pointsLow: number): Cell =>
+    ({
+      preset: 'argentina-fidepo',
+      players,
+      games: 1,
+      madeDiff: iv(made, made - 0.01),
+      pointsDiff: iv(1, pointsLow),
+    }) as Cell;
+  const split = { baseline: 'plan-play-v1', candidate: 'split-play-v1' };
+  const base = ['--preset', 'argentina-fidepo', '--players', '3', '--bid', 'tree-bid-v3'];
+  const REGIME =
+    /^(no-)?trump hands: points\/seat\/hand diff \(95% CI\) [+-]\d+\.\d\d \[[+-]\d+\.\d\d, [+-]\d+\.\d\d\]$/;
+
+  it(
+    'plan-play-v2 output is byte-identical to its pre-iteration output (VC-2015, timing masked)',
+    () => {
+      const r = run([...base, '--games', '20', '--candidate', 'plan-play-v2']);
+      expect(r.code).toBe(0);
+      // Captured before this iteration's change (20 games, seed prefix eval-plays).
+      expect(mask(r.out)).toBe(
+        [
+          'preset: argentina-fidepo  players: 3  games: 20  baseline: tree-bid-v3+to-bid-v1',
+          'composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95',
+          'tree-bid-v3+to-bid-v1     45.2 %     265.8           —                         —                         T',
+          'tree-bid-v3+plan-play-v2  48.0 %     275.7           +2.8 pp [+0.0, +5.6]      +9.8 [+0.1, +19.6]        T',
+          '',
+          'gate: not evaluated (partial run) [bid: tree-bid-v3]',
+          'ess: 17.1',
+          '',
+        ].join('\n'),
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'split candidate prints both regime lines after the candidate row; deterministic; no regime lines for plan-play-v1',
+    () => {
+      const args = [
+        ...base,
+        '--games',
+        '4',
+        '--seed-prefix',
+        's',
+        '--baseline',
+        'plan-play-v1',
+        '--candidate',
+        'split-play-v1',
+      ];
+      const first = run(args);
+      expect(first.code).toBe(0);
+      const lines = first.out.trimEnd().split('\n');
+      expect(lines[3]).toMatch(/^tree-bid-v3\+split-play-v1 /);
+      expect(lines[4]).toMatch(/^trump hands: /);
+      expect(lines[4]).toMatch(REGIME);
+      expect(lines[5]).toMatch(/^no-trump hands: /);
+      expect(lines[5]).toMatch(REGIME);
+      expect(lines[6]).toBe('');
+      expect(lines[7]).toBe('gate: not evaluated (partial run) [bid: tree-bid-v3]');
+      expect(mask(run(args).out)).toBe(mask(first.out));
+      const plain = run([...base, '--games', '2', '--candidate', 'plan-play-v1']);
+      expect(plain.out).not.toContain('hands:');
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'VC-2027 leg: shipped models, 20 games, default baseline, exit 0',
+    () => {
+      const r = run([...base, '--games', '20', '--candidate', 'split-play-v1']);
+      expect(r.code).toBe(0);
+      const lines = r.out.trimEnd().split('\n');
+      expect(lines.filter((l) => REGIME.test(l))).toHaveLength(2);
+      expect(lines.at(-1)).toBe('gate: not evaluated (partial run) [bid: tree-bid-v3]');
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'VC-2017: single-play-v1 baseline prints differences and the regime lines but no gate line',
+    () => {
+      const r = run([
+        ...base,
+        '--games',
+        '2',
+        '--baseline',
+        'single-play-v1',
+        '--candidate',
+        'split-play-v1',
+      ]);
+      expect(r.code).toBe(0);
+      expect(r.out).not.toContain('gate:');
+      expect(r.out).toMatch(/^tree-bid-v3\+single-play-v1 /m);
+      expect(r.out.split('\n').filter((l) => REGIME.test(l))).toHaveLength(2);
+      expect(r.out.endsWith('\n\n')).toBe(true);
+      // A 26-character name keeps the columns aligned with the header.
+      const rows = r.out.split('\n');
+      expect(rows[2].search(/\d+\.\d %/)).toBe(rows[1].indexOf('made-bid'));
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'split-play-v1 against itself gives zero regime differences',
+    () => {
+      const r = run([
+        ...base,
+        '--games',
+        '2',
+        '--baseline',
+        'split-play-v1',
+        '--candidate',
+        'split-play-v1',
+      ]);
+      expect(r.out).toContain('trump hands: points/seat/hand diff (95% CI) +0.00 [+0.00, +0.00]');
+      expect(r.out).toContain(
+        'no-trump hands: points/seat/hand diff (95% CI) +0.00 [+0.00, +0.00]',
+      );
+    },
+    TIMEOUT,
+  );
+
+  it('FR-2041 verdict: met, not met with failing counts, tag, partial run', () => {
+    const met = [3, 4, 5, 6].map((n) => cell(n, 0.02, 0.5));
+    expect(verdict(met, 'tree-bid-v3', split)).toEqual(['gate: met (FR-2041) [bid: tree-bid-v3]']);
+    const bad = [cell(3, 0.02, 0), cell(4, -0.001, 0.5), cell(5, 0.01, 0.5), cell(6, 0.02, 0.5)];
+    expect(verdict(bad, 'tree-bid-v3', split)).toEqual([
+      'gate: not met (FR-2041; failing: 3p, 4p) [bid: tree-bid-v3]',
+    ]);
+    expect(verdict([cell(3, 0.02, 0.5)], 'tree-bid-v3', split)).toEqual([
+      'gate: not evaluated (partial run) [bid: tree-bid-v3]',
+    ]);
+  });
+
+  it('VC-2016 synthetic: candidate equal to baseline (identical per-game results) is not met', () => {
+    const rate = [0.4, 0.5, 0.6];
+    const pts = [100, 120, 90];
+    const same = (n: number): Cell =>
+      ({
+        preset: 'argentina-fidepo',
+        players: n,
+        games: 3,
+        madeDiff: pairedDifference(rate, rate),
+        pointsDiff: pairedDifference(pts, pts),
+      }) as Cell;
+    expect(
+      verdict([3, 4, 5, 6].map(same), 'tree-bid-v3', {
+        baseline: 'plan-play-v1',
+        candidate: 'plan-play-v1',
+      }),
+    ).toEqual(['gate: not met (FR-1906; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]']);
+    expect(
+      verdict([3, 4, 5, 6].map(same), 'tree-bid-v3', {
+        baseline: 'split-play-v1',
+        candidate: 'split-play-v1',
+      }),
+    ).toEqual(['gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]']);
+  });
+
+  it('single-play-v1 in the pair, or an ablation, never prints a gate line from verdict()', () => {
+    const met = [3, 4, 5, 6].map((n) => cell(n, 0.02, 0.5));
+    expect(
+      verdict(met, 'tree-bid-v3', { baseline: 'single-play-v1', candidate: 'split-play-v1' }),
+    ).toEqual([]);
+    expect(
+      verdict(met, 'tree-bid-v3', { baseline: 'plan-play-v1', candidate: 'single-play-v1' }),
+    ).toEqual([]);
+  });
+
+  it('parseSixPlayerP95 reads the candidate row of the 6-player argentina-fidepo block', () => {
+    const head =
+      'composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95';
+    const text = [
+      'preset: argentina-fidepo  players: 5  games: 1000  baseline: tree-bid-v3+plan-play-v1',
+      head,
+      'tree-bid-v3+plan-play-v1  50.0 %     1.0             —                         —                         0.50 / 9.99',
+      'tree-bid-v3+split-play-v1 50.0 %     1.0             +0.0 pp [+0.0, +0.0]      +0.0 [+0.0, +0.0]         0.10 / 8.88',
+      'trump hands: points/seat/hand diff (95% CI) +0.00 [+0.00, +0.00]',
+      'no-trump hands: points/seat/hand diff (95% CI) +0.00 [+0.00, +0.00]',
+      '',
+      'preset: argentina-fidepo  players: 6  games: 1000  baseline: tree-bid-v3+plan-play-v1',
+      head,
+      'tree-bid-v3+plan-play-v1  50.0 %     1.0             —                         —                         0.60 / 7.77',
+      'tree-bid-v3+split-play-v1 50.0 %     1.0             +0.0 pp [+0.0, +0.0]      +0.0 [+0.0, +0.0]         0.12 / 1.85',
+      'trump hands: points/seat/hand diff (95% CI) +0.00 [+0.00, +0.00]',
+      'no-trump hands: points/seat/hand diff (95% CI) +0.00 [+0.00, +0.00]',
+      '',
+      'gate: met (FR-2041) [bid: tree-bid-v3]',
+      '',
+    ].join('\n');
+    expect(parseSixPlayerP95(text)).toBe(1.85);
+    expect(parseSixPlayerP95(text.split('preset: argentina-fidepo  players: 6')[0])).toBeNull();
+  });
 });

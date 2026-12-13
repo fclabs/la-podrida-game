@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 12)
+# CONTEXT: spec 20 split-play-model (state after Iteration 13)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -13,7 +13,8 @@
 - Iteration 10 done: end-to-end pipeline smoke (`scripts/smoke-play-pipeline.sh` + opt-in vitest), see section 14.
 - Iteration 11 done: the three real models are trained on the four full runs (not committed, in `.data/`), see section 15. Iteration 12 exports them.
 - Iteration 12 done: models exported and committed, `split-play-v1` / `single-play-v1` registered and pinned, see section 16.
-- Not yet built: eval-plays gate (Iter 13), seating (Iter 15).
+- Iteration 13 done: `eval-plays` supports `split-play-v1` / `single-play-v1`, per-regime lines, FR-2041 gate text, `parseSixPlayerP95`, see section 17.
+- Not yet run/built: the real gate and ablation runs (Iter 14), seating (Iter 15).
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -151,7 +152,7 @@ Files: `scripts/smoke-play-pipeline.sh` (new, executable), `tests/unit/pipeline/
 - Steps (all outputs under the work dir, `OMP_NUM_THREADS=1`): `generate-data run --run-id smoke-plays --preset argentina-fidepo --players 3 --games 20 --shard-size 10 --record plays --workers 1 --strategies <3 x tree-bid-v3+plan-play-v1-explore> --out <w>/datasets` + `validate`; then twice (`run-a`, `run-b`): `play-extract --run-id smoke-plays --datasets <w>/datasets --out <leg>/features`, `play-train --features .. --out <leg>/trained --run-id smoke-plays --smoke`, `play-export --smoke --model <leg>/trained --out-dir <leg>/models --run-id smoke-plays --datasets <w>/datasets --fixture <leg>/predictions.json --features-fixture <leg>/features-fixture.json`.
 - Reproducibility compared inside the script: `diff -r` of `features/` (Parquet), `trained/` (joblib + report.json) and `models/` (the three JSON), `cmp` of both fixtures, then sha256 listing. All byte-identical on the dev machine (D-027 for what is compared).
 - Vitest `tests/unit/pipeline/play-model-smoke.test.ts`: (1) always on: full 3-player `argentina-fidepo` game with `tree-bid-v3` bids and `createSplitPlayPolicy` on the committed synthetic models, asserting every chosen card is one of the legal moves and both regimes occur (about 0.2 s); (2) opt-in `PLAY_MODEL_E2E=1 pnpm vitest run tests/unit/pipeline/play-model-smoke.test.ts` (about 26 s): runs the script into a temp dir, parses the three models with `parsePlayModel`, plays the same full game with the freshly trained trump/notrump models. Opt-in because CI has no `uv` (same convention as `BID_MODEL_E2E`, D-026).
-- The `eval-plays --candidate split-play-v1` leg of VC-2027 is NOT here (D-026): Iteration 13.
+- The `eval-plays --candidate split-play-v1` leg of VC-2027 was done in Iteration 13 (section 17).
 - Smoke data (20 games): 5,629 kept rows (trump 3,043, no_trump 2,586); with 20 trees the trump model's test MSE is above its baseline (a warning, tolerated by `--smoke`).
 - Repository still has NO shipped play model: `src/players/models/play-*-v1.json` absent (checked at commit).
 
@@ -171,3 +172,32 @@ Files: `scripts/smoke-play-pipeline.sh` (new, executable), `tests/unit/pipeline/
 - Tests: new `tests/unit/players/play-models-shipped.test.ts` (sha256 pins and policy names, size cap and load, VC-2004 recompute of every fixture row, predictPlay vs fixture, registered policies = fixture argmax); `frozen-models.test.ts` also pins the three model hashes; the `PLAY_POLICY_NAMES` assertions in `registry.test.ts`, `plan-play.test.ts`, `to-bid-composition.test.ts` list six names.
 - Bundled model total: 6,393,871 B (bid-tree-v1 286,904 + q-v2 887,275 + q-v3 892,670 + q-v4 1,828,919 + three play 2,498,103) <= 10,000,000 (D-031). `pnpm measure:bundle` only reports JS gzip / woff2 (206,788 B / 71,748 B), not model sizes.
 - docs needing update in Iteration 16: `docs/bid-model.md` line 449 got a one-line pin note (5,000,000 -> 10,000,000); `docs/card-play-model.md`, `docs/architecture.md`, `docs/development.md` still do not mention the shipped models or the policy list.
+
+## 17. eval-plays with split-play candidates (Iteration 13)
+Code: `scripts/eval-plays.ts` (tests in `tests/unit/scripts/eval-plays.test.ts`). Output for any candidate other than `split-play-v1` / `single-play-v1` is byte-identical to before (pinned as a literal for `plan-play-v2`, 20 games, timing masked).
+
+Output line shapes (per cell; the decision-ms column is last):
+```
+preset: argentina-fidepo  players: 6  games: 1000  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  <r> %      <p>             —                         —                         <p50> / <p95>
+tree-bid-v3+split-play-v1 <r> %      <p>             <+d> pp [<+lo>, <+hi>]    <+d> [<+lo>, <+hi>]       <p50> / <p95>
+trump hands: points/seat/hand diff (95% CI) +0.19 [-0.02, +0.39]
+no-trump hands: points/seat/hand diff (95% CI) +0.67 [-0.13, +1.46]
+<blank>
+```
+- Regime lines (candidate split-play-v1 or single-play-v1 only) follow the candidate row; two decimals, signed; mean +/- 1.96*sd/sqrt(g) over games of (candidate - baseline), where each game's value is the mean over its hands of that regime (by `HandResult.trumpSuit`) of the points per seat per hand. They are computed over the games in which both sides had a hand of the regime.
+- Name column width is 26, or one more than the longest composite name (`tree-bid-v3+single-play-v1` is 26 chars; header and rows use the same width). Names under 26 chars are unchanged.
+- Verdict (last line(s), after the blank line; `[bid: tree-bid-v3]` tag when `--bid` is not `tree-bid-v1`):
+  - `--baseline plan-play-v1 --candidate split-play-v1`, all four counts ran: `gate: met (FR-2041) [bid: tree-bid-v3]` or `gate: not met (FR-2041; failing: 3p, 4p) [bid: tree-bid-v3]`; criterion unchanged (every count: points-diff CI low > 0 and made-bid diff mean >= 0). Note `(FR-2041)` is inside the line.
+  - any `--players`/`--preset` subset: `gate: not evaluated (partial run) [bid: tree-bid-v3]`.
+  - any pair containing `single-play-v1` (baseline or candidate): no gate line at all (stdout ends after the last cell's blank line) (D-033).
+  - `plan-play-v1` vs `plan-play-v2`: `FR-1906` as before; default pair: `FR-1751` + `FR-1753` as before.
+- `parseSixPlayerP95(text): number | null` is exported from `scripts/eval-plays.ts`: p95 (ms, number) of the last row (candidate) of the `preset: argentina-fidepo  players: 6 ` block, column `decision ms p50/p95`; `null` when the block or row is missing (D-032). Iteration 15's test imports it from `@/scripts/eval-plays`.
+- Measured wall times (this machine, tree-bid-v3, plan-play-v1 vs split-play-v1, 20 games): 3p 20 s, 4p 14 s, 5p 10 s, 6p 16 s (each includes about 1 s start-up). Extrapolated to 1,000 games: 3p ~16 min, 4p ~11 min, 5p ~8 min, 6p ~13 min; whole gate about 50 min to 1 h (spec 19 saw about 1 h per count; plan for up to 4 h as a margin). Single-vs-split (both cheap policies, 20 games): 4p 7 s -> about 5 min per 1,000 games, about 15-20 min in total. Samples are small and noisy.
+- Iteration 14 commands (each its own process, from the repo root, output to a log AND the evidence file, run in the background, one process per player count so a crash loses at most one count):
+```
+for n in 3 4 5 6; do pnpm eval-plays --preset argentina-fidepo --players $n --games 1000 --seed-prefix eval-plays --bid tree-bid-v3 --baseline plan-play-v1 --candidate split-play-v1 > <scratch>/gate-${n}p.txt; done
+for n in 3 4 5 6; do pnpm eval-plays --preset argentina-fidepo --players $n --games 1000 --seed-prefix eval-plays --bid tree-bid-v3 --baseline single-play-v1 --candidate split-play-v1 > <scratch>/ablation-${n}p.txt; done
+```
+  A per-count run prints `gate: not evaluated (partial run)`, so `gate.txt` cannot be the concatenation. Because the gate line needs all four counts in ONE process, the durable recipe is: run the four per-count processes (independent evidence, also gives the 6-player decision time), then run the single 4-count command (`--players` omitted, add `--preset argentina-fidepo`) to produce `gate.txt` with the one `gate:` line (about 1 h). Cell results are deterministic (seed `eval-plays-<i>`), so both agree except timing columns. `--games 1000` and `--seed-prefix eval-plays` are the spec's required values (FR-2041, FR-2042).

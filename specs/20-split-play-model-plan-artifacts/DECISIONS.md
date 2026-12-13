@@ -180,3 +180,22 @@ Context: spec 20 NFR-2002 supersedes spec 18's total cap (operator-approved). Bu
 Decision: the check is the sum of `src/players/models/*.json` <= 10,000,000 (done by command, not a new test); the doc line got a one-line note. Per-file cap stays 1,500,000 for play models (tested).
 Rejected: editing other docs now.
 Consequences: wider docs edits wait for Iteration 16.
+
+## D-032: Where the 6-player decision time lives (Iteration 13, resolves R-035)
+Context: spec 20 FR-2044/NFR-2001 name "the 6-player decision-time line" of `gate.txt` without defining it.
+Decision: it is the candidate row (last row of the table, i.e. `tree-bid-v3+split-play-v1`) of the block that starts `preset: argentina-fidepo  players: 6 `, column `decision ms p50/p95`; the p95 is the number after the slash, e.g. `tree-bid-v3+split-play-v1 ...  0.12 / 1.85` -> 1.85. `parseSixPlayerP95(text)` in `scripts/eval-plays.ts` returns it as a number or `null` when the block is absent (partial or empty file); it reads the row 3 lines below the block header.
+Rejected: a separate printed summary line (changes output for the spec's command); the baseline row (NFR-2001 is about `split-play-v1`).
+Consequences: Iteration 15 must treat `null` as "no evidence" (do not seat). A wording change of the table breaks the parser (its test pins the shape).
+
+## D-033: Gate line rules for the new candidates (Iteration 13)
+Context: FR-2041 gives the criterion and text for split vs `plan-play-v1`; FR-2042 says the single-play pair is report-only; the prior code printed `FR-1906` for any non-default pair.
+Decision: candidate `split-play-v1` with any non-ablation baseline except `single-play-v1` prints `FR-2041`; a pair containing `single-play-v1` (as baseline or candidate) prints no gate line (stdout has no trailing verdict); the criterion (points-diff CI low > 0, made-bid diff mean >= 0, all of 3/4/5/6) is the existing one, which matches FR-2041 word for word. Regime lines are printed whenever the candidate is `split-play-v1` or `single-play-v1`.
+Rejected: gating `single-play-v1` candidates (spec: its result never changes seating).
+Consequences: `split-play-v1` vs `split-play-v1` prints `not met (FR-2041; ...)` for the synthetic check.
+
+## D-034: Regime lines use two decimals; name column widens for 26-char names (Iteration 13)
+Context: points per seat per hand differences are around 0.1-1; one decimal (as the per-game columns) would hide them. `tree-bid-v3+single-play-v1` is 26 characters, so `padEnd(26)` glued the name to the made-bid rate.
+Decision: regime lines print two decimals; the name column is `max(26, longest name + 1)` for header and rows (unchanged for all other names).
+Rejected: widening the column for everyone (changes existing output).
+Consequences: none for other candidates.
+
