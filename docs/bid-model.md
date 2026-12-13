@@ -446,6 +446,6 @@ The experiment shows that a second self-play round, two heads and six extra trum
 - **Small offline margin and a one-run evaluation.** The offline gain is 0.4 %; the gate was run once with the default seed prefix, so a different prefix would give somewhat different intervals.
 - **One scoring rule, one deck, one preset.** `bonus-plus-tricks` with bonus 10 (the constant is in the strategy) and the `french-52` deck; a Spanish-deck card throws `UnsupportedDeckError`. Other presets keep `random`.
 - **One play policy.** Valid only as `tree-bid-v4+plan-play-v1`; with another card play it must be retrained, and `eval-bids-q` reports a `play-policy mismatch`.
-- **Size caps.** A model file is limited to 2,000,000 bytes and all bundled models to 5,000,000. Only 4 of 144 grid pairs fit, so larger ensembles were never tried.
+- **Size caps.** A model file is limited to 2,000,000 bytes and all bundled models to 5,000,000 (raised to 10,000,000 by spec 20, D-031). Only 4 of 144 grid pairs fit, so larger ensembles were never tried.
 - **Training cost.** 7 h 41 min and 19 GB for one training session, about 14 h with data generation. Fine for a rare retraining, expensive for experiments.
 - **A fixed extractor rule.** `q4-extract` drops rows with `natural` play mode. A future strategy that records that mode for its own bids would be dropped by design.

@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 11)
+# CONTEXT: spec 20 split-play-model (state after Iteration 12)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -12,7 +12,8 @@
 - Iteration 9 done: TS play model loader and `split-play-v1` / `single-play-v1` policy factories (NOT registered), see section 13.
 - Iteration 10 done: end-to-end pipeline smoke (`scripts/smoke-play-pipeline.sh` + opt-in vitest), see section 14.
 - Iteration 11 done: the three real models are trained on the four full runs (not committed, in `.data/`), see section 15. Iteration 12 exports them.
-- Not yet built: registry entries (Iter 12), eval-plays gate, seating.
+- Iteration 12 done: models exported and committed, `split-play-v1` / `single-play-v1` registered and pinned, see section 16.
+- Not yet built: eval-plays gate (Iter 13), seating (Iter 15).
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -35,7 +36,7 @@ Generator, all under `scripts/datagen/`:
 
 ## 3. Public interfaces
 - Play policy name `plan-play-v1-explore`, factory `createPlanPlayExplorePolicy()`, constant `EXPLORE_PLAY_PERCENT = 10` (all in `src/players/policies/plan-play-explore.ts`). Behavior: no legal move throws; one legal move returns it, no rng read; L >= 2: one `rng.int(0,99)`; if < 10 one `rng.int(0, L-1)` and that move; else `planPlayPolicy.choose(view, moves, rng, knowledge)` (its rng reads follow the single draw).
-- `PLAY_POLICY_NAMES` (so far) = `['to-bid-v1','plan-play-v1','plan-play-v2','plan-play-v1-explore']`; `getStrategy('tree-bid-v3+plan-play-v1-explore')` resolves; `STRATEGY_NAMES` unchanged.
+- `PLAY_POLICY_NAMES` = `['to-bid-v1','plan-play-v1','plan-play-v2','plan-play-v1-explore','split-play-v1','single-play-v1']` (Iteration 12, D-030); `getStrategy('tree-bid-v3+plan-play-v1-explore')` resolves; `STRATEGY_NAMES` unchanged.
 - rng-copy rule for comparisons with `plan-play-v1` (D-005): the copy of the rng state is taken AFTER the explore draw, for both the non-explore equality check and the 5-10% statistic.
 - `RECORD_MODES = ['all','bids','plays']`; `type RecordMode = 'all' | 'bids' | 'plays'`.
 - Error text (stderr, exit 1, nothing written): `generate-data: --record must be all, bids or plays`.
@@ -61,8 +62,8 @@ Generator, all under `scripts/datagen/`:
 ## 6. Known gaps
 - Datasets are complete (Iteration 11 validate: all four OK). VC-2003 is WAIVED for play1-6p (made-bid 72.0 %), D-029; see `evaluation/data-play1.md`.
 - Everything not listed as done in section 1.
-- `split-play-v1` and `single-play-v1` exist only as factories; `registry.ts` is untouched (Iteration 12 loads the real model JSON and appends the names).
-- The real models and the real fixtures `play-features.json` / `play-split-predictions.json` do not exist yet (Iteration 12 runs the real export, see section 12); only the synthetic ones are committed.
+- (resolved Iteration 12) the two policies are registered.
+- (resolved Iteration 12) real models and fixtures are committed.
 - (resolved Iteration 11) `play-train` now ran on all four runs.
 - `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); a test pinning that `createGame` never seats it comes in a later iteration (VC-2022).
 - A 3-player, 2-game random-strategy plays run yields 1938 decision rows (969 per game); the made-bid rate there (17.6%) is not meaningful for FR-2003 (random strategies).
@@ -161,3 +162,12 @@ Files: `scripts/smoke-play-pipeline.sh` (new, executable), `tests/unit/pipeline/
 - Wall: generation 4,139 s elapsed (concurrent; 3p 4139, 4p 2892, 5p 1962, 6p 1439), extract 131.7 s (`--workers 8`), train 560 s (6.75 GB peak). Total about 1.34 h vs the 24 h limit.
 - VC-2003: 3p/4p/5p PASS (49.4/59.3/66.5 %), 6p WAIVED (72.0 %, D-029).
 - Full detail: `evaluation/training-report.md`, `evaluation/data-play1.md`.
+
+## 16. Shipped models, registry and pins (Iteration 12)
+- Real export (from `ml/bid-model`): `uv run bid-model play-export --model <repo>/.data/models/play1 --out-dir ../../src/players/models --datasets /Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/datasets --fixture ../../tests/fixtures/play-split-predictions.json --features-fixture ../../tests/fixtures/play-features.json` (9 s; max |walker - scikit-learn| 0; 10,000-row self-check OK; no refusal).
+- Shipped files (bytes, sha256): `src/players/models/play-trump-v1.json` 831,989 `ef31ee7147abd32a6f6714db0715a2961ddd00d9b77676a6750ce2957396488c`; `play-notrump-v1.json` 833,611 `589cfa52b73f2aac67921f1fc6cae6645b71947f629a141d8831cb7e5f9b4123`; `play-single-v1.json` 832,503 `24cbcb7b20431a87ab9c4165cefd0da06a22a5c919b644b815f78a697dea2536`.
+- Fixtures: `tests/fixtures/play-features.json` 2,002,591 B (10,407 rows, 2,639 decisions; 3p 490, 4p 614, 5p 723, 6p 812; 1,194 no-trump; below the ~3 MB guideline), `tests/fixtures/play-split-predictions.json` 228,590 B (300 cases). Both are in `.prettierignore` (Iteration 8).
+- Registry (`src/players/registry.ts`): `split-play-v1` = `createSplitPlayPolicy({trump: parsePlayModel(trumpJson), notrump: parsePlayModel(notrumpJson)})`, `single-play-v1` = `createSinglePlayPolicy({single: ...})`, appended after `plan-play-v1-explore`. `STRATEGY_NAMES` unchanged. Seating unchanged: `src/service/game-service.ts` line 197 still seats `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
+- Tests: new `tests/unit/players/play-models-shipped.test.ts` (sha256 pins and policy names, size cap and load, VC-2004 recompute of every fixture row, predictPlay vs fixture, registered policies = fixture argmax); `frozen-models.test.ts` also pins the three model hashes; the `PLAY_POLICY_NAMES` assertions in `registry.test.ts`, `plan-play.test.ts`, `to-bid-composition.test.ts` list six names.
+- Bundled model total: 6,393,871 B (bid-tree-v1 286,904 + q-v2 887,275 + q-v3 892,670 + q-v4 1,828,919 + three play 2,498,103) <= 10,000,000 (D-031). `pnpm measure:bundle` only reports JS gzip / woff2 (206,788 B / 71,748 B), not model sizes.
+- docs needing update in Iteration 16: `docs/bid-model.md` line 449 got a one-line pin note (5,000,000 -> 10,000,000); `docs/card-play-model.md`, `docs/architecture.md`, `docs/development.md` still do not mention the shipped models or the policy list.

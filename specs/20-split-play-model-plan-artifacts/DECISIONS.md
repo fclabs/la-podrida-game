@@ -168,3 +168,15 @@ Context: validate on the four runs passes (status OK, `record: plays`, 10,000 ga
 Decision: operator waived the upper bound for play1-6p only. It is recorded as WAIVED (never PASS); 3p, 4p, 5p remain PASS. No regeneration, no recipe change; training proceeded on all four runs.
 Rejected: regenerating 6p with other settings (recipe change); training on 3p-5p only.
 Consequences: the iteration record, `evaluation/data-play1.md` and later reports (cost.md, Iteration 16 docs) must say "WAIVED" for VC-2003.
+
+## D-030: Six-name PLAY_POLICY_NAMES; "three appended names" read as two (Iteration 12)
+Context: VC-2021 / BR-2007 say "the three appended names", but only `split-play-v1` and `single-play-v1` are new relative to the registry (`plan-play-v1-explore` was added in Iteration 2).
+Decision: `PLAY_POLICY_NAMES` is exactly the six-name list of FR-2000; the new names are appended after `plan-play-v1-explore`.
+Rejected: inventing a third name.
+Consequences: the assertions in `registry.test.ts`, `plan-play.test.ts`, `to-bid-composition.test.ts` list six names.
+
+## D-031: Bundled model cap 5,000,000 -> 10,000,000 bytes (Iteration 12)
+Context: spec 20 NFR-2002 supersedes spec 18's total cap (operator-approved). Bundled models now total 6,393,871 bytes. No test pinned 5,000,000; one doc line (`docs/bid-model.md` 449) did.
+Decision: the check is the sum of `src/players/models/*.json` <= 10,000,000 (done by command, not a new test); the doc line got a one-line note. Per-file cap stays 1,500,000 for play models (tested).
+Rejected: editing other docs now.
+Consequences: wider docs edits wait for Iteration 16.

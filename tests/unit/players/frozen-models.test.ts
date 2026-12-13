@@ -26,11 +26,18 @@ const FILE_HASHES: Record<string, string> = {
     '9321b27527b8ff3e9fc130df8172f0b0d495516843f54a849da26286d4853588',
   'tests/fixtures/bid-features.json':
     '67e87044a028d57d2be419e4ff2870745f61728e30b12e046334b1e645f107b4',
+  // Spec 20 (BR-2001): the released play models are frozen too.
+  'src/players/models/play-trump-v1.json':
+    'ef31ee7147abd32a6f6714db0715a2961ddd00d9b77676a6750ce2957396488c',
+  'src/players/models/play-notrump-v1.json':
+    '589cfa52b73f2aac67921f1fc6cae6645b71947f629a141d8831cb7e5f9b4123',
+  'src/players/models/play-single-v1.json':
+    '24cbcb7b20431a87ab9c4165cefd0da06a22a5c919b644b815f78a697dea2536',
 };
 
 const sha256 = (data: Buffer | string): string => createHash('sha256').update(data).digest('hex');
 
-describe('frozen v1-v3 files', () => {
+describe('frozen v1-v3 and play-v1 files', () => {
   for (const [path, hash] of Object.entries(FILE_HASHES)) {
     it(`${path} is byte-identical`, () => {
       expect(sha256(readFileSync(path))).toBe(hash);
