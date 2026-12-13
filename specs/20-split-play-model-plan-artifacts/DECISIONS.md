@@ -162,3 +162,9 @@ Context: `bid-model-governance.test.ts` (VC-1566) failed at HEAD: `scripts/make-
 Decision: add that one script to `DATA_DIR_ALLOWED` in the test (it is developer tooling, not app code; the ML/python and `ml/` checks still apply to it).
 Rejected: editing the script's path strings (the path is the point of the script); excluding all `scripts/` from the scan.
 Consequences: any other script naming `.data/` still fails the scan.
+
+## D-029: VC-2003 made-bid-rate upper bound waived for play1-6p (Iteration 11)
+Context: validate on the four runs passes (status OK, `record: plays`, 10,000 games each) but the made-bid rates are 49.4 / 59.3 / 66.5 / 72.0 % for 3/4/5/6 players under `tree-bid-v3+plan-play-v1-explore`; the 6p rate is above FR-2003's 30-70 % band. The rate rises with player count.
+Decision: operator waived the upper bound for play1-6p only. It is recorded as WAIVED (never PASS); 3p, 4p, 5p remain PASS. No regeneration, no recipe change; training proceeded on all four runs.
+Rejected: regenerating 6p with other settings (recipe change); training on 3p-5p only.
+Consequences: the iteration record, `evaluation/data-play1.md` and later reports (cost.md, Iteration 16 docs) must say "WAIVED" for VC-2003.

@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 10)
+# CONTEXT: spec 20 split-play-model (state after Iteration 11)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -11,6 +11,7 @@
 - Iteration 8 done: `play-export` (tree JSON, parity self-check, fixtures), see section 12.
 - Iteration 9 done: TS play model loader and `split-play-v1` / `single-play-v1` policy factories (NOT registered), see section 13.
 - Iteration 10 done: end-to-end pipeline smoke (`scripts/smoke-play-pipeline.sh` + opt-in vitest), see section 14.
+- Iteration 11 done: the three real models are trained on the four full runs (not committed, in `.data/`), see section 15. Iteration 12 exports them.
 - Not yet built: registry entries (Iter 12), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
@@ -58,11 +59,11 @@ Generator, all under `scripts/datagen/`:
 - Use the scratchpad `/private/tmp/claude-501/s/046201403087/scratchpad` for temp dirs.
 
 ## 6. Known gaps
-- datasets complete? see `evaluation/data-recipe.md` (complete only when all four `validate` calls pass).
+- Datasets are complete (Iteration 11 validate: all four OK). VC-2003 is WAIVED for play1-6p (made-bid 72.0 %), D-029; see `evaluation/data-play1.md`.
 - Everything not listed as done in section 1.
 - `split-play-v1` and `single-play-v1` exist only as factories; `registry.ts` is untouched (Iteration 12 loads the real model JSON and appends the names).
 - The real models and the real fixtures `play-features.json` / `play-split-predictions.json` do not exist yet (Iteration 12 runs the real export, see section 12); only the synthetic ones are committed.
-- `play-train` was run for real only on `play1-3p` (not all four runs); Iteration 11 trains on all.
+- (resolved Iteration 11) `play-train` now ran on all four runs.
 - `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); a test pinning that `createGame` never seats it comes in a later iteration (VC-2022).
 - A 3-player, 2-game random-strategy plays run yields 1938 decision rows (969 per game); the made-bid rate there (17.6%) is not meaningful for FR-2003 (random strategies).
 
@@ -152,3 +153,11 @@ Files: `scripts/smoke-play-pipeline.sh` (new, executable), `tests/unit/pipeline/
 - The `eval-plays --candidate split-play-v1` leg of VC-2027 is NOT here (D-026): Iteration 13.
 - Smoke data (20 games): 5,629 kept rows (trump 3,043, no_trump 2,586); with 20 trees the trump model's test MSE is above its baseline (a warning, tolerated by `--smoke`).
 - Repository still has NO shipped play model: `src/players/models/play-*-v1.json` absent (checked at commit).
+
+## 15. Trained models and offline numbers (Iteration 11)
+- Features (play-extract output): `/Users/fede/orca/workspaces/la-podrida-game/featherduster/.data/features/play1/` (40 Parquet files, 109 MB, 8,250,839 kept rows: trump 3,679,300, no_trump 4,571,539; splits 6,615,070 / 827,294 / 808,475). Models: `/Users/fede/orca/workspaces/la-podrida-game/featherduster/.data/models/play1/` (`trump.joblib`, `notrump.joblib`, `single.joblib`, `report.json`). Both git-ignored (`.data`), NOT committed. `report.json` `run_ids` = play1-3p..6p, so `play-export --model <that dir> --out-dir <dir> --datasets /Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/datasets` needs no `--run-id`.
+- Chosen cell for all three: max_iter 400, max_leaf_nodes 31; estimated JSON 835,879 (trump), 837,501 (notrump), 836,392 (single) bytes, all <= 1,500,000.
+- Test MSE vs state-only baseline: trump 17.152 vs 18.838; notrump 16.634 vs 17.850; single 16.945 vs 18.323. All below baseline: all three PASS the export condition (FR-2022), none refused.
+- Wall: generation 4,139 s elapsed (concurrent; 3p 4139, 4p 2892, 5p 1962, 6p 1439), extract 131.7 s (`--workers 8`), train 560 s (6.75 GB peak). Total about 1.34 h vs the 24 h limit.
+- VC-2003: 3p/4p/5p PASS (49.4/59.3/66.5 %), 6p WAIVED (72.0 %, D-029).
+- Full detail: `evaluation/training-report.md`, `evaluation/data-play1.md`.
