@@ -68,7 +68,7 @@ The mix is what makes learning possible. If every seat tried to win every trick,
 
 ### 2.2 The dataset
 
-A dataset is made with `pnpm generate-data` (see `development.md` §19), with the new `--record bids` mode that writes only bid rows (105, 108, 105 and 102 per game for 3, 4, 5 and 6 players), each with how many tricks the seat took in that hand, and a `play_mode` column telling `natural` from `to-bid`. The shipped model learned from 1,000,000 games, 250,000 for each of 3, 4, 5 and 6 players, every seat playing `baseline-v1` in `argentina-fidepo`:
+A dataset is made with `pnpm generate-data` (see `development.md` §19), with the new `--record bids` mode (the generator also has `--record plays`, which writes only card plays for the card-play model, [`card-play-model.md`](./card-play-model.md) §9.2) that writes only bid rows (105, 108, 105 and 102 per game for 3, 4, 5 and 6 players), each with how many tricks the seat took in that hand, and a `play_mode` column telling `natural` from `to-bid`. The shipped model learned from 1,000,000 games, 250,000 for each of 3, 4, 5 and 6 players, every seat playing `baseline-v1` in `argentina-fidepo`:
 
 | Run | Games | Bid rows | Size |
 |---|---|---|---|
@@ -221,7 +221,7 @@ The model file holds the tree (arrays indexed by node, as in scikit-learn: for a
 
 - **Trained on `natural` play.** The data shows the tricks a seat takes when it tries to win every trick. The AI plays to its bid, so the model slightly over-predicts. The calibration offsets only correct rounding and regression to the mean _inside_ the `natural` data; they cannot correct this shift. The head-to-head evaluation (§3.2) is the only real check on it.
 - **One preset, one deck.** Trained and measured only on `argentina-fidepo` with the French 52-card deck. Other presets keep `random`; a Spanish-deck card throws `UnsupportedDeckError`.
-- **Card play is not learned.** Only the bid is learned. The plain `tree-bid-v1` play rule does not count cards or remember who is void; composites with `plan-play-v1` such as `tree-bid-v3+plan-play-v1` do (see [`card-play-model.md`](./card-play-model.md)).
+- **Card play is not learned.** Only the bid is learned (a learned card-play policy, `split-play-v1`, was built and not seated; see [`card-play-model.md`](./card-play-model.md) §9). The plain `tree-bid-v1` play rule does not count cards or remember who is void; composites with `plan-play-v1` such as `tree-bid-v3+plan-play-v1` do (see [`card-play-model.md`](./card-play-model.md)).
 - **One tree.** No exploration, no retraining on the model's own games, no boosted trees or neural networks. Those are later steps. About 80 % of the generated `natural` rows were not used by the first training.
 - **The three-player dataset is below the intended band.** 29.8 % of 3-player bids were made by `baseline-v1`, just under the 30 % target; it is stable across runs and did not stop the work.
 - **Numbers depend on the machine.** All timings come from one 10-core laptop, partly loaded by other work.
@@ -233,7 +233,7 @@ The model file holds the tree (arrays indexed by node, as in scikit-learn: for a
 | `uv: command not found` | Install `uv`. The Python tests and the end-to-end test need it; CI for the app does not (the end-to-end test is skipped unless `BID_MODEL_E2E=1`). |
 | `uv sync` wants another Python | The project needs Python 3.14 (`>=3.14,<3.15`, scikit-learn `~=1.7.0`). `uv` downloads it by itself; if it cannot, install 3.14 and point `uv` at it. |
 | `bid-model: …` and exit 1 | Read the line: a missing run, a manifest of another schema version, a shard whose SHA-256 does not match, or a model that failed its checks. `extract` writes nothing when a hash fails. |
-| `generate-data: run "<id>" was written by schema <s>/generator <g>; this build needs 2/3` | The run is from an older generator, so it plays other rules. Nothing migrates it: regenerate under a new id. |
+| `generate-data: run "<id>" was written by schema <s>/generator <g>; this build needs 2/4` | The run is from an older generator, so it plays other rules. Nothing migrates it: regenerate under a new id. |
 | `generate-data: run "<id>" has a different record` | You are resuming a run with another `--record` than it was started with. Use the original flag or a new run id. |
 | A run was killed | Run the same command again; completed shards are skipped. Use one run id for the whole run: a different id plays different games. |
 | `train` exits 1 and writes `train-failed.txt` | The tree did not beat the best baseline by the required margin. Do not use that output; see §4.4 for what to try next. |
@@ -446,6 +446,6 @@ The experiment shows that a second self-play round, two heads and six extra trum
 - **Small offline margin and a one-run evaluation.** The offline gain is 0.4 %; the gate was run once with the default seed prefix, so a different prefix would give somewhat different intervals.
 - **One scoring rule, one deck, one preset.** `bonus-plus-tricks` with bonus 10 (the constant is in the strategy) and the `french-52` deck; a Spanish-deck card throws `UnsupportedDeckError`. Other presets keep `random`.
 - **One play policy.** Valid only as `tree-bid-v4+plan-play-v1`; with another card play it must be retrained, and `eval-bids-q` reports a `play-policy mismatch`.
-- **Size caps.** A model file is limited to 2,000,000 bytes and all bundled models to 5,000,000 (raised to 10,000,000 by spec 20, D-031). Only 4 of 144 grid pairs fit, so larger ensembles were never tried.
+- **Size caps.** A model file is limited to 2,000,000 bytes and all bundled models to 5,000,000 (since raised to 10,000,000 bytes to make room for the card-play models, [`card-play-model.md`](./card-play-model.md) §9). Only 4 of 144 grid pairs fit, so larger ensembles were never tried.
 - **Training cost.** 7 h 41 min and 19 GB for one training session, about 14 h with data generation. Fine for a rare retraining, expensive for experiments.
 - **A fixed extractor rule.** `q4-extract` drops rows with `natural` play mode. A future strategy that records that mode for its own bids would be dropped by design.

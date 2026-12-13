@@ -502,7 +502,7 @@ The default preset plays three hands without trump and lets a void seat play any
 - **Hands per game** with the French deck are 35, 27, 21 and 17 for 3, 4, 5 and 6 players (`2·max + 1`, with `max` 17, 13, 10 and 8). A 3-player game takes 1074 moves (`N × hands + N × Σ cards`), which is why the `runAiLoop` default `maxMoves` is `1200` (§12.8) and the simulation suite takes longer than it used to (§12.5).
 - **Effect on the deploy smoke test.** The human's first decision is now a 1-card bid, and when the human is also the dealer the restriction can leave a single legal bid. The `conflict` step of `pnpm smoke` (§20) needs two different legal moves to provoke a version conflict, so when only one exists it sends that same move twice at once (different request ids, same version): one answers 200 and the other 409 with an update, which still proves one winner and one conflict.
 - **Display.** The table shows `Sin triunfo` where the trump card sits for a hand in progress with `trumpCard === null` (§17.6), and the Spanish rules dialog states the sequence, the free void play and the no-trump max hands. Presets keep the display name `Argentina (F.I.DE.PO.)` although the rules are no longer the F.I.DE.PO. table.
-- **Data generation** records the new hands (null `trump_card`, `GENERATOR_VERSION` `2` at the time, `3` today; §19) and the simulation ledger accepts a null trump (§12.6).
+- **Data generation** records the new hands (null `trump_card`, `GENERATOR_VERSION` `2` at the time, `4` today; §19) and the simulation ledger accepts a null trump (§12.6).
 
 ---
 
@@ -680,8 +680,10 @@ Import from each module directly (`import { runAiLoop } from '@/src/service/ai-l
 | `@/src/players/features/bid-features`, `@/src/players/models/bid-tree-model` | `bidFeatures`, `FEATURES_VERSION`, `parseBidTreeModel`, `walkTree` | The 29 bid features and the model loader. `bid-tree-v1.json` is the committed model. |
 | `@/src/players/strategies/random` | `randomStrategy` | Name `'random'`; one draw `rng.int(0, moves.length − 1)` over all legal moves. Never reads the view. |
 | `@/src/players/policies/to-bid`, `@/src/players/policies/plan-play` | `toBidPolicy` (`to-bid-v1`), `chooseToBidCard`, `cardStrength`; `planPlayPolicy` (`plan-play-v1`), `ROLLOUT_WORK`, `rolloutBudget`, `scoreCandidates` | The card-play policies (`PlayPolicy`): the play-to-the-bid rule and the rollout planner ([`card-play-model.md`](./card-play-model.md)). |
+| `@/src/players/policies/plan-play-explore` | `createPlanPlayExplorePolicy`, `EXPLORE_PLAY_PERCENT` (10) | `plan-play-v1-explore`: `plan-play-v1`, except that one decision in ten with at least two legal cards plays a uniform random legal card. Training-data generator only; never seated ([`card-play-model.md`](./card-play-model.md) §9.2). |
+| `@/src/players/policies/split-play`, `@/src/players/models/play-model`, `@/src/players/features/play-features` | `createSplitPlayPolicy`, `createSinglePlayPolicy`; `parsePlayModel`, `predictPlay`, `PlayModelError`; `playFeatures`, `PLAY_FEATURE_NAMES` (29), `PlayInput`, `playInputFromView` | The learned card-play policies `split-play-v1` and `single-play-v1`, their model loader (validates structure like `parseBidQModel`) and the per-card features shared with the Python side (§23, [`card-play-model.md`](./card-play-model.md) §9). Registered, not seated. |
 | `@/src/players/tracking` | `track`, `sampleDeal`, types `Tracker`, `Deal` | Card tracker and consistent-deal sampler used by `plan-play-v1`. |
-| `@/src/players/registry` | `STRATEGY_NAMES`, `PLAY_POLICY_NAMES`, `UnknownStrategyError`, `getStrategy(name)`, `getPlayPolicy(name)`, `createPlayers(seats)` | Strategy lookup by name (`STRATEGY_NAMES` is `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; `PLAY_POLICY_NAMES` is `to-bid-v1`, `plan-play-v1`; `undefined` or `''` → `randomStrategy`; `<bid>+<play>` such as `tree-bid-v1+plan-play-v1` → a composite named by that string, cached per name; unknown or malformed → `UnknownStrategyError`, message `Unknown AI strategy "<name>" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1, tree-bid-v1-explore, tree-bid-v2, tree-bid-v2-explore, tree-bid-v3, tree-bid-v3-explore, tree-bid-v4)`), and one `Player` per seat of a game. |
+| `@/src/players/registry` | `STRATEGY_NAMES`, `PLAY_POLICY_NAMES`, `UnknownStrategyError`, `getStrategy(name)`, `getPlayPolicy(name)`, `createPlayers(seats)` | Strategy lookup by name (`STRATEGY_NAMES` is `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; `PLAY_POLICY_NAMES` is `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`; `undefined` or `''` → `randomStrategy`; `<bid>+<play>` such as `tree-bid-v1+plan-play-v1` → a composite named by that string, cached per name; unknown or malformed → `UnknownStrategyError`, message `Unknown AI strategy "<name>" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1, tree-bid-v1-explore, tree-bid-v2, tree-bid-v2-explore, tree-bid-v3, tree-bid-v3-explore, tree-bid-v4)`), and one `Player` per seat of a game. |
 | `@/src/service/player-view` | `buildPlayerView(state, seat \| 'spectator')` | The only builder of a `PlayerView`: table view + `scoreboard`, plus `finalRanking` only at game over. |
 | `@/src/service/ai-loop` | `runAiLoop(state, players, options?)`, `AiLoopLimitError`, types `AiLoopOptions`, `AiLoopResult` | Plays turns until a human must act or the game ends. |
 | `scripts/simulate.ts` | – (a script) | `pnpm simulate`: plays a batch of all-AI games and prints a summary (§12.4). |
@@ -926,9 +928,10 @@ Test helpers: a stub view needs `{ … } as unknown as PlayerView`; wrap a stub 
 
 ```sh
 pnpm eval-plays [--preset argentina-fidepo|spain-ludoteka] [--players 3..6] [--games <g>] [--seed-prefix <p>]
+                [--bid <strategy>] [--baseline <play policy>] [--candidate <play policy>]
 ```
 
-Plays the same `g` seeded games with every seat on the baseline composite (`tree-bid-v1+to-bid-v1`, or `random+to-bid-v1` for `spain-ludoteka`) and on the `plan-play-v1` composite, then prints made-bid rate, average points, the paired difference with a 95 % interval and the p50/p95 decision time of the play policy. Defaults: both presets, 3 to 6 players, 1,000 games, prefix `eval-plays` (about 50 minutes). It ends with a `gate:` line (met only when all four `argentina-fidepo` player counts ran and each shows a points improvement and no made-bid loss). Invalid arguments print one `eval-plays: ...` line to stderr, nothing to stdout, and exit 1. Reading the output, the cost of the policy and the results are in [`card-play-model.md`](./card-play-model.md) §2.2 and §4. The paired-difference code is shared with `pnpm eval-bids`; the timing column is the only non-deterministic part of the output. The tests are in `tests/unit/scripts/eval-plays.test.ts`.
+Plays the same `g` seeded games with every seat on the baseline composite (`tree-bid-v1+to-bid-v1`, or `random+to-bid-v1` for `spain-ludoteka`) and on the `plan-play-v1` composite, then prints made-bid rate, average points, the paired difference with a 95 % interval and the p50/p95 decision time of the play policy. Defaults: both presets, 3 to 6 players, 1,000 games, prefix `eval-plays` (about 50 minutes). It ends with a `gate:` line (met only when all four `argentina-fidepo` player counts ran and each shows a points improvement and no made-bid loss). `--bid` names the bid strategy of the `argentina-fidepo` composites (default `tree-bid-v1`; the seated one is `tree-bid-v3`), and `--baseline` / `--candidate` name the play policies (defaults `to-bid-v1` and `plan-play-v1`). A candidate `split-play-v1` or `single-play-v1` also prints two per-regime lines (hands with trump, hands without), `--baseline plan-play-v1 --candidate split-play-v1` prints the learned-policy gate line, and any pair that includes `single-play-v1` prints no gate line; for example `pnpm eval-plays --preset argentina-fidepo --players 3 --games 20 --bid tree-bid-v3 --baseline plan-play-v1 --candidate split-play-v1` (about 20 s, `card-play-model.md` §9.5). Invalid arguments print one `eval-plays: ...` line to stderr, nothing to stdout, and exit 1. Reading the output, the cost of the policy and the results are in [`card-play-model.md`](./card-play-model.md) §2.2 and §4. The paired-difference code is shared with `pnpm eval-bids`; the timing column is the only non-deterministic part of the output. The tests are in `tests/unit/scripts/eval-plays.test.ts`.
 
 ## 13. Storage
 
@@ -2577,7 +2580,7 @@ Cards and moves are the engine's string ids (`QH`, `bid:3`, `play:QH`), so a row
 
 ```sh
 pnpm generate-data run --run-id <id> [--preset <id>] [--players <n>] [--games <n>]
-                       [--shard-size <n>] [--strategies <list>] [--record all|bids]
+                       [--shard-size <n>] [--strategies <list>] [--record all|bids|plays]
                        [--workers <n>] [--replay-every <n>] [--out <dir>]
 ```
 
@@ -2589,7 +2592,7 @@ pnpm generate-data run --run-id <id> [--preset <id>] [--players <n>] [--games <n
 | `--games` | `1000` | a positive decimal integer |
 | `--shard-size` | `1000` | a positive decimal integer: games per shard |
 | `--strategies` | `random` for every seat | comma-separated strategy names or `<bid>+<play>` composites such as `tree-bid-v2-explore+plan-play-v1`, exactly one per player (`random`, `baseline-v1`, `baseline-v1-tobid`; `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore` and `tree-bid-v4` are also known to the registry) |
-| `--record` | `all` | `all` records every decision; `bids` records only the bid decisions, without the `hidden_*` columns (§19.12) |
+| `--record` | `all` | `all` records every decision; `bids` records only the bid decisions and `plays` only the card plays, both without the `hidden_*` columns (§19.12, §19.13) |
 | `--workers` | `os.availableParallelism()` | a positive decimal integer: how many shards are played at once |
 | `--replay-every` | `100` | a positive decimal integer: game `i` of every shard is replayed and compared when `i` is a multiple of it |
 | `--out` | `.data/datasets` | the directory that holds run directories; the run is written to `<out>/<run-id>/` |
@@ -2607,7 +2610,7 @@ size: 0.9 MB  duration: 2.0 s
 
 `skipped` counts shards a resume left untouched (§19.4). `rows` and `size` cover every complete shard, skipped ones included, and are read from the manifest; `size` is the total bytes of the shard files divided by 1,000,000. `duration` is the wall-clock time of this invocation.
 
-**Exit codes.** `run` exits 0 when every shard is complete and 1 otherwise. A bad command line prints exactly one line to stderr, `generate-data: <problem>`, writes nothing to stdout, creates no file and exits 1. The cases are: no or unknown subcommand, an unknown option or a positional argument, a bad `--run-id`, an unknown preset, `--players` outside the preset's range, a non-integer or zero `--games`, `--shard-size`, `--workers` or `--replay-every`, a `--record` other than `all` or `bids` (`generate-data: --record must be all or bids`), and a `--strategies` list of the wrong length, with an empty item or with an unknown name. When several things are wrong, the first is reported, checking in the order of the table above. `--run-id` may not start with `eval` so that the `eval-*` seed prefix, reserved for evaluating strategies later, can never appear in training data.
+**Exit codes.** `run` exits 0 when every shard is complete and 1 otherwise. A bad command line prints exactly one line to stderr, `generate-data: <problem>`, writes nothing to stdout, creates no file and exits 1. The cases are: no or unknown subcommand, an unknown option or a positional argument, a bad `--run-id`, an unknown preset, `--players` outside the preset's range, a non-integer or zero `--games`, `--shard-size`, `--workers` or `--replay-every`, a `--record` other than `all`, `bids` or `plays` (`generate-data: --record must be all, bids or plays`), and a `--strategies` list of the wrong length, with an empty item or with an unknown name. When several things are wrong, the first is reported, checking in the order of the table above. `--run-id` may not start with `eval` so that the `eval-*` seed prefix, reserved for evaluating strategies later, can never appear in training data.
 
 **Clean output.** As with `pnpm simulate` (§12.4), pnpm prints its own banner lines to stdout; use `pnpm --silent generate-data …` when you pipe or check the output.
 
@@ -2679,7 +2682,7 @@ Resuming works as follows, and it works this way because the shard is the unit o
 generate-data: run "doc-check" has a different shard-size
 ```
 
-`--workers` and `--out` may change freely between runs. The code's `GENERATOR_VERSION` is `3` and its `SCHEMA_VERSION` `2`. A run whose manifest has a lower version of either is refused by `run` and by `validate`, before anything is changed, with `generate-data: run "<id>" was written by schema <s>/generator <g>; this build needs 2/3` (it reads only the two version fields, because an older manifest does not parse against the current schema). It works this way because the version marks the rules the games were played under: a resumed run must not mix games from the old and the new default `argentina-fidepo` in one dataset. The schema version went from 1 to 2 when `decisions` gained `play_mode` and the `bids` variant of the rows appeared; the generator version went from 2 to 3 with the heuristic strategies (their rows differ from older rows). If the run directory exists, is not empty and has no manifest, `run` refuses with `generate-data: run directory "<out>/<id>" exists without a manifest` and changes nothing. An empty existing directory is fine.
+`--workers` and `--out` may change freely between runs. The code's `GENERATOR_VERSION` is `4` and its `SCHEMA_VERSION` `2`. A run whose manifest has a lower version of either is refused by `run` and by `validate`, before anything is changed, with `generate-data: run "<id>" was written by schema <s>/generator <g>; this build needs 2/4` (it reads only the two version fields, because an older manifest does not parse against the current schema). It works this way because the version marks the rules the games were played under: a resumed run must not mix games from the old and the new default `argentina-fidepo` in one dataset. The schema version went from 1 to 2 when `decisions` gained `play_mode` and the `bids` variant of the rows appeared; the generator version went from 2 to 3 with the heuristic strategies (their rows differ from older rows) and from 3 to 4 with the `plays` record mode, with no change to the tables of the other modes. If the run directory exists, is not empty and has no manifest, `run` refuses with `generate-data: run directory "<out>/<id>" exists without a manifest` and changes nothing. An empty existing directory is fine.
 
 To start over, delete the run directory or choose another `--run-id`. Resuming a finished run skips every shard and rewrites `manifest.json` with the same content.
 
@@ -2759,7 +2762,7 @@ The generator is `scripts/generate-data.ts` (the entry point, which dispatches `
 |---|---|
 | `args.ts`, `constants.ts` | Command-line parsing (no I/O, so a usage error cannot create files), defaults and the two version numbers |
 | `schema.ts` | Zod schemas of the three row types and the manifest |
-| `recorder.ts`, `cards.ts` | The strategy wrapper and the transition hook that build a game's decision rows; card helpers for the oracle columns |
+| `recorder.ts`, `cards.ts` | The strategy wrapper and the transition hook that build a game's decision rows (all of them, or only the bids or only the plays according to `--record`); card helpers for the oracle columns |
 | `labels.ts`, `game.ts` | Outcome labels and the `games` and `hands` rows; playing one game with its checks and replay |
 | `sinks.ts`, `manifest.ts`, `shard.ts` | The gzip JSONL writer (temporary file, then rename), the manifest, and playing one shard |
 | `run.ts`, `worker.ts`, `worker-host.ts` | `run`: the parameter guard, the resume plan, and the worker pool; the worker thread entry and its message types |
@@ -2847,6 +2850,15 @@ A hook that must act on one game identifies it by `state.seed` (or `tables.games
 - The mode is part of the manifest's `params`: resuming with another `--record` is refused with `generate-data: run "<id>" has a different record`.
 
 The same seeds give the same rows in either mode for the bids they share: the mode only decides what is written.
+
+### 19.13 The `plays` record mode
+
+`--record plays` is the mode used to build the dataset of the card-play model (§23). It is the counterpart of `bids`: it records only the card plays.
+
+- Rows have `decision_type: "play"` only and **no `hidden_*` columns**. Every other column and every outcome label is as in `all`, in particular `hand_points` (the points the seat finished the hand with, the training target of §23) and `won_this_trick`. `step` is still the index of the decision among all the game's decisions, so the play rows of a hand start at the number of bids of that hand.
+- `validate` expects `n_players × n_plays` decision rows per game (969, 780, 600 and 480 for 3, 4, 5 and 6 players of `argentina-fidepo`), parses rows with the stricter play schema (`PlayDecisionRowSchema`, which rejects hidden columns), compares only play moves in its replay, and prints `record: plays` on its second line.
+- The mode is part of the manifest's `params`: resuming with another `--record` is refused as for `bids`. A game ends in exactly the same state as without recording (§19.5).
+- The made-bid rate printed by `validate` is computed from the `hands` table, so it is available in this mode too.
 
 ---
 
@@ -2958,6 +2970,7 @@ pnpm eval-bids --players 5 --games 20 --model .data/models/toy/bid-tree-toy.json
 | `tests/unit/players/registry.test.ts` | `STRATEGY_NAMES` and that `random` is unchanged |
 | `tests/unit/service/seat-strategy.test.ts` | The seat strategy per preset; a stored game with `random` still plays to the end |
 | `tests/unit/datagen/record-bids.test.ts` | `--record`, `play_mode`, versions, resume guard, `validate` in `bids` mode |
+| `tests/unit/datagen/record-plays.test.ts` | `--record plays`: rows without `hidden_*` columns, resume guard, `validate` in `plays` mode |
 | `tests/unit/scripts/eval-bids.test.ts` | Output format, determinism, usage errors, `--model` (in process, small model, 20 games) |
 | `tests/unit/governance/bid-model-governance.test.ts` | The separation rules of §22.1 |
 | `tests/unit/pipeline/bid-model-smoke.test.ts` | End to end: four generator runs, `extract`, `train --smoke`, `export --smoke`, load, play (about 10 s). **Skipped unless `BID_MODEL_E2E=1`**, because CI has no `uv`. If enabled without `uv`, it fails with an install hint |
@@ -2987,4 +3000,93 @@ cd ../..
 BID_MODEL_E2E=1 pnpm vitest run tests/unit/pipeline
 ```
 
-`uv run ruff format .` fixes formatting. When you change a model or the strategy's speed, also run the benchmark on a quiet machine (it measures wall-clock time): `BID_MODEL_BENCH=1 pnpm vitest run tests/unit/players/tree-bid-v1.test.ts`. The shipped model measured 0.00177 ms per bid (limit 0.2 ms) and 1.019 times the time of `random` over 1,000 five-player games (limit 1.3).
+The card-play pipeline has its own opt-in end-to-end test (§23.4). `uv run ruff format .` fixes formatting. When you change a model or the strategy's speed, also run the benchmark on a quiet machine (it measures wall-clock time): `BID_MODEL_BENCH=1 pnpm vitest run tests/unit/players/tree-bid-v1.test.ts`. The shipped model measured 0.00177 ms per bid (limit 0.2 ms) and 1.019 times the time of `random` over 1,000 five-player games (limit 1.3).
+
+---
+
+## 23. Card-play model pipeline
+
+The learned card-play policies `split-play-v1` and `single-play-v1` ([`card-play-model.md`](./card-play-model.md) §9: what they are, the data, the results and why they are not seated) come from a pipeline that mirrors the bid pipeline of §22: generate data with the TypeScript generator, extract features, train and export in `ml/bid-model`, load the JSON in `src/players`. This section is the developer reference: files, commands, the smoke recipe, tests and size caps.
+
+### 23.1 Layout
+
+```
+scripts/datagen/                              --record plays mode (§19.13); GENERATOR_VERSION 4
+src/players/policies/plan-play-explore.ts     plan-play-v1-explore (data generation only)
+src/players/policies/split-play.ts            createSplitPlayPolicy, createSinglePlayPolicy
+src/players/features/play-features.ts         PLAY_FEATURE_NAMES (29), playFeatures, playInputFromView
+src/players/models/play-model.ts              Zod schema, parsePlayModel, predictPlay
+src/players/models/play-{trump,notrump,single}-v1.json   the shipped models (not hand-edited, not reformatted)
+ml/bid-model/src/bid_model/play_features.py   the same 29 features in Python
+ml/bid-model/src/bid_model/play_extract.py    play-extract
+ml/bid-model/src/bid_model/play_model.py      play-train
+ml/bid-model/src/bid_model/play_export.py     play-export
+scripts/make-play-feature-seed.ts             scratch seed for the TypeScript/Python feature parity test
+scripts/smoke-play-pipeline.sh                the whole chain at toy scale
+tests/fixtures/play-features.json             10,407 feature rows shared by both languages (not reformatted)
+tests/fixtures/play-split-predictions.json    300 decisions with scikit-learn's predictions for the three models
+tests/fixtures/play-synthetic-*.json          small models and fixtures from a smoke run, for fast tests
+```
+
+The layer rules (§3) and the separation rules of §22.1 apply unchanged: `src/players` does no file I/O, nothing under `src/`, `app/` or `scripts/` imports from `ml/`, and the app only reads the model JSON files. The play-model JSON files and the two parity fixtures are in `.prettierignore` because their bytes must stay as exported.
+
+### 23.2 Commands
+
+| Task | Command (from the repository root unless noted) |
+|---|---|
+| Generate a play dataset run | `pnpm generate-data run --run-id <id> --players <n> --games 10000 --shard-size 1000 --record plays --strategies <n copies of tree-bid-v3+plan-play-v1-explore>` then `pnpm generate-data validate --run-id <id>` (§19.13) |
+| Extract features | `uv run bid-model play-extract --run-id <id> [--run-id <id> …] [--datasets <dir>] --out <dir> [--workers N]` |
+| Train | `uv run bid-model play-train --features <dir> --out <dir> [--run-id <id> …] [--smoke]` |
+| Export | `uv run bid-model play-export --model <dir> --out-dir <dir> [--datasets <dir>] [--run-id <id> …] [--fixture <path>] [--features-fixture <path>] [--smoke]` |
+| Evaluate | `pnpm eval-plays --preset argentina-fidepo --bid tree-bid-v3 --baseline plan-play-v1 --candidate split-play-v1` (§12.9) |
+| Rewrite the parity seed | `pnpm tsx scripts/make-play-feature-seed.ts` (writes the git-ignored `.data/play-feature-seed.json`; about 25 s), then `cd ml/bid-model && uv run pytest tests/test_play_features.py` |
+
+Run the three `bid-model` commands from `ml/bid-model`. Every failure prints one `bid-model: <problem>` line to stderr and exits 1, writing nothing. `--datasets` defaults to the repository's `.data/datasets`. The options, the refusals and what `--smoke` changes are in [`card-play-model.md`](./card-play-model.md) §9.4; in short, a smoke `play-export` needs explicit `--fixture` and `--features-fixture` paths and refuses the committed ones.
+
+### 23.3 The smoke recipe
+
+```sh
+scripts/smoke-play-pipeline.sh [work-dir]
+```
+
+About 26 seconds; it needs `pnpm` and `uv`. It generates 20 3-player games with `--record plays` (strategy `tree-bid-v3+plan-play-v1-explore` on every seat), validates them, then twice runs `play-extract`, `play-train --smoke` and `play-export --smoke` with `OMP_NUM_THREADS=1`, and compares the two legs with `diff -r` and `cmp`. It ends with `smoke-play-pipeline: OK <work-dir>`; without an argument it makes a temporary directory and leaves it. The three small models are in `<work-dir>/run-a/models/`.
+
+### 23.4 Tests
+
+| File | What it covers |
+|---|---|
+| `tests/unit/datagen/record-plays.test.ts` | `--record plays`: rows, error text, resume guard, `validate` |
+| `tests/unit/players/plan-play-explore.test.ts` | The exploration policy: the 10 % rate, random draws, the non-exploring branch equal to `plan-play-v1` |
+| `tests/unit/players/play-features.test.ts` | The 29 features on hand-computed cases and the no-hidden-information property |
+| `tests/unit/players/play-model.test.ts` | The loader, broken variants, and the synthetic fixtures recomputed within 1e-9 |
+| `tests/unit/players/split-play.test.ts` | The policies: one legal card, the model picked by regime, the fallback, determinism, the unsupported deck |
+| `tests/unit/players/play-models-shipped.test.ts` | The shipped models: checksums, names, size cap, every row of the real fixtures within 1e-9, registered policies equal the fixture's choices |
+| `tests/unit/scripts/eval-plays.test.ts` | Also the per-regime lines, the gate wording for the split pair, the absence of a gate line for `single-play-v1` pairs |
+| `tests/unit/service/seat-strategy.test.ts`, `seating-gate.test.ts` | The seated strategy is the one the recorded gate evidence allows; `plan-play-v1-explore` is never seated |
+| `tests/unit/pipeline/play-model-smoke.test.ts` | An always-on game with the committed synthetic models (about 0.2 s). **The end-to-end leg is skipped unless `PLAY_MODEL_E2E=1`**, because CI has no `uv`: `PLAY_MODEL_E2E=1 pnpm vitest run tests/unit/pipeline/play-model-smoke.test.ts` runs the script of §23.3, loads its models and plays a full game with them (about 26 s) |
+| `ml/bid-model/tests/test_play_*.py` | Features, `play-extract`, `play-train` and `play-export` |
+
+### 23.5 Size caps
+
+A play model file is limited to 1,500,000 bytes (a test, and `play-train` and `play-export` refuse more). **All bundled models together are limited to 10,000,000 bytes**, raised from 5,000,000 to make room for the three play models; there is no test for the total, so check it after shipping a model: `cat src/players/models/*.json | wc -c` (6,393,871 bytes today, of which the three play models are 2,498,103). The JSON reaches the browser bundle through the registry import, so bundled models add to the page weight.
+
+### 23.6 What must stay true
+
+- **Released names never change.** The three play-model files are pinned by checksum; a different model is a new file and a new policy name. The two rollout goldens (`tests/fixtures/plan-play-golden.json`, `plan-play-v2-golden.json`) and `STRATEGY_NAMES` are untouched by the play-model work.
+- **The two feature implementations agree.** `playFeatures` (TypeScript) and `play_features.py` are checked on the same 10,407-row fixture (within 1e-9) and on a larger scratch seed (§23.2). Change one and the other must change with it.
+- **Features use only what the seat can see.** `playFeatures` takes a `PlayInput` with the seat's own hand and the public record of the hand; no field carries another seat's cards or the stock. A test checks that vectors do not change when only hidden cards do.
+- **Float32 comparison** as in §22.3: the loader compares `Math.fround(x[feature]) <= threshold`, and the Python reference does the same.
+- **`--record plays` data are never mixed with `all` or `bids` data**: `play-extract` rejects any other mode.
+- **A learned policy is seated only on evidence.** Seating is a code change in `GameService.createGame`, made only when the paired evaluation of [`card-play-model.md`](./card-play-model.md) §9.5 meets its gate; today it does not, and `argentina-fidepo` seats `tree-bid-v3+plan-play-v1`.
+
+### 23.7 Gates
+
+The standard gate (§7) plus, for the Python project:
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test && pnpm test:sim
+cd ml/bid-model
+uv run ruff check && uv run ruff format --check && uv run ty check && uv run pytest
+```
+
+`ruff check`, `ruff format --check` and `ty check` over the whole Python package currently report findings in `q_model.py` and `cli.py` that predate the card-play pipeline (22 ruff errors, 1 file to format, 1 `ty` diagnostic); every `play_*` module and test is clean, so check those files by name when you change them: `uv run ruff check <files> && uv run ruff format --check <files> && uv run ty check <files>`. `uv run pytest` is green.

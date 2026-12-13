@@ -1,6 +1,6 @@
 # La Podrida — The Card-Play Model
 
-> Status: shipped · Scope: how the AI chooses which card to play, how to run and read its evaluation, why it is built the way it is, and what it cannot do. The bidding side is in [`bid-model.md`](./bid-model.md); the project-wide guide is [`development.md`](./development.md) (§12 players and simulation, §22 bid pipeline).
+> Status: shipped · Scope: how the AI chooses which card to play, how to run and read its evaluation, why it is built the way it is, and what it cannot do. The bidding side is in [`bid-model.md`](./bid-model.md); the project-wide guide is [`development.md`](./development.md) (§12 players and simulation, §22 bid pipeline, §23 card-play model pipeline). The learned card-play policy that was built and not seated, `split-play-v1`, is in §9.
 
 ## 1. What the AI does
 
@@ -16,6 +16,8 @@ Three things were added to make that possible, and each is useful on its own:
 
 In new `argentina-fidepo` games the AI seats play **`tree-bid-v3+plan-play-v1`**: the bid-value model `tree-bid-v3` from [`bid-model.md`](./bid-model.md) §8 (retrained on data played with `plan-play-v1`), then rollout card play. The other presets keep `random`.
 
+Two more card-play policies are registered and shipped but not seated: `split-play-v1` and `single-play-v1`, learned per-card value models that choose a card without searching (§9). They did not beat `plan-play-v1` in the paired evaluation, so the default stays `tree-bid-v3+plan-play-v1`.
+
 ### 1.1 Strategy names
 
 A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
@@ -23,9 +25,9 @@ A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-to
 | Part | Names | Notes |
 |---|---|---|
 | Bid part | any plain strategy name | A plain strategy used as a bid part also supplies the bid only; its own card play is ignored. |
-| Play part | `to-bid-v1`, `plan-play-v1` | `to-bid-v1` is the old play-to-the-bid rule as a stand-alone policy. `plan-play-v1` is the rollout policy. |
+| Play part | `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1` | `to-bid-v1` is the old play-to-the-bid rule as a stand-alone policy. `plan-play-v1` is the rollout policy (seated). `plan-play-v2` is a later rollout variant, registered and not seated. `plan-play-v1-explore` plays a random legal card 10 % of the time and `plan-play-v1` otherwise; it exists only to generate training data and is never seated (§9.2). `split-play-v1` and `single-play-v1` are the learned policies of §9, registered and not seated. |
 
-Examples: `tree-bid-v3+plan-play-v1` (the shipped default for `argentina-fidepo`), `tree-bid-v1+to-bid-v1` (the baseline it is measured against), `random+plan-play-v1` (usable in any preset, since the random bid works with every deck). An unknown part, an empty part or more than one `+` makes the registry throw `UnknownStrategyError` with the full name. Composites are for `pnpm simulate` and `pnpm eval-plays`, and for seats stored in a game; `pnpm generate-data --strategies` still accepts plain names only.
+Examples: `tree-bid-v3+plan-play-v1` (the shipped default for `argentina-fidepo`), `tree-bid-v3+split-play-v1` (the learned policy, not seated), `tree-bid-v1+to-bid-v1` (the baseline it is measured against), `random+plan-play-v1` (usable in any preset, since the random bid works with every deck). An unknown part, an empty part or more than one `+` makes the registry throw `UnknownStrategyError` with the full name. Composites are for `pnpm simulate` and `pnpm eval-plays`, and for seats stored in a game; `pnpm generate-data --strategies` still accepts plain names only.
 
 A released strategy name never changes behaviour. A better card player is a new name (`plan-play-v2`), not an edit of `plan-play-v1`.
 
@@ -206,7 +208,7 @@ The 6-player decision time is p50 0.47 ms, p95 1.14 ms. The gate is met.
 
 ## 5. Where it is used
 
-`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v3+plan-play-v1`. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v2` or `random` game still loads and plays exactly as before.
+`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v3+plan-play-v1`. `split-play-v1` and `single-play-v1` are registered and shipped but seated nowhere: the evaluation that decides seating was not met (§9.6), and a test keeps the seated strategy tied to that evidence. `plan-play-v1-explore` is never seated. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v2` or `random` game still loads and plays exactly as before.
 
 ### 5.1 Release order
 
@@ -241,12 +243,13 @@ The golden file changes only when the policy intentionally changes; regenerate i
 - **A cheap planner.** K is near its floor for most decisions (§3.6). Early in large hands, where the choice is widest, the estimate is noisiest.
 - **French and Spanish decks only as tested.** Rollout play works with any deck the engine supports; it is seated only for `argentina-fidepo`.
 - **Old games fall back.** For a hand stored before `playedTricks`, `plan-play-v1` plays like `to-bid-v1` until the next hand (§3.5).
+- **The learned policies have their own limits** (§9.7).
 
 ## 8. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; play parts: `to-bid-v1`, `plan-play-v1`. |
+| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; play parts: `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`. |
 | `pnpm generate-data` rejects a composite name | `--strategies` accepts plain names and `<bid strategy>+<play policy>` composites (one `+`, both parts registered). Check the spelling. |
 | `needs PlayKnowledge for a playing decision` | A composite strategy was called outside `runAiLoop` without the fourth `choose` argument. Pass the `PlayKnowledge` or call the loop. |
 | `pnpm simulate` or `pnpm test:sim` got much slower | Rollout play does real work. Use `--games` / `SIM_SEEDS` to shrink the run, and do not raise `ROLLOUT_WORK` (§3.6). |
@@ -254,3 +257,217 @@ The golden file changes only when the policy intentionally changes; regenerate i
 | The golden test fails after a change in `plan-play.ts` | The policy's behaviour changed. Revert, or ship the change as `plan-play-v2` with a new golden file; never regenerate silently. |
 | `eval-plays` says `gate: not evaluated (partial run)` | You limited `--preset` or `--players`. The gate is evaluated only when all four `argentina-fidepo` player counts ran. |
 | Two `eval-plays` runs differ | Only the `decision ms` column should; if the tables differ, the seed prefix or game count differs. |
+| Errors of the training pipeline (`play-extract`, `play-train`, `play-export`, `--record plays`) | See §9.8. |
+
+## 9. The split card-play model (`split-play-v1`): built, evaluated, not seated
+
+`split-play-v1` is a learned card-play policy. It was built completely (data, training, export, registration, paired evaluation) and **it did not pass the evaluation that decides seating**: it is worse than `plan-play-v1` at every player count. `argentina-fidepo` therefore still seats `tree-bid-v3+plan-play-v1`. The policy stays registered, with its models, tests and pipeline commands, so it can be evaluated again or used as a starting point. This section records what it is, how it was trained, how to reproduce and evaluate it, and what was measured.
+
+### 9.1 What it is, and why two models
+
+`plan-play-v1` is a search: it costs about 0.5 to 1 ms per decision and has no learned part. `split-play-v1` replaces the search with a prediction. For each legal card it computes 29 numbers about the situation and the card (§9.3) and asks a model for the **points the seat is expected to finish the hand with if it plays that card**. It plays the card with the highest prediction (the first one on a tie). There is no sampling, it draws no random numbers, and a decision takes about 0.05 ms.
+
+The default game has two kinds of hands: hands with a trump suit, and the hands without trump (the three maximum-size hands). They are played differently. Without trump only the led suit decides a trick, and a seat that is void in the led suit can never win it. A single value model has to learn both games at once, so `split-play-v1` uses **two models**: one trained only on hands with trump (`play-trump-v1.json`) and one only on hands without (`play-notrump-v1.json`). For a decision it picks the model by whether the current hand has a trump suit and scores the legal cards with it.
+
+A third model, trained on both kinds of hands (`play-single-v1.json`), backs the policy `single-play-v1`. It exists for one question: does splitting help? (§9.6.) It never decides seating.
+
+| Name | What it is | Seated |
+|---|---|---|
+| `split-play-v1` | Two per-card value models, trump hands and no-trump hands | no |
+| `single-play-v1` | One per-card value model for all hands | no |
+| `plan-play-v1-explore` | `plan-play-v1`, but a random legal card 10 % of the time; training-data generator only | never |
+
+Composites follow §1.1: `tree-bid-v3+split-play-v1` and `tree-bid-v3+single-play-v1`. `STRATEGY_NAMES` did not change, and the play-policy registry (`PLAY_POLICY_NAMES`) lists six names: `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`. The two released rollout policies, the plain strategies and their recorded behaviour are untouched.
+
+Behaviour of the policy at a decision:
+
+- **One legal card:** returned at once, with no features and no model.
+- **A hand without recorded history** (`knowledge.playedTricks` is `null`, a game stored before §3.1): the card is chosen by `to-bid-v1`, as `plan-play-v1` does (§3.5).
+- **A deck other than `french-52`:** throws `UnsupportedDeckError`. The features use the French deck; the policy is evaluated for `argentina-fidepo` only.
+- **Hidden information:** the features are computed from the seat's own view (its hand, the table, the cards played, the bids and tricks won so far). They take no other seat's hand and no stock.
+
+### 9.2 The data
+
+The models learn from self-play. The recipe:
+
+- **Generator mode `--record plays`.** Like `--record bids` (`development.md` §19.12) it writes only one kind of decision, here the card plays. Rows carry no `hidden_*` columns. Each play row has the situation, the card chosen and the outcome labels, among them `hand_points`: the points the seat finished that hand with. That label is the target of the models.
+- **Policy `plan-play-v1-explore`**, on every seat, with `tree-bid-v3` bidding: the strategy of each seat is `tree-bid-v3+plan-play-v1-explore`. It plays `plan-play-v1` except that 10 % of its decisions (those with at least two legal cards) are a uniform random legal card. The exploration makes the data cover cards `plan-play-v1` would never play, so the model can see what those cards cost. A decision with one legal card reads no random number.
+- **Volume.** 10,000 games for each of 3, 4, 5 and 6 players, `argentina-fidepo`, `--shard-size 1000`, run ids `play1-3p` to `play1-6p`: 28,290,000 play decisions. Each run was started with:
+
+```sh
+S=tree-bid-v3+plan-play-v1-explore   # n copies, comma separated, one per seat
+pnpm generate-data run --run-id play1-3p --players 3 --games 10000 --shard-size 1000 \
+  --record plays --workers 2 --strategies $S,$S,$S
+pnpm generate-data validate --run-id play1-3p
+```
+
+(`--out <dir>` changes where datasets are written; the default is `.data/datasets`.) The four runs took 4,139 s together on a 10-core machine, running at the same time with two workers each; the 3-player run was the longest. Resume a killed run with the same command (`development.md` §19.4).
+
+- **Made-bid rate of the data.** `validate` prints it: 49.4 % (3 players), 59.3 % (4), 66.5 % (5) and 72.0 % (6). The rate rises with the number of players. The 6-player rate is above 70 %, the upper end of the 30 to 70 % band the recipe aimed for, so the 6-player data holds fewer failed bids than planned. The data was used as generated; this is a caveat on the 6-player rows, not a failed check.
+
+### 9.3 Features, rows and models
+
+**Features.** 29 numbers per (decision, candidate card), in three groups. **State** (13, the same for every candidate): the number of players, cards dealt, trick number, tricks left, position in the trick, whether the seat leads, seats still to play, its bid, tricks won, how many more tricks it needs, what the other seats still need, how many other seats are over their bid, and whether the hand has no trump. **Hand** (4): cards in hand, trumps in hand, cards of the led suit, cards that are the highest unseen of their suit. **Candidate** (12): rank, whether it is trump, of the led suit or off suit, whether it beats the current winner, whether it is the highest unseen card of its suit, unseen higher cards in its suit, unseen trumps, whether it is the lowest or highest legal card, the number of legal cards, and how many seats still to play are known to be void in the led suit. Voids and unseen cards are rebuilt from the cards played, as the tracker of §3.3 does, and the face-up trump card counts as unseen. The TypeScript and Python implementations are checked against each other on a committed fixture of 10,407 rows (within 1e-9).
+
+**Rows.** `play-extract` turns the decisions into one row per decision: the features of the card that was played, and `hand_points` as the target. It drops decisions with a single legal card (forced moves teach nothing), keeps every no-trump decision, and keeps one in four trump decisions (chosen by a hash of the decision, so the output is a pure function of the data). Games are split 80 / 10 / 10 into train, validation and test by a hash of the game id. The 8,250,839 rows kept are 3,679,300 trump and 4,571,539 no-trump rows (6,615,070 / 827,294 / 808,475 by split).
+
+**Models.** Three gradient-boosted tree regressors (scikit-learn `HistGradientBoostingRegressor`, learning rate 0.08, at least 200 rows per leaf), one for `trump`, one for `notrump` and one for `single`. Each is chosen from a grid of 200 or 400 trees by 15 or 31 leaves, the lowest validation error among files of at most 1,500,000 bytes; all three picked 400 trees of 31 leaves. Each model is compared with a **state-only baseline** (the same model on the 13 State features alone, which cannot tell one candidate card from another):
+
+| Model | Rows (train / validation / test) | Test MSE | State-only baseline | File size |
+|---|---|---|---|---|
+| `trump` | 2,950,386 / 367,934 / 360,980 | 17.152 | 18.838 | 831,989 B |
+| `notrump` | 3,664,684 / 459,360 / 447,495 | 16.634 | 17.850 | 833,611 B |
+| `single` | 6,615,070 / 827,294 / 808,475 | 16.945 | 18.323 | 832,503 B |
+
+Every model beats its baseline, so the offline signal is real: the features carry information about the card, beyond the situation. `play-export` refuses a model that does not. The three files total 2,498,103 bytes; all the bundled models together are 6,393,871 bytes (cap 10,000,000; each play model is capped at 1,500,000).
+
+### 9.4 Run the pipeline
+
+Everything runs from the repository root, with `pnpm install --frozen-lockfile` and `cd ml/bid-model && uv sync` done. The data command is in §9.2. The three Python commands run from `ml/bid-model` (paths below are examples):
+
+```sh
+cd ml/bid-model
+uv run bid-model play-extract --run-id play1-3p --run-id play1-4p --run-id play1-5p --run-id play1-6p \
+  --out ../../.data/features/play1 --workers 8
+uv run bid-model play-train --features ../../.data/features/play1 --out ../../.data/models/play1 \
+  --run-id play1-3p --run-id play1-4p --run-id play1-5p --run-id play1-6p
+uv run bid-model play-export --model ../../.data/models/play1 --out-dir ../../src/players/models
+```
+
+| Command | What it does |
+|---|---|
+| `play-extract --run-id <id>… --out <dir> [--datasets <dir>] [--workers N]` | Reads runs recorded with `--record plays` and writes one Parquet file per (run, shard). `--datasets` defaults to `.data/datasets`. `--workers` processes shards in parallel; the output does not depend on it. It refuses a run recorded in another mode (`bid-model: run "<id>" was recorded with --record <mode>; play-extract needs --record plays`). |
+| `play-train --features <dir> --out <dir> [--run-id <id>…] [--smoke]` | Trains the three models and writes `trump.joblib`, `notrump.joblib`, `single.joblib` and `report.json` (the grid, the chosen cells, the test errors and the baselines). `--run-id` is recorded in the report and is required without `--smoke`. |
+| `play-export --model <dir> --out-dir <dir> [--datasets <dir>] [--run-id <id>…] [--fixture <path>] [--features-fixture <path>] [--smoke]` | Writes `play-trump-v1.json`, `play-notrump-v1.json` and `play-single-v1.json` and two parity fixtures. It samples held-out decisions from the runs listed in `report.json` (override with `--run-id`; `--datasets` as for `play-extract`). |
+
+`play-export` refuses, before writing anything, when a model does not beat its baseline, when a file would exceed 1,500,000 bytes, when the data lacks a player count or a regime, or when its own check fails (it walks the exported trees over up to 10,000 rows and compares them with scikit-learn within 1e-9). The fixtures default to `tests/fixtures/play-split-predictions.json` and `tests/fixtures/play-features.json`; `--fixture` and `--features-fixture` choose other paths.
+
+**`--smoke`** makes the chain runnable on a toy dataset. `play-train --smoke` fits one small cell per model (20 trees, 15 leaves) and does not enforce the size limit; it prints a warning when a model does not beat its baseline, which a model that small may not. `play-export --smoke` tolerates that, and **requires both `--fixture` and `--features-fixture`** and refuses the two committed default paths, so a toy run cannot overwrite the shipped fixtures. A smoke output is not a releasable model.
+
+**The whole chain at toy scale** is one script (about 26 seconds; it needs `pnpm` and `uv`):
+
+```sh
+scripts/smoke-play-pipeline.sh [work-dir]
+```
+
+It generates 20 3-player games with `--record plays`, validates them, then twice runs `play-extract`, `play-train --smoke` and `play-export --smoke`, and compares the two runs byte for byte (the Parquet files, the trained directory, the three model files and both fixtures), with `OMP_NUM_THREADS=1`. The last line is `smoke-play-pipeline: OK <work-dir>`; the models are in `<work-dir>/run-a/models/`. The same chain is a test: `PLAY_MODEL_E2E=1 pnpm vitest run tests/unit/pipeline/play-model-smoke.test.ts` runs the script, parses the models and plays a full game with them. Without the variable the test is skipped (CI has no `uv`) and only a fast check runs, which plays a full game with the committed synthetic test models.
+
+Shipping the real models means copying the exported files to `src/players/models/` (the `--out-dir` above does that), committing the fixtures, and registering the policies in `src/players/registry.ts`, which is done. Wall time for the real run on a 10-core, 64 GB machine: extraction 132 s, training 560 s (peak memory 6.75 GB).
+
+### 9.5 Evaluate it
+
+`pnpm eval-plays` (§2.2) takes the bid model and the two play policies to compare:
+
+```sh
+pnpm eval-plays --preset argentina-fidepo --players 3 --games 20 --bid tree-bid-v3 \
+  --baseline plan-play-v1 --candidate split-play-v1
+```
+
+```
+preset: argentina-fidepo  players: 3  games: 20  baseline: tree-bid-v3+plan-play-v1
+composite                 made-bid   pts/seat/game   made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v3+plan-play-v1  50.2 %     283.5           —                         —                         0.46 / 2.24
+tree-bid-v3+split-play-v1 47.5 %     273.8           -2.8 pp [-4.5, -1.1]      -9.7 [-15.6, -3.7]        0.08 / 0.30
+trump hands: points/seat/hand diff (95% CI) -0.32 [-0.50, -0.13]
+no-trump hands: points/seat/hand diff (95% CI) +0.17 [-0.69, +1.02]
+
+gate: not evaluated (partial run) [bid: tree-bid-v3]
+```
+
+(20 games take about 20 seconds; the timing column varies.) What is new compared with §2.2:
+
+- **Per-regime lines.** For a candidate of the split family (`split-play-v1`, `single-play-v1`), two lines follow the candidate row: the paired difference of points per seat per hand, hands with trump and hands without, with a 95 % interval over games. They use two decimals because the differences are small.
+- **The gate line.** With `--baseline plan-play-v1 --candidate split-play-v1` and all four player counts, `gate:` says `met (FR-2041)` only when, at every count, the lower end of the points interval is above 0 and the made-bid difference is not negative; otherwise `not met (FR-2041; failing: 3p, …)`. The tag in brackets is the bid model. A run limited with `--players` or `--preset` says `not evaluated (partial run)`.
+- **The ablation.** `--baseline single-play-v1 --candidate split-play-v1` compares the two learned policies. It prints the differences and the regime lines and **no `gate:` line**: the question is whether splitting helps, and the answer never changes seating.
+- **Names.** The name column widens to fit `tree-bid-v3+single-play-v1`.
+
+The evaluation of record used 1,000 games per count and seed prefix `eval-plays` (the defaults), the four counts in one process (about 41 minutes; the ablation about 18):
+
+```sh
+pnpm eval-plays --preset argentina-fidepo --bid tree-bid-v3 --baseline plan-play-v1 --candidate split-play-v1 --games 1000 --seed-prefix eval-plays
+pnpm eval-plays --preset argentina-fidepo --bid tree-bid-v3 --baseline single-play-v1 --candidate split-play-v1 --games 1000 --seed-prefix eval-plays
+```
+
+### 9.6 Results
+
+**The gate** (`plan-play-v1` against `split-play-v1`, both with the `tree-bid-v3` bid, 1,000 paired games per count), verbatim:
+
+```
+gate: not met (FR-2041; failing: 3p, 4p, 5p, 6p) [bid: tree-bid-v3]
+```
+
+Per count, `split-play-v1` minus `plan-play-v1` (95 % interval):
+
+| Players | made-bid, plan → split | made-bid difference | points per seat per game, plan → split | points difference |
+|---|---|---|---|---|
+| 3 | 51.0 → 48.2 % | -2.8 pp [-3.2, -2.5] | 286.3 → 276.4 | -9.9 [-11.0, -8.8] |
+| 4 | 60.9 → 58.8 % | -2.0 pp [-2.3, -1.8] | 213.1 → 207.6 | -5.5 [-6.3, -4.7] |
+| 5 | 67.8 → 65.4 % | -2.4 pp [-2.6, -2.1] | 166.3 → 161.4 | -5.0 [-5.5, -4.4] |
+| 6 | 72.8 → 70.9 % | -2.0 pp [-2.2, -1.7] | 137.2 → 133.8 | -3.4 [-3.8, -2.9] |
+
+**By regime** (points per seat per hand, split minus plan, 95 % interval):
+
+| Players | Hands with trump | Hands without trump |
+|---|---|---|
+| 3 | -0.28 [-0.31, -0.25] | -0.33 [-0.44, -0.22] |
+| 4 | -0.20 [-0.23, -0.17] | -0.26 [-0.36, -0.16] |
+| 5 | -0.23 [-0.26, -0.20] | -0.29 [-0.37, -0.20] |
+| 6 | -0.21 [-0.24, -0.18] | -0.15 [-0.22, -0.07] |
+
+The learned policy is worse at every count and in both regimes; every interval is below 0. The loss shrinks as players are added.
+
+**Single against split** (report only; split minus single, 1,000 paired games per count; the points column is per seat per game, the regime columns per seat per hand; 95 % intervals):
+
+| Players | made-bid difference | points difference | Hands with trump | Hands without trump |
+|---|---|---|---|---|
+| 3 | +0.4 pp | +1.5 [+0.5, +2.5] | +0.05 [+0.02, +0.09] | -0.09 [-0.20, +0.01] |
+| 4 | +0.2 pp | +0.6 [-0.1, +1.3] | +0.03 [+0.00, +0.06] | -0.06 [-0.15, +0.03] |
+| 5 | -0.5 pp | -1.1 [-1.5, -0.6] | -0.04 [-0.06, -0.01] | -0.12 [-0.20, -0.04] |
+| 6 | -0.6 pp | -1.0 [-1.4, -0.7] | -0.07 [-0.09, -0.05] | -0.03 [-0.09, +0.02] |
+
+Reading: splitting by regime gives no consistent gain. The split policy is slightly better with 3 players, indistinguishable with 4 and slightly worse with 5 and 6, and the no-trump model, the one the split was meant to help, is never clearly better than the single model. Two models were not worth the extra file and the extra rule.
+
+**Decision time.** With 6 players, `split-play-v1` takes p50 0.05 ms and p95 0.14 ms per decision against 0.47 ms and 1.14 ms for `plan-play-v1` (3 players: 0.08 / 0.30 against 0.48 / 2.31). Speed is not the problem: the policy is about eight times faster than the search and far inside the 2 ms limit it was held to. It is simply a weaker player.
+
+**Cost** (10-core Apple M1 Max, 64 GB):
+
+| Step | Wall time |
+|---|---|
+| Data generation (4 runs at once, 2 workers each) | 4,139 s (sum of the four runs: 10,432 s) |
+| `play-extract` (8 workers) | 132 s |
+| `play-train` (three models, grid) | 560 s |
+| Gate evaluation (4 counts x 1,000 games) | 2,453 s |
+| Ablation | 1,093 s |
+
+Data, extraction and training together take about 1.3 hours of elapsed time, or 3.1 hours if the four generation runs were done one after another. The machine was shared with other work, so times shift.
+
+### 9.7 Outcome and limits
+
+**Outcome: not seated.** The gate printed `not met` at all four player counts. `argentina-fidepo` keeps `tree-bid-v3+plan-play-v1`; `split-play-v1` and `single-play-v1` are registered and shipped for evaluation. Seating is a code change in `GameService.createGame`, made only when `pnpm eval-plays` prints `gate: met` for the pair and the 6-player decision time is at most 2 ms; a test reads the recorded evaluation output and fails if the seated strategy disagrees with it. Nothing reads the evaluation at runtime.
+
+Why it fell short is not settled, but these limits of the approach are known:
+
+- **The evidence is self-play.** The training data and the evaluation both have every seat on the same policy. Neither says anything about play against people.
+- **The policy is greedy and per card.** It predicts the final points of each card in isolation and plays the best. It does not look ahead, does not compare lines of play and does not reason about what the others hold beyond the voids in its features. `plan-play-v1` does look ahead; the model has to recover that from 29 numbers.
+- **The labels are noisy.** The target is the points of the whole hand, which depend on the remaining cards, on the other seats and on chance, not only on this card. And 10 % of the cards in the data were random, so the rows after an exploratory card come from lines the policy would not play. The models learn the value of a card followed by `plan-play-v1`-with-noise play, not the value of following their own advice.
+- **`french-52` only.** The features use the French deck; other decks throw.
+- **The bid model was trained on `plan-play-v1` play.** `tree-bid-v3` learned what a bid earns when the cards are played by `plan-play-v1` (`bid-model.md` §8.1). Paired with another card player the bids are not matched to the play, so some of the loss may belong to the pairing and not to the card model. Retraining the bid model on games played with this policy was outside this work.
+- **The 6-player data has a high made-bid rate** (72.0 %, §9.2), so it holds fewer examples of failed bids than the other counts.
+- **Fixed recipe.** The grid and the 400-tree, 31-leaf choice were fixed in advance; the largest cell won for every model and the validation error was still falling, so a larger model was not tried. The 1.5 MB per-file cap is the other bound on size.
+
+### 9.8 Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `generate-data: --record must be all, bids or plays` | A `--record` value other than the three modes. |
+| `bid-model: run "<id>" was recorded with --record <mode>; play-extract needs --record plays` | The run is a `--record all` or `bids` dataset. Generate a `plays` run. |
+| `generate-data: run "<id>" was written by schema <s>/generator <g>; this build needs 2/4` | The run is from an older generator (version 3 or below; the version is 4 since `--record plays`). Regenerate it under a new id. |
+| `generate-data: run "<id>" has a different record` | You are resuming with another `--record` than the run was started with. |
+| `play-train` exits 1, no `report.json` | A model has an empty split, or no grid cell fits 1,500,000 bytes. Use more data, or `--smoke` for a toy run. |
+| `play-train` prints a `warning:` that a model does not beat its baseline | Expected with `--smoke` on a toy dataset. With real data it means the features or the data are wrong; `play-export` will refuse the model. |
+| `play-export` refuses a model, a missing player count or regime, or a file size | Read the one `bid-model: <problem>` line; nothing was written. The full export needs data for 3, 4, 5 and 6 players, and `--datasets`/`--run-id` that point to them. |
+| `play-export --smoke` says it needs `--fixture` and `--features-fixture`, or refuses a path | A smoke export must write its fixtures to new paths, never to the committed ones. |
+| `play-model: …` when the app starts | A model JSON is malformed, has the wrong feature version or names, or a broken tree. The loader checks the structure, as for the bid models. |
+| The play-model tests fail after editing a model JSON | The shipped files are pinned by checksum and must stay as exported; do not reformat them. A new model is a new file name. |
+| `scripts/smoke-play-pipeline.sh` fails at `uv` | Install `uv` (`bid-model.md` §6). The script needs `pnpm` and `uv`. |
+| Two smoke legs differ | Something now writes a timestamp or uses another thread count; the legs must be byte-identical. Check `OMP_NUM_THREADS=1`. |
