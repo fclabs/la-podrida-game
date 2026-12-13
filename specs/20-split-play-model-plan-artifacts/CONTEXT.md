@@ -1,4 +1,4 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 8)
+# CONTEXT: spec 20 split-play-model (state after Iteration 9)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
@@ -9,7 +9,8 @@
 - Iteration 6 done: `play-extract` (regime, split, sampling), see section 10.
 - Iteration 7 done: `play-train` (three value models + state-only baselines), see section 11.
 - Iteration 8 done: `play-export` (tree JSON, parity self-check, fixtures), see section 12.
-- Not yet built: TS model loader + policies (Iter 9+), eval-plays gate, seating.
+- Iteration 9 done: TS play model loader and `split-play-v1` / `single-play-v1` policy factories (NOT registered), see section 13.
+- Not yet built: registry entries (Iter 12), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -58,6 +59,7 @@ Generator, all under `scripts/datagen/`:
 ## 6. Known gaps
 - datasets complete? see `evaluation/data-recipe.md` (complete only when all four `validate` calls pass).
 - Everything not listed as done in section 1.
+- `split-play-v1` and `single-play-v1` exist only as factories; `registry.ts` is untouched (Iteration 12 loads the real model JSON and appends the names).
 - The real models and the real fixtures `play-features.json` / `play-split-predictions.json` do not exist yet (Iteration 12 runs the real export, see section 12); only the synthetic ones are committed.
 - `play-train` was run for real only on `play1-3p` (not all four runs); Iteration 11 trains on all.
 - `plan-play-v1-explore` is not in the `eval-plays` presets and not seated (BR-2005); a test pinning that `createGame` never seats it comes in a later iteration (VC-2022).
@@ -128,3 +130,14 @@ Files: `ml/bid-model/src/bid_model/play_export.py` (`export_play`, `ExportSummar
   `cd ml/bid-model; DS=/Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/datasets; uv run bid-model play-extract --run-id play1-smoke --datasets $DS --out $T/feat; OMP_NUM_THREADS=1 uv run bid-model play-train --features $T/feat --out $T/model --smoke; uv run bid-model play-export --smoke --model $T/model --out-dir $T/out --run-id play1-smoke --datasets $DS --fixture $T/pred.json --features-fixture $T/feat.json` then copy `$T/out/play-<m>-v1.json` to `tests/fixtures/play-synthetic-model-<m>.json`, `$T/pred.json` to `play-synthetic-predictions.json`, `$T/feat.json` to `play-synthetic-features.json`. `test_committed_synthetic_fixtures_are_consistent_with_each_other` checks them without data (sizes, names, recomputed features, walked predictions, chosen cards).
 - Real-size expectation: the real features fixture is about 10,400 rows (about 1.7-2 MB) plus about 0.25 MB predictions, below the 3 MB guideline; no compression needed. Export of one real 3-player shard (smoke) took 3.4 s.
 - Python checks: new files pass ruff check, format --check, ty check. `cli.py`: 1 ruff error (the pre-existing E501, now line 192), 0 format, 0 ty: same as HEAD. Full package unchanged (D-013 waiver).
+
+## 13. TS play model loader and policies (Iteration 9)
+Files: `src/players/models/play-model.ts`, `src/players/policies/split-play.ts`, tests `tests/unit/players/play-model.test.ts` (6 tests), `tests/unit/players/split-play.test.ts` (13 tests). `bid-q-model.ts` unchanged (`treeSchemaFor`, `walkEnsemble` were already exported). Registry, `PLAY_POLICY_NAMES`, `STRATEGY_NAMES` untouched. No decisions recorded (none needed).
+- `play-model.ts` exports: `PlayModelError` (extends `Error`, `name = 'PlayModelError'`, messages start `play-model:`), `PlayModelSchema` (zod), `type PlayModel` (= `z.infer`: `model_version` 1, `kind` 'gbm-play', `model` 'trump'|'notrump'|'single', `features_version`, `feature_names`, `base_score`, `trees` (>= 1; arrays `feature,threshold,left,right,value`, feature -2 = leaf); `trained_on`/`metrics` of the file are stripped), `parsePlayModel(json: unknown): PlayModel` (throws `PlayModelError` for any missing/ill-typed field, a corrupted tree, `features_version !== PLAY_FEATURES_VERSION`, or `feature_names` != `PLAY_FEATURE_NAMES`; it does NOT check that `model` matches the slot it is passed to), `predictPlay(model, features: readonly number[]): number` = `walkEnsemble(base_score, trees, features, true)` (float32 compare).
+- `split-play.ts` exports: `createSplitPlayPolicy(models: { trump: PlayModel; notrump: PlayModel }): PlayPolicy` named `split-play-v1`; `createSinglePlayPolicy(models: { single: PlayModel }): PlayPolicy` named `single-play-v1`. Both build the same policy (`createPolicy` internal), differing only in the model picked.
+- `choose(view, moves, rng, knowledge)` order: 0 moves -> throws `<name>: no legal move`; 1 move -> returned (no features, no model, before every other check); `knowledge.playedTricks === null` -> `toBidPolicy.choose(...)` result; `knowledge.deck.id !== 'french-52'` -> `UnsupportedDeckError`; else model = `knowledge.trumpSuit === null ? notrump : trump` (single: always `single`), `input = playInputFromView(view, knowledge)`, vector = `playStateFeatures(input)` ++ `playCandidateFeatures(input, cardId)` for each move's card, pick the strictly greatest prediction (first wins ties). A non-`play` move throws. The rng is never read (passed only to `toBidPolicy`, which ignores it). Candidates are the given `moves`; `input.legal_cards` comes from `knowledge.legalPlays` (they must agree, as the engine guarantees).
+- Fixtures used (loaded with `JSON.parse(readFileSync(resolve(root, 'tests/fixtures', <name>)))`, `root = resolve(__dirname, '../../..')`): `play-synthetic-model-{trump,notrump,single}.json`, `play-synthetic-predictions.json` (300 cases; policy tests build a view/moves/knowledge per case with `makeStubKnowledge` from `tests/unit/support/play-knowledge.ts` and a `legalPlays` returning the case's `legal_cards`), `play-synthetic-features.json` (play-model test).
+- Committed cross-check promised by Iteration 5: ADDED in `play-model.test.ts`: every row of `play-synthetic-features.json` (402 decisions, 2,130 rows) is recomputed by `playFeatures` and must match within 1e-9; and all 300 prediction cases are re-predicted with `predictPlay` for all three models within 1e-9 (both pass; ~0.1 s).
+- VC-2023 test uses two handcrafted one-split models (`high`/`low` on `rank_value` index 17) so regime selection is observable; presets: those of `getPreset` with `deck.id === 'french-52'` = `argentina-fidepo`, `gamerules`, `mexico-bazas` (`spain-ludoteka` is spanish-40 and excluded; the test pins that list).
+- Model-evaluation counter in tests: a `Proxy` over the model that counts reads of `.trees`.
+- Not measured here: decision time (NFR-2001 is measured by the Iteration 14 run). The policy recomputes `playStateFeatures` once per decision and the candidate group per card.
