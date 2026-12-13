@@ -1,10 +1,11 @@
-# CONTEXT: spec 20 split-play-model (state after Iteration 3)
+# CONTEXT: spec 20 split-play-model (state after Iteration 4)
 
 ## 1. Current state
 - Iteration 1 done: the data generator has a `--record plays` mode (play decisions only, no oracle columns).
 - Iteration 2 done: play policy `plan-play-v1-explore` (10% uniform random legal card, else `plan-play-v1`) is registered.
 - Iteration 3 done: the four data runs `play1-3p`..`play1-6p` were launched in the background from a frozen source copy (no repository source changed). See section 7.
-- Not yet built: features TS/Python (Iter 4-5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
+- Iteration 4 done: TypeScript per-card play features (`src/players/features/play-features.ts`), see section 8.
+- Not yet built: features Python (Iter 5), extract/train/export (Iter 6-8), TS model + policies (Iter 9+), eval-plays gate, seating.
 - Seated strategy is unchanged: `tree-bid-v3+plan-play-v1` for `argentina-fidepo`.
 
 ## 2. File map
@@ -61,3 +62,18 @@ Generator, all under `scripts/datagen/`:
 - Datasets dir: `/Users/fede/orca/workspaces/la-podrida-game/datagen-split-play/datasets/` with runs `play1-3p`, `play1-4p`, `play1-5p`, `play1-6p` (10,000 games, shard size 1000, `--record plays`, `--workers 2` each, strategy `tree-bid-v3+plan-play-v1-explore` on every seat) and `play1-smoke` (20 games). Logs `datasets/play1-<n>p.log`.
 - Check: `cd <frozen src> && pnpm generate-data validate --run-id play1-3p --out <datasets dir>` (same for 4p, 5p, 6p); complete only when all four pass (status OK, `record: plays`, made-bid 30-70 %). Resume: same command and run id (see `evaluation/data-recipe.md` for exact commands and PIDs).
 - Smoke: validate OK, `record: plays`, made-bid 48.6 %.
+
+## 8. Play features, TypeScript (Iteration 4)
+File `src/players/features/play-features.ts`; tests `tests/unit/players/play-features.test.ts` (20 tests). Exports: `PLAY_FEATURES_VERSION = 1`, `PLAY_STATE_FEATURE_NAMES`, `PLAY_HAND_FEATURE_NAMES`, `PLAY_CANDIDATE_FEATURE_NAMES`, `PLAY_FEATURE_NAMES` (their concatenation), `PlayInput`, `playStateFeatures(input)`, `playCandidateFeatures(input, card)`, `playFeatures(input, card)`, `playInputFromView(view, knowledge)`.
+- Vector = 29 float64 numbers, no rounding, booleans 0/1. `playFeatures` = `playStateFeatures` (13) ++ `playCandidateFeatures` (16 = Hand 4 + Candidate 12).
+- Ordered names, boundaries (index: name):
+  - State (0-12): n_players, cards_dealt, trick_number, tricks_left, position_in_trick, is_leader, seats_after, bid, tricks_won, need, others_need_sum, others_over_count, no_trump.
+  - Hand (13-16): cards_in_hand, trumps_in_hand, led_suit_in_hand, masters_in_hand.
+  - Candidate (17-28): rank_value, is_trump, is_led_suit, is_off_suit, beats_winner, is_master, unseen_higher_in_suit, unseen_trumps, is_lowest_legal, is_highest_legal, n_legal, known_voids_after.
+  - The state-only baseline of FR-2021 is exactly the first 13 names (the `single` baseline keeps `no_trump`, which is inside them). Python slices by name.
+- `PlayInput` (snake_case = dataset columns): n_players, cards_dealt, dealer, seat, trump_suit (letter | null), your_hand (card ids), bids_so_far (number[], all non-null), tricks_won_so_far, current_trick ({seat, card id}[] in play order), cards_played_this_hand (ids in play order, completed tricks then the current trick; equals the recorded column), trick_number, legal_cards (ids). No field carries another seat's hand or the stock.
+- `trick_number` is 0-based = completed tricks (the recorded column). Required: `len(cards_played_this_hand) == trick_number*n_players + len(current_trick)`, else throws. `legal_cards` = the legal play ids (recorded `legal_move_ids` with the `play:` prefix, if any, removed by the caller); the candidate must be in it.
+- Derived definitions: see D-008..D-011. strength = tier*100 + (rankValue-2); led suit = suit of the first card of `current_trick`, else the candidate's suit (leading); unseen = 52 cards (every player count) minus hand minus played (includes face-up trump card and stock); master = no unseen card of greater strength; voids reconstructed from the played cards (first leader `dealer+1`, winner leads next); `tricks_left = cards_dealt - trick_number`; `known_voids_after` counts seats still to play after this one that are void in the led suit.
+- `is_lowest_legal` / `is_highest_legal`: candidate strength equals the min / max over `legal_cards` (strength with no led suit when leading); both 1 when one card or equal strengths.
+- `playInputFromView(view, knowledge)`: legal cards from `knowledge.legalPlays(view.yourHand, view.currentTrick)`; throws if `playedTricks` null, `view.you` null or a seat has not bid. Does not call the tracker (voids and unseen come from the input itself; test checks agreement with `track` for voids and count).
+- french-52 only: other decks throw `UnsupportedDeckError` (via `rankValue`).

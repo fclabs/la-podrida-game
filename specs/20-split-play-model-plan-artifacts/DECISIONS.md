@@ -41,3 +41,27 @@ Context: machine has 10 cores; plan requires at least 2 free; macOS has no `sets
 Decision: all four runs start at once with `--workers 2` (8 busy cores), each in its own session via `perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV'` under `nohup`, logs in the datasets dir.
 Rejected: default workers (all cores per run, 40 workers contending); sequential runs (longer wall time).
 Consequences: runs survive the launching session; resuming uses the same command in the frozen copy (see evaluation/data-recipe.md).
+
+## D-008: Feature groups (R-033) (Iteration 4)
+Context: spec 7.1 says three candidate-group items are "state-level but belong to the candidate group".
+Decision: State group = only the items listed under State in 7.1 (13 names, identical for every candidate, includes `no_trump`). Hand and Candidate hold everything else, including `unseen_trumps`, `n_legal` and `known_voids_after`; the state-only baseline of FR-2021 uses the first 13 names only. `PLAY_FEATURE_NAMES` is State, Hand, Candidate in that order so Python slices by name.
+Rejected: putting unseen trumps / number of legal cards / known voids in State (they depend on the legal list or the led suit).
+Consequences: Iteration 5 mirrors the names; Iteration 7 trains the baseline on `names[0:13]`.
+
+## D-009: Voids and unseen derived from the PlayInput itself (Iteration 4)
+Context: FR-2010's `PlayInput` has no per-seat play history, so the recorded row cannot give the tracker's `voids`.
+Decision: the feature code rebuilds who played each card from `cards_played_this_hand` (first leader `dealer+1`, winner of a trick leads the next, spec 15 7.2 strength) and marks a seat void in the led suit when it did not follow; `unseen` = 52 cards minus hand minus played (the face-up trump card stays unseen: it can beat a card while in the dealer's hand; spec's master definition says "outside the seat's hand and the played cards"). `playInputFromView` therefore does not call the tracker; a test checks agreement with `track` on voids.
+Rejected: extra `known_voids` field in PlayInput (not in FR-2010, would need Python to rebuild it anyway); the tracker's unseen (excludes the trump card).
+Consequences: Python must rebuild voids the same way from the row (Iteration 5). Assumes must-follow-suit, true for every french-52 preset.
+
+## D-010: Lead-case and legal-list conventions (Iteration 4)
+Context: spec leaves ties and trick-level details open.
+Decision: `tricks_left = cards_dealt - trick_number` (includes the trick in progress); `beats_winner` compares strengths with the led suit (1 when leading); `is_lowest_legal`/`is_highest_legal` use strength with no led suit when leading and with the led suit when following, and are 1 when the candidate ties the min/max (equal-strength off-suit cards of different suits, single legal card); `masters_in_hand` when leading uses each hand card's own suit as led, when following the led suit; `unseen_higher_in_suit` compares rank values within the candidate's suit; `unseen_trumps` is 0 on no-trump hands.
+Rejected: tie-breaking lowest/highest by suit order (no basis in the spec).
+Consequences: Python replicates these exactly; fixture parity in Iteration 5.
+
+## D-011: `trick_number` 0-based and legal list as card ids (Iteration 4)
+Context: Iteration 5/6 read recorded rows.
+Decision: `trick_number` is the recorded 0-based column (completed tricks); `legal_cards` are card ids, not move ids; `bids_so_far` is all non-null at play time.
+Rejected: 1-based trick number.
+Consequences: Iteration 6 strips the move-id prefix from `legal_move_ids`.
