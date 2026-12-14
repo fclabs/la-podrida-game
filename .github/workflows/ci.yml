@@ -6,10 +6,16 @@ on:
 permissions:
   contents: read
 
+# Cancel superseded runs when new commits are pushed to the same PR.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     name: Install, typecheck, lint, test, build
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -48,12 +54,37 @@ jobs:
   docker:
     name: Docker image build (no push)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
+      # Same build args as the publish workflow, so CI validates the image that ships.
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: false
+          build-args: |
+            NEXT_PUBLIC_BASE_PATH=/la-podrida
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Single required status check for branch protection. Require "CI gate" (and nothing else) so
+  # job renames or additions never silently drop out of the gate. `if: always()` makes it run
+  # (and fail) when a needed job fails or is cancelled, instead of being skipped, since a skipped
+  # required check counts as passing.
+  gate:
+    name: CI gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [check, docker]
+    if: always()
+    steps:
+      - name: Verify all CI jobs succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -Eq '"result": "(failure|cancelled|skipped)"'; then
+            echo "::error::One or more CI jobs did not succeed"
+            exit 1
+          fi
