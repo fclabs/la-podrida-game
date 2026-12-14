@@ -27,7 +27,7 @@ export interface BuildTablesInput {
   events: readonly GameEvent[];
   /** The recorder's rows, in play order. */
   pending: readonly PendingDecisionRow[];
-  /** `bids`: `pending` holds bid rows only, so the play-row/event count check is skipped. */
+  /** `bids`: `pending` holds bid rows only (`plays`: play rows only), so the play-row/event count check is skipped. */
   record?: RecordMode;
 }
 
@@ -142,7 +142,7 @@ export function buildTables(input: BuildTablesInput): GameTables {
       final_total: board.totals[row.seat],
     };
   });
-  if (input.record !== 'bids' && playIndex !== winners.length) {
+  if ((input.record ?? 'all') !== 'bids' && playIndex !== winners.length) {
     throw new Error(`${playIndex} play rows but ${winners.length} card-played events`);
   }
 

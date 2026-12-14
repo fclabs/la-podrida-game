@@ -61,7 +61,7 @@ function playModeOf(strategy: string, view: PlayerView, seat: number): 'natural'
 
 /**
  * Creates the recorder of one game; `state` is the initial state (hand 0 dealt, no plays yet).
- * With `record` `bids` (FR-1510) only bid decisions become rows, and they carry no `hidden_*`
+ * With `record` `bids` (FR-1510) or `plays` (spec 20 FR-2002) only bid or play decisions become rows, and they carry no `hidden_*`
  * column (the cast below is the one place the row type is wider than the row).
  */
 export function createRecorder(state: GameState, record: RecordMode = 'all'): Recorder {
@@ -135,14 +135,17 @@ export function createRecorder(state: GameState, record: RecordMode = 'all'): Re
       const { captured, chosen, moves } = pending;
       pending = null;
       const step = decisions++;
-      if (record === 'bids' && captured.decision_type !== 'bid') {
+      if (
+        (record === 'bids' && captured.decision_type !== 'bid') ||
+        (record === 'plays' && captured.decision_type !== 'play')
+      ) {
         track(transition.events);
         return;
       }
       const hand = prev.hand;
       const chosenIndex = moves.findIndex((m) => m.id === chosen.id);
       const hidden =
-        record === 'bids'
+        record !== 'all'
           ? ({} as Pick<PendingDecisionRow, 'hidden_hands' | 'hidden_stock_left'>)
           : {
               hidden_hands: hand.hands.map((cards: Card[]) => cardIds(cards)),

@@ -140,7 +140,7 @@ def test_stale_generator_version_fails(
     assert _run(tmp_path / "ds", tmp_path / "out") == 1
     err = capsys.readouterr().err
     assert err == (
-        'bid-model: run "r" was written by schema 2/generator 2; this build needs 2/3\n'
+        'bid-model: run "r" was written by schema 2/generator 2; this build needs 2/4\n'
     )
     assert not (tmp_path / "out").exists()
 

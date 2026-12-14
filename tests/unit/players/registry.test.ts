@@ -82,3 +82,23 @@ describe('spec 19 registry', () => {
     expect(getStrategy('tree-bid-v3+plan-play-v2').name).toBe('tree-bid-v3+plan-play-v2');
   });
 });
+
+describe('spec 20 registry (VC-2000)', () => {
+  it('PLAY_POLICY_NAMES lists the six policies, split and single last', () => {
+    expect(PLAY_POLICY_NAMES).toEqual([
+      'to-bid-v1',
+      'plan-play-v1',
+      'plan-play-v2',
+      'plan-play-v1-explore',
+      'split-play-v1',
+      'single-play-v1',
+    ]);
+  });
+
+  it('resolves tree-bid-v3+plan-play-v1-explore and rejects an unknown play policy', () => {
+    expect(getStrategy('tree-bid-v3+plan-play-v1-explore').name).toBe(
+      'tree-bid-v3+plan-play-v1-explore',
+    );
+    expect(() => getStrategy('tree-bid-v3+nope')).toThrow(UnknownStrategyError);
+  });
+});

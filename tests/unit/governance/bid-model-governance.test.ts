@@ -7,7 +7,11 @@ import { describe, expect, it } from 'vitest';
 const ROOT = process.cwd();
 
 /** `src/config.ts` names `.data/` as the default FILE_STORE_DIR of the game store (spec 06), not the datasets. */
-const DATA_DIR_ALLOWED = ['src/config.ts'];
+const DATA_DIR_ALLOWED = [
+  'src/config.ts',
+  // Developer tool (spec 20): writes the git-ignored scratch parity file `.data/play-feature-seed.json`; not app code.
+  'scripts/make-play-feature-seed.ts',
+];
 
 /** Every .ts/.tsx file under `dir` (relative to the repo root), skipping `skip` prefixes. */
 function sources(dir: string, skip: string[] = []): string[] {

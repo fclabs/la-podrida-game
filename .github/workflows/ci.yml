@@ -43,13 +43,33 @@ jobs:
       - name: Test
         run: pnpm test
 
-      # Seeded all-AI simulation: 18 preset × player-count combinations × 200 seeds (`SIM_SEEDS`
-      # unset). Budget: < 10 minutes.
-      - name: Simulation tests
-        run: pnpm test:sim
-
       - name: Build
         run: pnpm build
+
+  # Seeded all-AI simulation: 18 preset × player-count combinations × 200 seeds (`SIM_SEEDS`
+  # unset). Runs in parallel with `check` so neither job approaches its timeout.
+  sim:
+    name: Simulation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Simulation tests
+        run: pnpm test:sim
 
   docker:
     name: Docker image build (no push)
@@ -76,7 +96,7 @@ jobs:
     name: CI gate
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [check, docker]
+    needs: [check, sim, docker]
     if: always()
     steps:
       - name: Verify all CI jobs succeeded

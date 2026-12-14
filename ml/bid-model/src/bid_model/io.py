@@ -1,4 +1,4 @@
-"""Reading a generator run directory (spec 12 layout, spec 15 versions 2/3)."""
+"""Reading a generator run directory (spec 12 layout, spec 15 versions 2/4)."""
 
 from __future__ import annotations
 
@@ -20,15 +20,17 @@ __all__ = [
     "Q_DECISION_COLUMNS",
     "EXPECTED_GENERATOR_VERSION",
     "EXPECTED_SCHEMA_VERSION",
+    "PLAY_DECISION_COLUMNS",
     "BidModelError",
     "Run",
     "iter_bid_shards",
     "load_run",
+    "read_play_rows",
     "verify_run",
 ]
 
 EXPECTED_SCHEMA_VERSION: Final[int] = 2
-EXPECTED_GENERATOR_VERSION: Final[int] = 3
+EXPECTED_GENERATOR_VERSION: Final[int] = 4
 
 # Explicit allow-list of the columns read from a decisions shard (BR-1502, FR-1531):
 # the player-view columns at decision time, the play mode, and the one label `y`.
@@ -141,3 +143,34 @@ def iter_bid_shards(
     """Yields ``(shard, bid rows)`` one shard at a time (NFR-1502)."""
     for shard, path, _sha in run.decision_files:
         yield shard, read_bid_rows(path, columns)
+
+
+# Columns read from a ``--record plays`` decisions shard (spec 20 FR-2020). No
+# ``hidden_*`` column exists in such a run and none is ever read.
+PLAY_DECISION_COLUMNS: Final[dict[str, Any]] = {
+    "game_id": pl.String,
+    "hand_index": pl.Int64,
+    "step": pl.Int64,
+    "seat": pl.Int64,
+    "decision_type": pl.String,
+    "cards_dealt": pl.Int64,
+    "dealer": pl.Int64,
+    "trump_card": pl.String,
+    "your_hand": pl.List(pl.String),
+    "bids_so_far": pl.List(pl.Int64),
+    "tricks_won_so_far": pl.List(pl.Int64),
+    "current_trick": pl.List(pl.Struct({"seat": pl.Int64, "card": pl.String})),
+    "cards_played_this_hand": pl.List(pl.String),
+    "trick_number": pl.Int64,
+    "legal_move_ids": pl.List(pl.String),
+    "chosen_move_id": pl.String,
+    "hand_points": pl.Int64,
+}
+
+
+def read_play_rows(path: Path) -> pl.DataFrame:
+    """One decisions shard as its ``play`` rows (allow-listed columns only)."""
+    schema: SchemaDict = dict(PLAY_DECISION_COLUMNS)
+    data = gzip.decompress(path.read_bytes())
+    frame = pl.read_ndjson(data, schema=schema)
+    return frame.filter(pl.col("decision_type") == "play")

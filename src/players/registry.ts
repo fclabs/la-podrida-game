@@ -5,12 +5,18 @@ import bidQV2 from './models/bid-q-v2.json';
 import bidQV3 from './models/bid-q-v3.json';
 import bidQV4 from './models/bid-q-v4.json';
 import bidTreeV1 from './models/bid-tree-v1.json';
+import playNotrumpV1 from './models/play-notrump-v1.json';
+import playSingleV1 from './models/play-single-v1.json';
+import playTrumpV1 from './models/play-trump-v1.json';
 import { parseBidQModel } from './models/bid-q-model';
 import { parseBidQ4Model } from './models/bid-q4-model';
 import { parseBidTreeModel } from './models/bid-tree-model';
+import { parsePlayModel } from './models/play-model';
 import type { AIStrategy, Player, PlayPolicy } from './player';
 import { planPlayPolicy } from './policies/plan-play';
+import { createPlanPlayExplorePolicy } from './policies/plan-play-explore';
 import { planPlayV2Policy } from './policies/plan-play-v2';
+import { createSinglePlayPolicy, createSplitPlayPolicy } from './policies/split-play';
 import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
 import { randomStrategy } from './strategies/random';
@@ -47,10 +53,19 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
 export const STRATEGY_NAMES: readonly string[] = Object.freeze([...STRATEGIES.keys()]);
 
 /** Registered card-play policies by name (spec 17). */
+const planPlayExplorePolicy = createPlanPlayExplorePolicy();
+const splitPlayPolicy = createSplitPlayPolicy({
+  trump: parsePlayModel(playTrumpV1),
+  notrump: parsePlayModel(playNotrumpV1),
+});
+const singlePlayPolicy = createSinglePlayPolicy({ single: parsePlayModel(playSingleV1) });
 const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([
   [toBidPolicy.name, toBidPolicy],
   [planPlayPolicy.name, planPlayPolicy],
   [planPlayV2Policy.name, planPlayV2Policy],
+  [planPlayExplorePolicy.name, planPlayExplorePolicy],
+  [splitPlayPolicy.name, splitPlayPolicy],
+  [singlePlayPolicy.name, singlePlayPolicy],
 ]);
 
 /** The registered play-policy names (FR-1712). Frozen. */

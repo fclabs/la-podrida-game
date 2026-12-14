@@ -31,7 +31,7 @@ export interface RunOptions {
   strategies: string[];
   workers: number;
   replay_every: number;
-  /** Spec 15 FR-1510: `all` (default) or `bids` (bid rows only). */
+  /** Spec 15 FR-1510: `all` (default), `bids` (bid rows only) or `plays` (play rows only, spec 20 FR-2002). */
   record: RecordMode;
   out: string;
 }
@@ -157,7 +157,7 @@ export function parseRunArgs(argv: readonly string[]): RunOptions {
   const replay_every = positiveInt('replay-every', values['replay-every'], DEFAULT_REPLAY_EVERY);
   const recordValue = values.record ?? DEFAULT_RECORD;
   if (!(RECORD_MODES as readonly string[]).includes(recordValue)) {
-    throw new UsageError('--record must be all or bids');
+    throw new UsageError('--record must be all, bids or plays');
   }
   const record = recordValue as RecordMode;
   const out = values.out ?? DEFAULT_OUT;

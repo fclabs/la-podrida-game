@@ -11,6 +11,9 @@ from typing import NoReturn
 from bid_model.export import DEFAULT_FIXTURE, export_model
 from bid_model.extract import DEFAULT_MAX_ROWS, extract
 from bid_model.io import BidModelError
+from bid_model.play_export import export_play
+from bid_model.play_extract import extract_plays
+from bid_model.play_model import train_play
 from bid_model.q4_model import (
     DEFAULT_V3_MODEL,
     FIXTURE_ROWS,
@@ -105,7 +108,53 @@ def build_parser() -> argparse.ArgumentParser:
     q4e.add_argument("--out", type=Path, required=True)
     q4e.add_argument("--fixture", type=Path, required=True)
     q4e.add_argument("--rows", type=int, default=FIXTURE_ROWS)
+    px = commands.add_parser("play-extract", help="play model: extract play decisions")
+    px.add_argument("--run-id", action="append", required=True, dest="run_ids")
+    px.add_argument("--datasets", type=Path, default=DEFAULT_DATASETS)
+    px.add_argument("--out", type=Path, required=True)
+    px.add_argument("--workers", type=int, default=1)
+    pt = commands.add_parser("play-train", help="play model: trump, no-trump, single")
+    pt.add_argument("--features", type=Path, required=True)
+    pt.add_argument("--out", type=Path, required=True)
+    pt.add_argument("--run-id", action="append", default=[], dest="run_ids")
+    pt.add_argument("--smoke", action="store_true")
+    pe = commands.add_parser("play-export", help="play model: tree JSON and fixtures")
+    pe.add_argument("--model", type=Path, required=True)
+    pe.add_argument("--out-dir", type=Path, required=True)
+    pe.add_argument("--fixture", type=Path, default=None)
+    pe.add_argument("--features-fixture", type=Path, default=None)
+    pe.add_argument("--datasets", type=Path, default=DEFAULT_DATASETS)
+    pe.add_argument("--run-id", action="append", default=[], dest="run_ids")
+    pe.add_argument("--smoke", action="store_true")
     return parser
+
+
+_PLAY_FIXTURES = Path(__file__).resolve().parents[4] / "tests" / "fixtures"
+DEFAULT_PLAY_FIXTURE = _PLAY_FIXTURES / "play-split-predictions.json"
+DEFAULT_PLAY_FEATURES_FIXTURE = _PLAY_FIXTURES / "play-features.json"
+
+
+def _play_fixture_paths(args: argparse.Namespace) -> tuple[Path, Path]:
+    """Fixture paths of ``play-export``: defaults are the committed fixtures, which a
+    smoke export must never overwrite, so ``--smoke`` needs both paths explicitly."""
+    if args.smoke:
+        if args.fixture is None or args.features_fixture is None:
+            raise BidModelError(
+                "play-export --smoke needs --fixture and --features-fixture "
+                "(a smoke export must not overwrite the committed fixtures)"
+            )
+        for given, default in (
+            (args.fixture, DEFAULT_PLAY_FIXTURE),
+            (args.features_fixture, DEFAULT_PLAY_FEATURES_FIXTURE),
+        ):
+            if given.resolve() == default.resolve():
+                raise BidModelError(
+                    f"play-export --smoke must not write the committed fixture {given}"
+                )
+    return (
+        args.fixture or DEFAULT_PLAY_FIXTURE,
+        args.features_fixture or DEFAULT_PLAY_FEATURES_FIXTURE,
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -169,6 +218,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif args.command == "q4-export":
             export_q4(args.model, args.features, args.out, args.fixture, args.rows)
+        elif args.command == "play-extract":
+            ps = extract_plays(args.run_ids, args.datasets, args.out, args.workers)
+            print(
+                f"play-extract: kept {ps.kept} of {ps.seen} play rows "
+                f"(forced single-move dropped {ps.forced}); "
+                f"trump {ps.kept_trump} of {ps.trump_candidates} candidates, "
+                f"no_trump {ps.kept_no_trump}"
+            )
+            print(
+                "play-extract: splits "
+                + " ".join(f"{name}={n}" for name, n in ps.kept_by_split)
+            )
+        elif args.command == "play-train":
+            if not args.run_ids and not args.smoke:
+                raise BidModelError(
+                    "play-train needs --run-id (recorded in report.json)"
+                )
+            train_play(args.features, args.out, args.run_ids, args.smoke)
+        elif args.command == "play-export":
+            fixture, features_fixture = _play_fixture_paths(args)
+            export_play(
+                args.model,
+                args.out_dir,
+                fixture,
+                features_fixture,
+                args.datasets,
+                args.run_ids,
+                args.smoke,
+            )
         elif args.command == "export":
             checked = export_model(args.model, args.out, args.fixture, args.smoke)
             print(

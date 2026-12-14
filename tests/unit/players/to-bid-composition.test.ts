@@ -90,7 +90,14 @@ describe('VC-1730 worked examples', () => {
 
 describe('VC-1710..1712 registry', () => {
   it('names and constants', () => {
-    expect(PLAY_POLICY_NAMES).toEqual(['to-bid-v1', 'plan-play-v1', 'plan-play-v2']);
+    expect(PLAY_POLICY_NAMES).toEqual([
+      'to-bid-v1',
+      'plan-play-v1',
+      'plan-play-v2',
+      'plan-play-v1-explore',
+      'split-play-v1',
+      'single-play-v1',
+    ]);
     expect(STRATEGY_NAMES).toEqual([
       'random',
       'baseline-v1',

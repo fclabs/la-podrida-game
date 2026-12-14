@@ -65,6 +65,15 @@ export const BidDecisionRowSchema = DecisionRowSchema.omit({
   hidden_stock_left: true,
 }).extend({ decision_type: z.literal('bid') });
 
+/**
+ * A `decisions` row of a `--record plays` run (spec 20 FR-2002): play rows only, no `hidden_*`
+ * columns. Same columns and order as `DecisionRowSchema` otherwise.
+ */
+export const PlayDecisionRowSchema = DecisionRowSchema.omit({
+  hidden_hands: true,
+  hidden_stock_left: true,
+}).extend({ decision_type: z.literal('play') });
+
 export type PendingDecisionRow = z.infer<typeof PendingDecisionRowSchema>;
 export type OutcomeColumns = z.infer<typeof OutcomeColumnsSchema>;
 export type DecisionRow = z.infer<typeof DecisionRowSchema>;
@@ -119,7 +128,7 @@ export const ManifestParamsSchema = z.strictObject({
   shard_size: z.int(),
   strategies: z.array(z.string()),
   replay_every: z.int(),
-  record: z.enum(['all', 'bids']),
+  record: z.enum(['all', 'bids', 'plays']),
 });
 
 const shardBase = { shard: z.int(), games: z.int() };
