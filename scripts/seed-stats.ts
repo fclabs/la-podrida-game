@@ -1,6 +1,6 @@
 // Fills a local file store with synthetic finished-game statistics so `/stats` has something to
 // show (`pnpm seed-stats [games]`, default 40). Development only: it needs FILE_STORE_DIR set to a
-// directory you can throw away (the default `.data/` is refused, as it may hold real games). Safe
+// directory you can throw away (the default store directory is refused, as it may hold real games). Safe
 // to re-run: records are create-only, so existing ones are left alone.
 import { getConfig } from '@/src/config';
 import { FileObjectStore } from '@/src/storage/file-store';
