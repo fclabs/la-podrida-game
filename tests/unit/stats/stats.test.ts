@@ -6,7 +6,7 @@ import { GameService } from '@/src/service/game-service';
 import { GameStateManager } from '@/src/state/game-state-manager';
 import { StatsManager } from '@/src/state/stats-manager';
 import { MemoryObjectStore } from '@/src/storage/memory-store';
-import { aggregate, normalizeName } from '@/src/stats/aggregate';
+import { aggregate } from '@/src/stats/aggregate';
 import { computeGameStats, type GameStats } from '@/src/stats/game-stats';
 import type { ScoreBoard } from '@/src/domain/types';
 import { makeApi } from '../../api/support/api-fixtures';
@@ -107,30 +107,57 @@ describe('aggregate', () => {
   const a = game('a'.repeat(26), '2026-01-01T00:00:00.000Z');
   const b = game('b'.repeat(26), '2026-01-02T00:00:00.000Z');
 
-  it('groups humans by normalised name and AIs by strategy', () => {
-    const report = aggregate([a, b]);
-    expect(normalizeName(' Fede  ')).toBe('fede');
-    expect(report.totals).toMatchObject({ games: 2, hands: 6, humans: 2 });
-    expect(report.players).toHaveLength(1);
-    expect(report.ais.map((p) => p.name)).toEqual(['tree-bid-v3']);
-    expect(report.players[0]).toMatchObject({
-      name: 'Fede',
-      games: 2,
+  it('pools every human into one group and every AI into another', () => {
+    const c = computeGameStats({
+      gameId: 'c'.repeat(26),
+      presetId: 'argentina-fidepo',
+      playedAt: '2026-01-03T00:00:00.000Z',
+      seats: [
+        { seat: 0, playerId: 'human-0', name: 'Someone Else', kind: 'human' as const },
+        { seat: 1, playerId: 'ai-1', name: 'Bot', kind: 'ai' as const, strategy: 'other-strategy' },
+      ],
+      scoreboard: board(),
+    });
+    const report = aggregate([a, b, c]);
+    expect(report.totals).toEqual({ games: 3, hands: 9 });
+    expect(report.human).toMatchObject({
+      seats: 3,
       wins: 0,
       winRate: 0,
-      avgPlace: 2,
       avgScore: 7,
-      handsMade: 2,
-      handsMissed: 4,
+      scoreMean: 7,
+      scoreSd: 0,
       madeRate: 1 / 3,
-      tricksMissed: 8,
       avgMiss: 2,
+      // The most recent game's human score, to mark on the curve.
+      latestScores: [7],
     });
-    expect(report.players[0]?.byBid.find((x) => x.bid === 2)).toEqual({
-      bid: 2,
-      hands: 2,
-      made: 0,
+    expect(report.ai).toMatchObject({
+      seats: 3,
+      wins: 3,
+      winRate: 1,
+      bestScore: 31,
+      latestScores: [31],
     });
+  });
+
+  it('fits a normal curve to the final scores', () => {
+    const lower = computeGameStats({
+      gameId: 'd'.repeat(26),
+      presetId: 'argentina-fidepo',
+      playedAt: '2026-01-04T00:00:00.000Z',
+      seats,
+      scoreboard: {
+        ...board(),
+        ranking: [
+          { seat: 1, total: 31, place: 1 },
+          { seat: 0, total: 1, place: 2 },
+        ],
+      },
+    });
+    const { human } = aggregate([a, lower]);
+    expect(human.scoreMean).toBe(4);
+    expect(human.scoreSd).toBe(3);
   });
 
   it('does not depend on the order of the records', () => {
@@ -139,7 +166,13 @@ describe('aggregate', () => {
 
   it('reports null (not NaN) when there is nothing to divide by', () => {
     const report = aggregate([]);
-    expect(report.totals).toMatchObject({ games: 0, madeRate: null });
+    expect(report.totals).toEqual({ games: 0, hands: 0 });
+    expect(report.human).toMatchObject({
+      seats: 0,
+      winRate: null,
+      scoreMean: null,
+      latestScores: [],
+    });
     expect(JSON.stringify(report)).not.toContain('NaN');
   });
 });
@@ -223,8 +256,8 @@ describe('GET /api/stats handler', () => {
     api.deps.getStats = () => stats.report();
     const res = await statsHandler(new Request('http://x/api/stats'), api.deps);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { totals: { games: number }; players: { name: string }[] };
+    const body = (await res.json()) as { totals: { games: number }; human: { seats: number } };
     expect(body.totals.games).toBe(1);
-    expect(body.players[0]?.name).toBe('Fede');
+    expect(body.human.seats).toBe(1);
   });
 });

@@ -44,43 +44,23 @@ export interface ErrorBody {
   update?: PlayerUpdate;
 }
 
-/** One player's (or AI strategy's) numbers in `GET /api/stats`. Mirrors `src/stats/aggregate.ts`. */
-export interface PlayerStatsBody {
-  key: string;
-  name: string;
-  kind: 'human' | 'ai';
-  games: number;
+/** One group's numbers (all humans, or all AIs) in `GET /api/stats`. Mirrors `src/stats/aggregate.ts`. */
+export interface GroupStatsBody {
+  seats: number;
   wins: number;
   winRate: number | null;
-  avgPlace: number | null;
   avgScore: number | null;
   bestScore: number | null;
-  worstScore: number | null;
-  hands: number;
-  handsMade: number;
-  handsMissed: number;
   madeRate: number | null;
-  tricksWon: number;
-  tricksBid: number;
-  tricksMissed: number;
   avgMiss: number | null;
-  overMisses: number;
-  underMisses: number;
-  avgBid: number | null;
-  avgTricksVsBid: number | null;
-  zeroBids: number;
-  zeroBidsMade: number;
-  maxBid: number;
-  bestHandPoints: number | null;
-  longestMadeStreak: number;
-  longestMissStreak: number;
-  byBid: { bid: number; hands: number; made: number }[];
-  lastPlayedAt: string;
+  scoreMean: number | null;
+  scoreSd: number | null;
+  latestScores: number[];
 }
 
 /** `GET /api/stats` 200 body. */
 export interface StatsBody {
-  totals: { games: number; hands: number; tricks: number; madeRate: number | null; humans: number };
-  players: PlayerStatsBody[];
-  ais: PlayerStatsBody[];
+  totals: { games: number; hands: number };
+  human: GroupStatsBody;
+  ai: GroupStatsBody;
 }

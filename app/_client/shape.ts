@@ -48,7 +48,7 @@ export function isStatsBody(value: unknown): value is StatsBody {
     isObject(value) &&
     isObject(value.totals) &&
     typeof value.totals.games === 'number' &&
-    Array.isArray(value.players) &&
-    Array.isArray(value.ais)
+    isObject(value.human) &&
+    isObject(value.ai)
   );
 }
