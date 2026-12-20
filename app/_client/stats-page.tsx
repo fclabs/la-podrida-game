@@ -3,13 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getStats } from './api';
-import type { PlayerStatsBody, StatsBody } from './api-types';
+import type { GroupStatsBody, StatsBody } from './api-types';
 import { COPY } from './copy';
 import { useClientDeps, WithClientDeps } from './deps';
-import { readName } from './player-name';
 import styles from './stats-page.module.css';
 
-const nf = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
+const nf = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 
 function num(value: number | null): string {
   return value === null ? '—' : nf.format(value);
@@ -17,12 +16,6 @@ function num(value: number | null): string {
 
 function pct(value: number | null): string {
   return value === null ? '—' : `${nf.format(Math.round(value * 1000) / 10)}%`;
-}
-
-/** Same identity rule as the server (`normalizeName`): trimmed, single spaces, lower case. */
-function sameName(a: string, b: string): boolean {
-  const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
-  return norm(a) !== '' && norm(a) === norm(b);
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -34,61 +27,89 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PlayerCard({ player, mine }: { player: PlayerStatsBody; mine: boolean }) {
-  const p = player;
-  const signed =
-    p.avgTricksVsBid === null ? '—' : `${p.avgTricksVsBid > 0 ? '+' : ''}${num(p.avgTricksVsBid)}`;
+/** Standard normal CDF (Abramowitz–Stegun 7.1.26 erf approximation). */
+function normalCdf(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const poly =
+    t *
+    (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const erf = 1 - poly * Math.exp(-x * x);
+  return 0.5 * (1 + (z < 0 ? -erf : erf));
+}
+
+const W = 320;
+const H = 140;
+const PAD = { top: 12, bottom: 24, side: 12 };
+
+/**
+ * The normal curve fitted to a group's final scores, with the latest game's scores marked on it.
+ * Needs a spread (at least two different scores) to draw anything.
+ */
+function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
+  const { scoreMean: mean, scoreSd: sd } = group;
+  if (mean === null || sd === null || sd === 0) {
+    return <p className={styles.message}>{COPY.statsCurveNeedMore}</p>;
+  }
+  const marks = group.latestScores;
+  // Show ±3 sd, widened so that every mark is inside the chart.
+  const lo = Math.min(mean - 3 * sd, ...marks.map((m) => m - sd * 0.25));
+  const hi = Math.max(mean + 3 * sd, ...marks.map((m) => m + sd * 0.25));
+  const pdf = (x: number): number => Math.exp(-0.5 * ((x - mean) / sd) ** 2);
+  const sx = (x: number): number => PAD.side + ((x - lo) / (hi - lo)) * (W - 2 * PAD.side);
+  const sy = (y: number): number => H - PAD.bottom - y * (H - PAD.bottom - PAD.top);
+  const steps = 60;
+  const pts = Array.from({ length: steps + 1 }, (_, i) => {
+    const x = lo + ((hi - lo) * i) / steps;
+    return [sx(x), sy(pdf(x))] as const;
+  });
+  const line = pts
+    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
+    .join(' ');
+  const area = `${line} L${sx(hi).toFixed(1)},${sy(0)} L${sx(lo).toFixed(1)},${sy(0)} Z`;
   return (
-    <article
-      className={`${styles.card} ${mine ? styles.mine : ''}`}
-      data-part="player-stats"
-      data-player={p.key}
-    >
-      <h3 className={styles.name}>
-        {p.name}
-        {mine && <span className={styles.badge}>{COPY.statsYou}</span>}
-      </h3>
-      <dl className={styles.grid}>
-        <Stat label={COPY.statsGames} value={num(p.games)} />
-        <Stat label={COPY.statsWins} value={num(p.wins)} />
-        <Stat label={COPY.statsWinRate} value={pct(p.winRate)} />
-        <Stat label={COPY.statsAvgPlace} value={num(p.avgPlace)} />
-        <Stat label={COPY.statsAvgScore} value={num(p.avgScore)} />
-        <Stat label={COPY.statsBestScore} value={num(p.bestScore)} />
-        <Stat label={COPY.statsWorstScore} value={num(p.worstScore)} />
-        <Stat label={COPY.statsHandsMade} value={num(p.handsMade)} />
-        <Stat label={COPY.statsHandsMissed} value={num(p.handsMissed)} />
-        <Stat label={COPY.statsMadeRate} value={pct(p.madeRate)} />
-        <Stat label={COPY.statsTricksWon} value={num(p.tricksWon)} />
-        <Stat label={COPY.statsTricksBid} value={num(p.tricksBid)} />
-        <Stat label={COPY.statsTricksMissed} value={num(p.tricksMissed)} />
-        <Stat label={COPY.statsAvgMiss} value={num(p.avgMiss)} />
-        <Stat label={COPY.statsOverMisses} value={num(p.overMisses)} />
-        <Stat label={COPY.statsUnderMisses} value={num(p.underMisses)} />
-        <Stat label={COPY.statsAvgBid} value={num(p.avgBid)} />
-        <Stat label={COPY.statsTricksVsBid} value={signed} />
-        <Stat label={COPY.statsZeroBids} value={num(p.zeroBids)} />
-        <Stat label={COPY.statsZeroMade} value={num(p.zeroBidsMade)} />
-        <Stat label={COPY.statsBestHand} value={num(p.bestHandPoints)} />
-        <Stat label={COPY.statsMadeStreak} value={num(p.longestMadeStreak)} />
-        <Stat label={COPY.statsMissStreak} value={num(p.longestMissStreak)} />
-      </dl>
-      <h4 className={styles.sub}>{COPY.statsByBid}</h4>
-      <ul className={styles.bids}>
-        {p.byBid.map((b) => (
-          <li key={b.bid} className={styles.bidRow}>
-            <span className={styles.bidLabel}>{b.bid}</span>
-            <span
-              className={styles.bar}
-              role="img"
-              aria-label={`${b.bid}: ${COPY.statsByBidHands(b.made, b.hands)}`}
-            >
-              <span className={styles.fill} style={{ width: `${(b.made / b.hands) * 100}%` }} />
-            </span>
-            <span className={styles.bidValue}>{COPY.statsByBidHands(b.made, b.hands)}</span>
-          </li>
+    <div data-part={part}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className={styles.curve}
+        role="img"
+        aria-label={COPY.statsCurveTitle}
+      >
+        <path d={area} className={styles.curveArea} />
+        <path d={line} className={styles.curveLine} fill="none" />
+        <line x1={sx(mean)} x2={sx(mean)} y1={sy(1)} y2={sy(0)} className={styles.curveMean} />
+        <line x1={PAD.side} x2={W - PAD.side} y1={sy(0)} y2={sy(0)} className={styles.curveAxis} />
+        <text x={sx(mean)} y={H - 6} textAnchor="middle" className={styles.curveTick}>
+          {num(mean)}
+        </text>
+        {marks.map((m, i) => (
+          <g key={i} data-part="curve-mark">
+            <line x1={sx(m)} x2={sx(m)} y1={sy(pdf(m))} y2={sy(0)} className={styles.curveMark} />
+            <circle cx={sx(m)} cy={sy(pdf(m))} r={4.5} className={styles.curveDot} />
+          </g>
         ))}
-      </ul>
+      </svg>
+      {marks.map((m, i) => (
+        <p key={i} className={styles.markNote}>
+          {COPY.statsCurveLatest(num(m), Math.round(normalCdf((m - mean) / sd) * 100))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function GroupCard({ title, group, part }: { title: string; group: GroupStatsBody; part: string }) {
+  return (
+    <article className={styles.card} data-part={part}>
+      <h2 className={styles.name}>{title}</h2>
+      <BellCurve group={group} part={`${part}-curve`} />
+      <dl className={styles.grid}>
+        <Stat label={COPY.statsWinRate} value={pct(group.winRate)} />
+        <Stat label={COPY.statsAvgScore} value={num(group.avgScore)} />
+        <Stat label={COPY.statsBestScore} value={num(group.bestScore)} />
+        <Stat label={COPY.statsMadeRate} value={pct(group.madeRate)} />
+        <Stat label={COPY.statsAvgMiss} value={num(group.avgMiss)} />
+      </dl>
     </article>
   );
 }
@@ -97,10 +118,8 @@ function StatsView() {
   const deps = useClientDeps();
   const [stats, setStats] = useState<StatsBody | null>(null);
   const [failed, setFailed] = useState(false);
-  const [myName, setMyName] = useState('');
 
   useEffect(() => {
-    setMyName(readName(deps.storage()));
     let alive = true;
     void getStats(deps).then((result) => {
       if (!alive) return;
@@ -111,14 +130,6 @@ function StatsView() {
       alive = false;
     };
   }, [deps]);
-
-  // The visitor's own card goes first.
-  const players =
-    stats === null
-      ? []
-      : [...stats.players].sort(
-          (a, b) => Number(sameName(b.name, myName)) - Number(sameName(a.name, myName)),
-        );
 
   return (
     <main className={`container-narrow ${styles.page}`}>
@@ -142,17 +153,9 @@ function StatsView() {
           <dl className={`${styles.card} ${styles.grid}`} data-part="stats-totals">
             <Stat label={COPY.statsTotalGames} value={num(stats.totals.games)} />
             <Stat label={COPY.statsTotalHands} value={num(stats.totals.hands)} />
-            <Stat label={COPY.statsTotalTricks} value={num(stats.totals.tricks)} />
-            <Stat label={COPY.statsTotalMadeRate} value={pct(stats.totals.madeRate)} />
           </dl>
-          {players.length > 0 && <h2 className={styles.section}>{COPY.statsPlayers}</h2>}
-          {players.map((p) => (
-            <PlayerCard key={p.key} player={p} mine={sameName(p.name, myName)} />
-          ))}
-          {stats.ais.length > 0 && <h2 className={styles.section}>{COPY.statsAis}</h2>}
-          {stats.ais.map((p) => (
-            <PlayerCard key={p.key} player={p} mine={false} />
-          ))}
+          <GroupCard title={COPY.statsHumans} group={stats.human} part="human-stats" />
+          <GroupCard title={COPY.statsAis} group={stats.ai} part="ai-stats" />
         </>
       )}
     </main>

@@ -1,46 +1,25 @@
-// The /stats page: loads GET /api/stats, shows the visitor's own card first, handles empty and error.
+// The /stats page: loads GET /api/stats, shows the pooled human and AI groups, handles empty and error.
 import { render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { COPY } from '@/app/_client/copy';
 import { ClientDepsProvider } from '@/app/_client/deps';
-import { writeName } from '@/app/_client/player-name';
 import { StatsPage } from '@/app/_client/stats-page';
-import type { PlayerStatsBody, StatsBody } from '@/app/_client/api-types';
+import type { GroupStatsBody, StatsBody } from '@/app/_client/api-types';
 import { makeDeps } from './support/render';
 import { makeInProcessApi } from './support/in-process-api';
 
-function player(name: string, over: Partial<PlayerStatsBody> = {}): PlayerStatsBody {
+function group(over: Partial<GroupStatsBody> = {}): GroupStatsBody {
   return {
-    key: `human:${name.toLowerCase()}`,
-    name,
-    kind: 'human',
-    games: 4,
+    seats: 4,
     wins: 1,
     winRate: 0.25,
-    avgPlace: 2.5,
-    avgScore: 120,
+    avgScore: 100,
     bestScore: 200,
-    worstScore: 50,
-    hands: 40,
-    handsMade: 20,
-    handsMissed: 20,
     madeRate: 0.5,
-    tricksWon: 60,
-    tricksBid: 55,
-    tricksMissed: 30,
     avgMiss: 1.5,
-    overMisses: 12,
-    underMisses: 8,
-    avgBid: 1.4,
-    avgTricksVsBid: 0.125,
-    zeroBids: 5,
-    zeroBidsMade: 3,
-    maxBid: 6,
-    bestHandPoints: 16,
-    longestMadeStreak: 4,
-    longestMissStreak: 3,
-    byBid: [{ bid: 0, hands: 5, made: 3 }],
-    lastPlayedAt: '2026-01-01T00:00:00.000Z',
+    scoreMean: 100,
+    scoreSd: 20,
+    latestScores: [120],
     ...over,
   };
 }
@@ -58,36 +37,41 @@ function renderStats(response: () => Response) {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-beforeEach(() => window.localStorage.clear());
-
 describe('stats page', () => {
-  it('shows the visitor first, marked as theirs, with the key numbers', async () => {
-    writeName(window.localStorage, 'Fede');
+  it('shows one human group and one AI group, each with a bell curve and the latest game marked', async () => {
     const body: StatsBody = {
-      totals: { games: 6, hands: 120, tricks: 300, madeRate: 0.4, humans: 6 },
-      players: [player('Ana', { games: 9 }), player('fede')],
-      ais: [player('tree-bid-v3', { key: 'ai:tree-bid-v3', kind: 'ai' })],
+      totals: { games: 6, hands: 120 },
+      human: group({ latestScores: [120] }),
+      ai: group({ scoreMean: 150, scoreSd: 30, latestScores: [90, 150] }),
     };
     renderStats(() => json(body));
-    await waitFor(() => expect(screen.getByText('fede')).toBeTruthy());
-    const cards = [...document.querySelectorAll('[data-part="player-stats"]')];
-    expect(cards.map((c) => c.getAttribute('data-player'))).toEqual([
-      'human:fede',
-      'human:ana',
-      'ai:tree-bid-v3',
-    ]);
-    expect(screen.getByText(COPY.statsYou)).toBeTruthy();
-    expect(screen.getAllByText(COPY.statsAvgMiss).length).toBe(3);
-    expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
+    await waitFor(() => expect(document.querySelector('[data-part="human-stats"]')).toBeTruthy());
+    const human = document.querySelector('[data-part="human-stats"]')!;
+    const ai = document.querySelector('[data-part="ai-stats"]')!;
+    expect(human.querySelectorAll('[data-part="curve-mark"]').length).toBe(1);
+    expect(ai.querySelectorAll('[data-part="curve-mark"]').length).toBe(2);
+    // 120 is one sd above the mean of 100 (sd 20): better than 84% of games.
+    expect(human.textContent).toContain(COPY.statsCurveLatest('120', 84));
+    expect(human.textContent).toContain('25%');
     expect(screen.getByRole('link', { name: COPY.statsBack }).getAttribute('href')).toBe('/');
+  });
+
+  it('asks for more games when the scores have no spread', async () => {
+    const body: StatsBody = {
+      totals: { games: 1, hands: 20 },
+      human: group({ scoreSd: 0, seats: 1 }),
+      ai: group({ scoreSd: null, scoreMean: null }),
+    };
+    renderStats(() => json(body));
+    await waitFor(() => expect(screen.getAllByText(COPY.statsCurveNeedMore).length).toBe(2));
   });
 
   it('says so when no game has finished', async () => {
     renderStats(() =>
       json({
-        totals: { games: 0, hands: 0, tricks: 0, madeRate: null, humans: 0 },
-        players: [],
-        ais: [],
+        totals: { games: 0, hands: 0 },
+        human: group({ seats: 0 }),
+        ai: group({ seats: 0 }),
       }),
     );
     await waitFor(() => expect(screen.getByText(COPY.statsEmpty)).toBeTruthy());
