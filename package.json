@@ -22,6 +22,7 @@
     "bench-moves": "tsx scripts/bench-moves.ts",
     "smoke": "tsx scripts/smoke.ts",
     "backfill-stats": "tsx scripts/backfill-stats.ts",
+    "seed-stats": "tsx scripts/seed-stats.ts",
     "generate-data": "tsx scripts/generate-data.ts",
     "measure:bundle": "node scripts/measure-bundle.mjs"
   },
