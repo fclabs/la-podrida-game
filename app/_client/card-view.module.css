@@ -59,6 +59,15 @@ button.card:disabled {
   color: #7a1f1f;
 }
 
+.trump {
+  /* Trump suit in the hand: yellow face. */
+  background: #ffe14d;
+}
+
+.dimmed.trump {
+  background: #8f8650;
+}
+
 .corner {
   position: absolute;
   display: flex;
