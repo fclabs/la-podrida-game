@@ -4,6 +4,10 @@
   gap: 6px;
 }
 
+.biddingWrap {
+  position: relative;
+}
+
 .handLine {
   /* Overlay chip straddling the felt's top edge (FR-1334): out of flow, centred. */
   position: absolute;

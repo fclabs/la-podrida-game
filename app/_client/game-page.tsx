@@ -488,6 +488,7 @@ function Game({ id }: { id: string }) {
             interactive={queueEmpty}
             disabled={requestBusy}
             onPlay={act}
+            trumpSuit={model.trumpCard?.suit ?? null}
             preselect={
               view.phase === 'playing' &&
               view.you !== null &&

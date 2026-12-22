@@ -14,6 +14,8 @@ interface HandProps {
   /** True while a move request is in flight or awaiting retry: legal cards are disabled. */
   disabled: boolean;
   onPlay: (moveId: string) => void;
+  /** Suit of the trump card; cards of this suit get a yellow face. */
+  trumpSuit?: string | null;
   /** Pre-selection while waiting for the turn: the lead suit of the trick, if a card was played. */
   preselect?: { leadSuit: string | null; selected: Card | null; onSelect: (card: Card) => void };
 }
@@ -29,6 +31,7 @@ export function Hand({
   interactive,
   disabled,
   onPlay,
+  trumpSuit = null,
   preselect,
 }: HandProps) {
   const plays = interactive ? legalMoves.filter((m) => m.move.type === 'play') : [];
@@ -43,6 +46,7 @@ export function Hand({
   const mustFollow = lead !== null && cards.some((c) => c.suit === lead);
   const same = (a: Card, b: Card | null | undefined) =>
     b != null && a.rank === b.rank && a.suit === b.suit;
+  const isTrump = (c: Card) => trumpSuit !== null && c.suit === trumpSuit;
   return (
     <ul className={styles.cards}>
       {cards.map((c, i) => {
@@ -54,11 +58,12 @@ export function Hand({
                 <CardView
                   card={c}
                   deck={deck}
+                  trump={isTrump(c)}
                   selected={same(c, preselect.selected)}
                   onClick={() => preselect.onSelect(c)}
                 />
               ) : (
-                <CardView card={c} deck={deck} dimmed />
+                <CardView card={c} deck={deck} trump={isTrump(c)} dimmed />
               )}
             </li>
           );
@@ -67,9 +72,15 @@ export function Hand({
         return (
           <li key={`${c.rank}${c.suit}-${i}`}>
             {id !== undefined ? (
-              <CardView card={c} deck={deck} disabled={disabled} onClick={() => onPlay(id)} />
+              <CardView
+                card={c}
+                deck={deck}
+                trump={isTrump(c)}
+                disabled={disabled}
+                onClick={() => onPlay(id)}
+              />
             ) : (
-              <CardView card={c} deck={deck} dimmed={dim} />
+              <CardView card={c} deck={deck} trump={isTrump(c)} dimmed={dim} />
             )}
           </li>
         );

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ScoreBoard } from '@/src/domain/types';
 import { Banner } from './banner';
+import { BiddingBoard } from './bidding-board';
 import { CardBack } from './card-back';
 import { cardsInDeck } from './cards';
 import { CardView } from './card-view';
@@ -51,85 +52,102 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
     model.trumpCard !== null && !model.trumpCardInDealerHand,
   );
 
+  // Bidding phase: a compact board (names and bids small, trump and trick total large) so the
+  // board, the hand and the bid bar fit one phone screen without scrolling.
+  const bidding =
+    model.dealt &&
+    !model.over &&
+    !playing &&
+    model.banner === null &&
+    model.currentTrick.length === 0 &&
+    model.lastTrick === null;
+
   return (
     <section className={styles.table}>
-      <div className={styles.felt} data-part="felt">
-        {model.dealt && (
-          <h2 className={styles.handLine} data-part="hand-line">
-            {COPY.handLine(
-              model.handIndex,
-              model.handPlan.length,
-              model.seats.reduce((sum, s) => sum + (s.bid ?? 0), 0),
-              model.handPlan[model.handIndex] ?? 0,
-            )}
-          </h2>
-        )}
-        <ul className={styles.seats} role="list">
-          {model.seats.map((s) => (
-            <Seat
-              key={s.seat}
-              seat={s.seat}
-              name={s.name}
-              slot={slots[s.seat] ?? 'top'}
-              cardCount={s.cardCount}
-              bid={s.bid}
-              tricksWon={s.tricksWon}
-              playing={playing}
-              isDealer={model.dealt && model.dealer === s.seat}
-              isTurn={toAct === s.seat}
-              highlighted={model.highlightSeat === s.seat}
-              popping={bidEventPlaying && model.highlightSeat === s.seat}
-            />
-          ))}
-        </ul>
-
-        <div
-          className={styles.center}
-          data-part="center"
-          data-has-trump={hasTrumpSlot ? 'true' : undefined}
-        >
-          {hasTrumpSlot && (
-            <div className={styles.trump} data-part="trump">
-              <div className={styles.trumpCol}>
-                {model.trumpCard !== null ? (
-                  <>
-                    <span>{COPY.trumpLabel}</span>
-                    <CardView card={model.trumpCard} deck={deck} />
-                    {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
-                  </>
-                ) : (
-                  <span>{COPY.noTrump}</span>
-                )}
-              </div>
-              <div className={styles.trumpCol} data-part="deck-pile">
-                <span>{COPY.deckCount(deckLeft)}</span>
-                <CardBack empty={deckLeft === 0} />
-              </div>
-            </div>
-          )}
-
-          <div className={styles.pile} data-part="trick-pile">
-            <TrickPile
-              plays={model.currentTrick}
-              seats={model.seats}
-              you={model.you}
-              deck={deck}
-              enteringSeat={model.highlightSeat}
-              leader={model.leader}
-            />
-          </div>
+      {bidding ? (
+        <div className={styles.biddingWrap} data-part="bidding-board">
+          <BiddingBoard model={model} toAct={toAct} deck={deck} bidEventPlaying={bidEventPlaying} />
+          {notice}
         </div>
+      ) : (
+        <div className={styles.felt} data-part="felt">
+          {model.dealt && (
+            <h2 className={styles.handLine} data-part="hand-line">
+              {COPY.handLine(
+                model.handIndex,
+                model.handPlan.length,
+                model.seats.reduce((sum, s) => sum + (s.bid ?? 0), 0),
+                model.handPlan[model.handIndex] ?? 0,
+              )}
+            </h2>
+          )}
+          <ul className={styles.seats} role="list">
+            {model.seats.map((s) => (
+              <Seat
+                key={s.seat}
+                seat={s.seat}
+                name={s.name}
+                slot={slots[s.seat] ?? 'top'}
+                cardCount={s.cardCount}
+                bid={s.bid}
+                tricksWon={s.tricksWon}
+                playing={playing}
+                isDealer={model.dealt && model.dealer === s.seat}
+                isTurn={toAct === s.seat}
+                highlighted={model.highlightSeat === s.seat}
+                popping={bidEventPlaying && model.highlightSeat === s.seat}
+              />
+            ))}
+          </ul>
 
-        {model.banner !== null && (
-          <Banner
-            banner={model.banner}
-            seats={model.seats}
-            scoreboard={scoreboard}
-            you={model.you}
-          />
-        )}
-        {notice}
-      </div>
+          <div
+            className={styles.center}
+            data-part="center"
+            data-has-trump={hasTrumpSlot ? 'true' : undefined}
+          >
+            {hasTrumpSlot && (
+              <div className={styles.trump} data-part="trump">
+                <div className={styles.trumpCol}>
+                  {model.trumpCard !== null ? (
+                    <>
+                      <span>{COPY.trumpLabel}</span>
+                      <CardView card={model.trumpCard} deck={deck} />
+                      {model.trumpCardInDealerHand && <span>{COPY.trumpInDealerHand}</span>}
+                    </>
+                  ) : (
+                    <span>{COPY.noTrump}</span>
+                  )}
+                </div>
+                <div className={styles.trumpCol} data-part="deck-pile">
+                  <span>{COPY.deckCount(deckLeft)}</span>
+                  <CardBack empty={deckLeft === 0} />
+                </div>
+              </div>
+            )}
+
+            <div className={styles.pile} data-part="trick-pile">
+              <TrickPile
+                plays={model.currentTrick}
+                seats={model.seats}
+                you={model.you}
+                deck={deck}
+                enteringSeat={model.highlightSeat}
+                leader={model.leader}
+              />
+            </div>
+          </div>
+
+          {model.banner !== null && (
+            <Banner
+              banner={model.banner}
+              seats={model.seats}
+              scoreboard={scoreboard}
+              you={model.you}
+            />
+          )}
+          {notice}
+        </div>
+      )}
 
       <div className={styles.handRegion} data-part="hand-region">
         <div className={styles.hand}>
