@@ -33,6 +33,8 @@ describe('bidding board', () => {
     expect(within(board).getByText(COPY.noBid)).toBeTruthy();
     expect(within(board).getByText(COPY.trumpLabel)).toBeTruthy();
     expect(board.querySelector('[data-part="tricks-total"]')?.textContent).toContain('1/3');
+    expect(board.querySelector('[data-part="hand-line"]')?.textContent).toContain('3 cartas');
+    expect(within(board).getByText(/^Mazo: \d+$/)).toBeTruthy();
   });
 });
 

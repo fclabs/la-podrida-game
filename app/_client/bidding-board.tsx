@@ -1,3 +1,4 @@
+import { CardBack } from './card-back';
 import { CardView } from './card-view';
 import { COPY } from './copy';
 import type { DisplayModel } from './display';
@@ -7,25 +8,30 @@ interface BiddingBoardProps {
   model: DisplayModel;
   toAct: number | null;
   deck: string | undefined;
+  /** Cards left in the draw pile. */
+  deckLeft: number;
   /** A `bid-made` event is playing: the highlighted seat's bid pops. */
   bidEventPlaying: boolean;
 }
 
 /**
- * The table during bidding: trump and the tricks total (bids so far / cards) are large, the
- * players and their bids are small chips. Short enough that the board, the hand and the bid bar
- * fit a phone screen with no scrolling.
+ * The table during bidding, in the same proportions as the playing felt: the players top down in
+ * bidding order (dealer last) with what each one asked, the trump and the tricks total (bids so far
+ * / cards) large beside them.
  */
-export function BiddingBoard({ model, toAct, deck, bidEventPlaying }: BiddingBoardProps) {
+export function BiddingBoard({ model, toAct, deck, deckLeft, bidEventPlaying }: BiddingBoardProps) {
   const cards = model.handPlan[model.handIndex] ?? 0;
   const asked = model.seats.reduce((sum, s) => sum + (s.bid ?? 0), 0);
+  const n = model.seats.length;
+  const turnOf = (seat: number) => (seat - model.dealer - 1 + n) % n;
+  const inOrder = [...model.seats].sort((a, b) => turnOf(a.seat) - turnOf(b.seat));
   return (
-    <section className={styles.board} data-part="bidding-summary">
+    <section className={styles.board} data-part="bidding-summary" data-crowded={n > 4}>
       <h2 className={styles.handLine} data-part="hand-line">
-        {COPY.handShort(model.handIndex, model.handPlan.length)}
+        {COPY.handShort(model.handIndex, model.handPlan.length, cards)}
       </h2>
-      <div className={styles.summary}>
-        <div className={styles.trump} data-part="trump">
+      <div className={styles.trump} data-part="trump">
+        <div className={styles.pile}>
           {model.trumpCard !== null ? (
             <>
               <span className={styles.label}>{COPY.trumpLabel}</span>
@@ -38,16 +44,13 @@ export function BiddingBoard({ model, toAct, deck, bidEventPlaying }: BiddingBoa
             <span className={styles.noTrump}>{COPY.noTrump}</span>
           )}
         </div>
-        <div className={styles.tricks} data-part="tricks-total">
-          <span className={styles.label}>{COPY.tricksLabel}</span>
-          <span className={styles.total}>
-            {asked}
-            <span className={styles.of}>/{cards}</span>
-          </span>
+        <div className={styles.pile} data-part="deck-pile">
+          <span className={styles.label}>{COPY.deckCount(deckLeft)}</span>
+          <CardBack empty={deckLeft === 0} />
         </div>
       </div>
-      <ul className={styles.players} role="list">
-        {model.seats.map((s) => {
+      <ol className={styles.players} role="list">
+        {inOrder.map((s, i) => {
           const flags = [
             ...(model.dealer === s.seat ? [COPY.dealerMarker] : []),
             ...(toAct === s.seat ? [COPY.turnMarker] : []),
@@ -64,6 +67,9 @@ export function BiddingBoard({ model, toAct, deck, bidEventPlaying }: BiddingBoa
                 highlighted ? styles.highlight : ''
               }`}
             >
+              <span className={styles.turnNumber} aria-hidden="true">
+                {i + 1}
+              </span>
               <span className={styles.name}>
                 {s.name}
                 {model.dealer === s.seat && (
@@ -77,12 +83,19 @@ export function BiddingBoard({ model, toAct, deck, bidEventPlaying }: BiddingBoa
                 data-part="indicator"
                 data-motion={bidEventPlaying && highlighted ? 'pop' : undefined}
               >
-                {s.bid === null ? COPY.noBid : s.bid}
+                {s.bid === null ? COPY.noBid : COPY.bidAsked(s.bid)}
               </span>
             </li>
           );
         })}
-      </ul>
+      </ol>
+      <div className={styles.tricks} data-part="tricks-total">
+        <span className={styles.label}>{COPY.tricksLabel}</span>
+        <span className={styles.total}>
+          {asked}
+          <span className={styles.of}>/{cards}</span>
+        </span>
+      </div>
     </section>
   );
 }

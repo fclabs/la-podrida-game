@@ -66,7 +66,13 @@ export function Table({ model, toAct, deck, hand, bidBar, notice, scoreboard }: 
     <section className={styles.table}>
       {bidding ? (
         <div className={styles.biddingWrap} data-part="bidding-board">
-          <BiddingBoard model={model} toAct={toAct} deck={deck} bidEventPlaying={bidEventPlaying} />
+          <BiddingBoard
+            model={model}
+            toAct={toAct}
+            deck={deck}
+            deckLeft={deckLeft}
+            bidEventPlaying={bidEventPlaying}
+          />
           {notice}
         </div>
       ) : (

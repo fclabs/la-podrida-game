@@ -1,14 +1,26 @@
+/* Same frame as the playing felt (table.module.css): trump left, players centre, tricks right. */
 .board {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    'trump tricks'
+    'players players';
+  grid-template-rows: auto 1fr;
+  /* Phone: the playing felt's height, one row of rivals. */
+  height: 328px;
   gap: 8px;
-  padding: 14px 12px 12px;
+  padding: 28px 12px 12px;
   border: 3px solid var(--felt-edge);
   border-radius: 24px;
   background: var(--felt);
   box-shadow: inset 0 0 36px rgb(0 0 0 / 35%);
   color: #ffffff;
+}
+
+.board[data-crowded='true'] {
+  /* Phone, 5 or 6 players: the playing felt has two rows of rivals. */
+  height: 426px;
 }
 
 .handLine {
@@ -28,22 +40,33 @@
   transform: translate(-50%, -50%);
 }
 
-.summary {
+.trump {
   display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 12px;
-  padding-top: 6px;
+  justify-content: center;
+  gap: 8px;
 }
 
-.trump,
+.pile,
 .tricks {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  --card-w: 62px;
-  --card-h: 88px;
+}
+
+.trump {
+  --card-w: 56px;
+  --card-h: 80px;
+}
+
+.trump {
+  grid-area: trump;
+  align-items: center;
+}
+
+.tricks {
+  grid-area: tricks;
 }
 
 .label {
@@ -72,9 +95,12 @@
 }
 
 .players {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 6px;
+  grid-area: players;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -84,15 +110,19 @@
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 2px 8px;
+  padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+}
+
+.turnNumber {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
 }
 
 .highlight {
@@ -130,6 +160,8 @@
 }
 
 .bid {
+  margin-left: auto;
+  white-space: nowrap;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -144,13 +176,21 @@
   }
 }
 
-@media (min-width: 768px) {
-  .players {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 .flag {
   font-size: 0.7rem;
   text-align: center;
+}
+
+@media (min-width: 768px) {
+  .board,
+  .board[data-crowded='true'] {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 1fr minmax(0, 1.6fr) 1fr;
+    grid-template-areas: 'trump players tricks';
+    align-content: stretch;
+    height: 360px;
+    gap: 16px;
+    padding: 28px clamp(16px, 3.2vw, 40px) 10px;
+    border-radius: 80px;
+  }
 }
