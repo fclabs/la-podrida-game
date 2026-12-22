@@ -70,9 +70,10 @@ export const COPY = {
     `Mano ${handIndex + 1} de ${handCount} · Basas ${bid}/${cards}`,
 
   // Bidding table
-  handShort: (handIndex: number, handCount: number): string =>
-    `Mano ${handIndex + 1} de ${handCount}`,
+  handShort: (handIndex: number, handCount: number, cards: number): string =>
+    `Mano ${handIndex + 1} de ${handCount} · ${cards} ${cards === 1 ? 'carta' : 'cartas'}`,
   tricksLabel: 'Basas',
+  bidAsked: (n: number): string => `Pide ${n}`,
 
   // Bid bar (FR-1320)
   bidPrompt: 'Tu pedido',
