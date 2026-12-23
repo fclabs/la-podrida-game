@@ -1,0 +1,28 @@
+ WARN  Unsupported engine: wanted: {"node":">=24 <25"} (current: {"node":"v26.15.0","pnpm":"10.15.1"})
+
+> la-podrida-game@0.0.0 eval-bids-q /Users/fede/orca/workspaces/la-podrida-game/sabrefish
+> tsx scripts/eval-bids-q.ts --baseline tree-bid-v3+plan-play-v1 --candidate tree-bid-v5+plan-play-v1 --games 2000
+
+eval-bids-q: players 3  games 2000  seed-prefix eval-q  candidate tree-bid-v5+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 52.0%  baseline 51.1%  diff +0.9 pp [+0.4, +1.4]
+  points/seat/game candidate − baseline +3.0 [+1.3, +4.7]
+  3p: pass
+
+eval-bids-q: players 4  games 2000  seed-prefix eval-q  candidate tree-bid-v5+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 61.2%  baseline 60.7%  diff +0.5 pp [+0.1, +1.0]
+  points/seat/game candidate − baseline +1.2 [+0.1, +2.3]
+  4p: pass
+
+eval-bids-q: players 5  games 2000  seed-prefix eval-q  candidate tree-bid-v5+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 68.0%  baseline 67.5%  diff +0.5 pp [+0.0, +0.9]
+  points/seat/game candidate − baseline +0.5 [-0.3, +1.4]
+  5p: fail
+
+eval-bids-q: players 6  games 2000  seed-prefix eval-q  candidate tree-bid-v5+plan-play-v1  baseline tree-bid-v3+plan-play-v1
+  made-bid candidate 72.9%  baseline 73.0%  diff -0.1 pp [-0.5, +0.3]
+  points/seat/game candidate − baseline -0.2 [-0.9, +0.4]
+  6p: fail
+
+gate: not met (failing: 5p, 6p)
+pnpm eval-bids-q --baseline tree-bid-v3+plan-play-v1 --candidate  --games 200  3679.04s user 13.78s system 100% cpu 1:01:19.21 total
+EVALDONE

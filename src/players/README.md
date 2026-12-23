@@ -22,20 +22,22 @@ Strategies are registered by name in `registry.ts`; `getStrategy(name)` resolves
 
 ## The strategies
 
-| Name                  | Bids                                                                  | Plays                                           | Used for                                                        |
-| --------------------- | --------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
-| `random`              | uniformly random legal move                                           | uniformly random legal move                     | Non-default presets; the weakest opponent and a sanity baseline |
-| `baseline-v1`         | hand-written probability estimate, with a small random nudge          | mixes two rules per hand (`natural` / `to-bid`) | Generating training data                                        |
-| `baseline-v1-tobid`   | same as `baseline-v1`                                                 | always `to-bid`                                 | Comparison point in evaluations                                 |
-| `tree-bid-v1`         | single decision tree predicting tricks taken                          | `to-bid` rule                                   | First learned model (still registered)                          |
-| `tree-bid-v1-explore` | like `tree-bid-v1`, but in 40 % of bids shifts the target by ±1 or ±2 | `to-bid` rule                                   | Generating training data for v2                                 |
-| `tree-bid-v2`         | boosted ensemble valuing every legal bid                              | `to-bid` rule                                   | Previous default (still registered)                             |
-| `tree-bid-v2-explore` | like `tree-bid-v2`, with 40 % exploration of the bid                  | `to-bid` rule                                   | Generating training data for v3                                 |
-| **`tree-bid-v3`**     | same model family as v2, retrained on `plan-play-v1` data             | `to-bid` rule (plain name)                      | Bid half of the default AI                                      |
-| `tree-bid-v3-explore` | like `tree-bid-v3`, with 40 % exploration of the bid                  | `to-bid` rule                                   | Generating training data for v4 (never seated)                  |
-| `tree-bid-v4`         | two boosted heads (expected tricks, chance of making the bid)         | `to-bid` rule (plain name)                      | Registered and evaluated, not seated (see the bid model guide)  |
+| Name                     | Bids                                                                  | Plays                                           | Used for                                                        |
+| ------------------------ | --------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| `random`                 | uniformly random legal move                                           | uniformly random legal move                     | Non-default presets; the weakest opponent and a sanity baseline |
+| `baseline-v1`            | hand-written probability estimate, with a small random nudge          | mixes two rules per hand (`natural` / `to-bid`) | Generating training data                                        |
+| `baseline-v1-tobid`      | same as `baseline-v1`                                                 | always `to-bid`                                 | Comparison point in evaluations                                 |
+| `tree-bid-v1`            | single decision tree predicting tricks taken                          | `to-bid` rule                                   | First learned model (still registered)                          |
+| `tree-bid-v1-explore`    | like `tree-bid-v1`, but in 40 % of bids shifts the target by ±1 or ±2 | `to-bid` rule                                   | Generating training data for v2                                 |
+| `tree-bid-v2`            | boosted ensemble valuing every legal bid                              | `to-bid` rule                                   | Previous default (still registered)                             |
+| `tree-bid-v2-explore`    | like `tree-bid-v2`, with 40 % exploration of the bid                  | `to-bid` rule                                   | Generating training data for v3                                 |
+| **`tree-bid-v3`**        | same model family as v2, retrained on `plan-play-v1` data             | `to-bid` rule (plain name)                      | Bid half of the default AI                                      |
+| `tree-bid-v3-explore`    | like `tree-bid-v3`, with 40 % exploration of the bid                  | `to-bid` rule                                   | Generating training data for v4 (never seated)                  |
+| `tree-bid-v5`            | one boosted model per player count (3..6), v3 recipe                  | `to-bid` rule (plain name)                      | Registered; beats v3 at 3 and 4 players only (bid guide §10)    |
+| **`tree-bid-v5-hybrid`** | `tree-bid-v5` models at 3 and 4 players, `tree-bid-v3` at 5 and 6     | `to-bid` rule (plain name)                      | Bid half of the default AI                                      |
+| `tree-bid-v4`            | two boosted heads (expected tricks, chance of making the bid)         | `to-bid` rule (plain name)                      | Registered and evaluated, not seated (see the bid model guide)  |
 
-New games in the default preset (`argentina-fidepo`) seat the composite **`tree-bid-v3+plan-play-v1`**: `tree-bid-v3` bids and the `plan-play-v1` policy plays the cards by Monte-Carlo rollouts over the cards still unseen (see [`docs/card-play-model.md`](../../docs/card-play-model.md)). A name `<bid>+<play>` combines any bid strategy with a play policy (`to-bid-v1` or `plan-play-v1`). The other presets
+New games in the default preset (`argentina-fidepo`) seat the composite **`tree-bid-v5-hybrid+plan-play-v1`**: `tree-bid-v5-hybrid` bids (per-count models at 3 and 4 players, `tree-bid-v3` at 5 and 6) and the `plan-play-v1` policy plays the cards by Monte-Carlo rollouts over the cards still unseen (see [`docs/card-play-model.md`](../../docs/card-play-model.md)). A name `<bid>+<play>` combines any bid strategy with a play policy (`to-bid-v1` or `plan-play-v1`). The other presets
 (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the models were trained and
 measured only on that preset and the 52-card French deck.
 

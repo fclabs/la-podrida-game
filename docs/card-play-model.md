@@ -14,7 +14,7 @@ Three things were added to make that possible, and each is useful on its own:
 - AI strategies can receive a `PlayKnowledge` object with the history and the rule helpers they need (`ctx.knowledge`);
 - a **card tracker** and **deal sampler** in `src/players/tracking/` turn the history into "which cards are unseen, who cannot hold which suit" and draw random deals that respect it.
 
-In new `argentina-fidepo` games the AI seats play **`tree-bid-v3+plan-play-v1`**: the bid-value model `tree-bid-v3` from [`bid-model.md`](./bid-model.md) §8 (retrained on data played with `plan-play-v1`), then rollout card play. The other presets keep `random`.
+In new `argentina-fidepo` games the AI seats play **`tree-bid-v5-hybrid+plan-play-v1`** (bid model: see `docs/bid-model.md` §10; `tree-bid-v3+plan-play-v1` before spec 21): the bid-value model `tree-bid-v3` from [`bid-model.md`](./bid-model.md) §8 (retrained on data played with `plan-play-v1`), then rollout card play. The other presets keep `random`.
 
 Two more card-play policies are registered and shipped but not seated: `split-play-v1` and `single-play-v1`, learned per-card value models that choose a card without searching (§9). They did not beat `plan-play-v1` in the paired evaluation, so the default stays `tree-bid-v3+plan-play-v1`.
 
@@ -208,7 +208,7 @@ The 6-player decision time is p50 0.47 ms, p95 1.14 ms. The gate is met.
 
 ## 5. Where it is used
 
-`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v3+plan-play-v1`. `split-play-v1` and `single-play-v1` are registered and shipped but seated nowhere: the evaluation that decides seating was not met (§9.6), and a test keeps the seated strategy tied to that evidence. `plan-play-v1-explore` is never seated. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v2` or `random` game still loads and plays exactly as before.
+`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v5-hybrid+plan-play-v1` (`tree-bid-v3+plan-play-v1` before spec 21). `split-play-v1` and `single-play-v1` are registered and shipped but seated nowhere: the evaluation that decides seating was not met (§9.6), and a test keeps the seated strategy tied to that evidence. `plan-play-v1-explore` is never seated. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v2` or `random` game still loads and plays exactly as before.
 
 ### 5.1 Release order
 

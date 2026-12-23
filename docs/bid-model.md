@@ -6,7 +6,7 @@
 
 The first AI strategy, `random`, picks a uniformly random legal move, bids included. It makes its bid in about 15 % of the hands. The default game now seats a better opponent: **`tree-bid-v1`**, a strategy that decides its bid with a small decision tree and plays its cards with a hand-written rule.
 
-New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v3+plan-play-v1`: the v3 bid-value model (§8, an offspring of this tree and of the v2 model of §7) with the card-play policy of [`card-play-model.md`](./card-play-model.md). A later bid model, `tree-bid-v4` (§9), is registered but not seated because it did not beat `tree-bid-v3` in the paired evaluation. The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
+New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v5-hybrid+plan-play-v1` (§10; 3 and 4 players use per-count models, 5 and 6 use v3, so v3 is still the bid there): the v3 bid-value model (§8, an offspring of this tree and of the v2 model of §7) with the card-play policy of [`card-play-model.md`](./card-play-model.md). A later bid model, `tree-bid-v4` (§9), is registered but not seated because it did not beat `tree-bid-v3` in the paired evaluation. The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
 
 ### 1.1 How a bid is chosen
 
@@ -449,3 +449,48 @@ The experiment shows that a second self-play round, two heads and six extra trum
 - **Size caps.** A model file is limited to 2,000,000 bytes and all bundled models to 5,000,000 (since raised to 10,000,000 bytes to make room for the card-play models, [`card-play-model.md`](./card-play-model.md) §9). Only 4 of 144 grid pairs fit, so larger ensembles were never tried.
 - **Training cost.** 7 h 41 min and 19 GB for one training session, about 14 h with data generation. Fine for a rare retraining, expensive for experiments.
 - **A fixed extractor rule.** `q4-extract` drops rows with `natural` play mode. A future strategy that records that mode for its own bids would be dropped by design.
+
+
+## 10. The per-player-count bid models (`tree-bid-v5`, `tree-bid-v5-hybrid`)
+
+Spec 21. The hypothesis: `tree-bid-v3` is one model for every table size (`n_players` is just one input), so a model trained only on tables of one size should bid better at that size.
+
+### 10.1 What was built
+
+- **Data.** 250,000 games of `argentina-fidepo` (62,500 for each of 3, 4, 5 and 6 players), every seat `tree-bid-v3-explore+plan-play-v1`, `--record bids`, run ids `pc1-3p` .. `pc1-6p` (the round-4 recipe of §9.2, regenerated because those datasets were not kept). Extracted with `q4-extract` (10,504,826 rows kept, about 2.6 M per count).
+- **Models.** `tree-bid-v5` is four `gbm-q` models (`src/players/models/bid-q-v5-{3,4,5,6}p.json`, about 1.8 MB each), the v3 recipe (one regression head on hand points, the 43 v2 inputs) trained per count: 400 trees, at most 63 leaves, learning rate 0.08, minimum 200 rows per leaf, float64 features so the TypeScript comparison is exact. The strategy picks the model by the number of seats (`createQBidByCountStrategy`) and throws for any other count. Fixture: `tests/fixtures/bid-q-v5-predictions.json` (160 rows, parity within 1e-9).
+- **`tree-bid-v5-hybrid`** uses the v5 models at 3 and 4 players and the `tree-bid-v3` model at 5 and 6 players (identical to v3 there).
+
+### 10.2 Offline result (test split, MSE of predicted hand points, same rows and split for every row)
+
+| Model | 3p | 4p | 5p | 6p |
+|---|---|---|---|---|
+| Pooled, 400 trees x 31 leaves (v3 recipe) | 20.708 | 18.798 | 16.489 | 14.176 |
+| Per count, 400 x 31 | 20.645 | 18.769 | 16.450 | 14.108 |
+| Per count, 400 x 63 (shipped) | 20.607 | 18.731 | 16.415 | 14.090 |
+| Per count, 800 x 63 (not shipped) | 20.592 | 18.717 | 16.399 | 14.084 |
+
+The gain is small (about 0.5 %) and uniform across counts. It did not predict the play result (below), as for v4.
+
+### 10.3 Evaluation in play
+
+`pnpm eval-bids-q --baseline tree-bid-v3+plan-play-v1 --candidate <name>+plan-play-v1`, files in `specs/21-per-count-bid-plan-artifacts/evaluation/`.
+
+First run, `tree-bid-v5`, 2,000 games per count, seed prefix `eval-q` (gate not met, failing 5p and 6p): points per seat per game v5 - v3 = +3.0 [+1.3, +4.7] at 3p, +1.2 [+0.1, +2.3] at 4p, +0.5 [-0.3, +1.4] at 5p, -0.2 [-0.9, +0.4] at 6p.
+
+The hybrid was chosen after seeing that run, so it was confirmed on fresh seeds: `tree-bid-v5-hybrid`, 4,000 games at 3 and 4 players, seed prefix `confirm-h`:
+
+| Players | Made-bid diff, pp [95 %] | Points per seat per game v5-hybrid - v3 [95 %] | Cell |
+|---|---|---|---|
+| 3 | +1.0 [+0.7, +1.4] | +3.3 [+2.1, +4.5] | pass |
+| 4 | +0.4 [+0.1, +0.7] | +0.9 [+0.1, +1.7] | pass |
+| 5, 6 | not run | identical to v3 by construction | - |
+
+`eval-bids-q` prints `gate: not evaluated (partial run)` because only two counts were run; the seating criterion (lower end of the points interval above 0, made-bid difference not negative) was applied by hand to these two counts.
+
+### 10.4 Outcome and limits
+
+- **Seated.** `GameService.createGame` seats `tree-bid-v5-hybrid+plan-play-v1` in `argentina-fidepo`. Stored games keep their strategy names.
+- **Gain is small at 4 players** (lower end +0.1) and absent at 5 and 6, where v5 was not better than v3 with this data size. More data and larger trees were not tried (offline, 800 x 63 gained another 0.01 to 0.02).
+- **Bundle size.** The bundled models now total about 13.7 MB, above the 10,000,000-byte total that spec 20 NFR-2002 set; no test enforces it. `tree-bid-v5` keeps the 5p and 6p files bundled although the hybrid does not use them.
+- **Self-play evidence only**, as in §9.8. `tree-bid-v5` is only valid with `plan-play-v1`, the policy its data was played with.

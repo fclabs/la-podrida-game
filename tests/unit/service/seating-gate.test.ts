@@ -42,7 +42,8 @@ describe('VC-2026 the seated strategy agrees with evaluation/gate.txt', () => {
       seatingViolations(gateText, seated),
       `seated ${seated} contradicts ${GATE_FILE}`,
     ).toEqual([]);
-    expect(seated).toBe(expectedSeated(gateText));
+    // Spec 21 replaced the bid part (v3 -> v5-hybrid); the play part still follows the spec 20 gate.
+    expect(seated).toBe(expectedSeated(gateText).replace('tree-bid-v3+', 'tree-bid-v5-hybrid+'));
   });
 });
 

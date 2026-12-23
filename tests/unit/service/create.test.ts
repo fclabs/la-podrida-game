@@ -153,21 +153,21 @@ describe('VC-705: meta and commit 0 of a 4-player game', () => {
         playerId: 'ai-1',
         name: meta.seats[1]?.name ?? '',
         kind: 'ai',
-        strategy: 'tree-bid-v3+plan-play-v1',
+        strategy: 'tree-bid-v5-hybrid+plan-play-v1',
       },
       {
         seat: 2,
         playerId: 'ai-2',
         name: meta.seats[2]?.name ?? '',
         kind: 'ai',
-        strategy: 'tree-bid-v3+plan-play-v1',
+        strategy: 'tree-bid-v5-hybrid+plan-play-v1',
       },
       {
         seat: 3,
         playerId: 'ai-3',
         name: meta.seats[3]?.name ?? '',
         kind: 'ai',
-        strategy: 'tree-bid-v3+plan-play-v1',
+        strategy: 'tree-bid-v5-hybrid+plan-play-v1',
       },
     ];
     expect(meta.gameId).toBe(gameId);
