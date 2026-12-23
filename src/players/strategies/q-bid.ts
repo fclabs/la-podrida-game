@@ -43,3 +43,24 @@ export function createQBidStrategy(model: BidQModel, name = 'tree-bid-v2'): AISt
     },
   };
 }
+
+/**
+ * `tree-bid-v5`: one Q model per player count (3..6), each trained only on tables of that size.
+ * Picks the model by the number of seats and otherwise behaves exactly like `createQBidStrategy`.
+ */
+export function createQBidByCountStrategy(
+  models: Readonly<Record<number, BidQModel>>,
+  name: string,
+): AIStrategy {
+  const byCount = new Map<number, AIStrategy>(
+    Object.entries(models).map(([n, model]) => [Number(n), createQBidStrategy(model, name)]),
+  );
+  return {
+    name,
+    choose(view, moves, rng, knowledge) {
+      const strategy = byCount.get(view.seats.length);
+      if (!strategy) throw new Error(`${name}: no model for ${view.seats.length} players`);
+      return strategy.choose(view, moves, rng, knowledge);
+    },
+  };
+}

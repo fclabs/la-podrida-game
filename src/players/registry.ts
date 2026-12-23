@@ -4,6 +4,10 @@ import { createHumanPlayer } from './human-player';
 import bidQV2 from './models/bid-q-v2.json';
 import bidQV3 from './models/bid-q-v3.json';
 import bidQV4 from './models/bid-q-v4.json';
+import bidQV5P3 from './models/bid-q-v5-3p.json';
+import bidQV5P4 from './models/bid-q-v5-4p.json';
+import bidQV5P5 from './models/bid-q-v5-5p.json';
+import bidQV5P6 from './models/bid-q-v5-6p.json';
 import bidTreeV1 from './models/bid-tree-v1.json';
 import playNotrumpV1 from './models/play-notrump-v1.json';
 import playSingleV1 from './models/play-single-v1.json';
@@ -23,7 +27,7 @@ import { randomStrategy } from './strategies/random';
 import { createExploreBidStrategy } from './strategies/explore-bid';
 import { createQExploreBidStrategy } from './strategies/explore-q-bid';
 import { createQ4BidStrategy } from './strategies/q4-bid';
-import { createQBidStrategy } from './strategies/q-bid';
+import { createQBidByCountStrategy, createQBidStrategy } from './strategies/q-bid';
 import { createTreeBidStrategy } from './strategies/tree-bid';
 
 const bidTreeModel = parseBidTreeModel(bidTreeV1);
@@ -31,6 +35,25 @@ const treeBidStrategy = createTreeBidStrategy(bidTreeModel);
 const qBidStrategy = createQBidStrategy(parseBidQModel(bidQV2));
 const qBidV3Strategy = createQBidStrategy(parseBidQModel(bidQV3), 'tree-bid-v3');
 const qBidV4Strategy = createQ4BidStrategy(parseBidQ4Model(bidQV4), 'tree-bid-v4');
+const qBidV5Strategy = createQBidByCountStrategy(
+  {
+    3: parseBidQModel(bidQV5P3),
+    4: parseBidQModel(bidQV5P4),
+    5: parseBidQModel(bidQV5P5),
+    6: parseBidQModel(bidQV5P6),
+  },
+  'tree-bid-v5',
+);
+// Hybrid: the per-count v5 models where they beat v3 in play (3 and 4 players), v3 elsewhere.
+const qBidV5HybridStrategy = createQBidByCountStrategy(
+  {
+    3: parseBidQModel(bidQV5P3),
+    4: parseBidQModel(bidQV5P4),
+    5: parseBidQModel(bidQV3),
+    6: parseBidQModel(bidQV3),
+  },
+  'tree-bid-v5-hybrid',
+);
 const exploreBidStrategy = createExploreBidStrategy(bidTreeModel);
 const qExploreBidStrategy = createQExploreBidStrategy(qBidStrategy);
 const qExploreBidV3Strategy = createQExploreBidStrategy(qBidV3Strategy, 'tree-bid-v3-explore');
@@ -47,6 +70,8 @@ const STRATEGIES: ReadonlyMap<string, AIStrategy> = new Map([
   [qBidV3Strategy.name, qBidV3Strategy],
   [qExploreBidV3Strategy.name, qExploreBidV3Strategy],
   [qBidV4Strategy.name, qBidV4Strategy],
+  [qBidV5Strategy.name, qBidV5Strategy],
+  [qBidV5HybridStrategy.name, qBidV5HybridStrategy],
 ]);
 
 /** The registered strategy names (FR-404). Frozen. */
