@@ -11,54 +11,23 @@ import { renderWithDeps, resetClientState } from './support/render';
 const noop = () => {};
 const bar = (legal: number[], over: Partial<Parameters<typeof BidBar>[0]> = {}) =>
   render(
-    <BidBar
-      legalMoves={legal.map(bid)}
-      handSize={3}
-      isDealer={false}
-      disabled={false}
-      onBid={noop}
-      {...over}
-    />,
+    <BidBar legalMoves={legal.map(bid)} handSize={3} disabled={false} onBid={noop} {...over} />,
   );
 
-describe('bid bar numbers and forbidden hint (VC-1318)', () => {
-  it('the dealer sees 2 struck through, disabled, named "2, prohibido", with the dealer note', () => {
-    const { container } = bar([0, 1, 3], { isDealer: true });
+describe('bid bar numbers (VC-1318)', () => {
+  it('2 is struck through, disabled and named "2, prohibido", with no explanation', () => {
+    const { container } = bar([0, 1, 3]);
     const forbidden = screen.getByRole('button', { name: '2, prohibido' }) as HTMLButtonElement;
     expect(forbidden.disabled).toBe(true);
     expect(forbidden.textContent).toBe('2');
     expect(forbidden.className).toMatch(/forbidden/);
-    expect(
-      screen.getByText('Prohibido pedir 2: las apuestas no pueden sumar las bazas de la mano.'),
-    ).toBeTruthy();
+    expect(screen.queryByText(/Prohibido pedir|No disponible/)).toBeNull();
     expect(
       ['0', '1', '3'].map(
         (n) => (screen.getByRole('button', { name: n }) as HTMLButtonElement).disabled,
       ),
     ).toEqual([false, false, false]);
     expect(container.querySelectorAll('button')).toHaveLength(4);
-  });
-
-  it('two missing numbers are listed in the note', () => {
-    bar([0, 3], { isDealer: true });
-    expect(
-      screen.getByText('Prohibido pedir 1, 2: las apuestas no pueden sumar las bazas de la mano.'),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: '1, prohibido' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '2, prohibido' })).toBeTruthy();
-  });
-
-  it('no missing number shows no note', () => {
-    const { container } = bar([0, 1, 2, 3], { isDealer: true });
-    expect(screen.queryByText(/Prohibido pedir|No disponible/)).toBeNull();
-    expect(container.querySelectorAll('[aria-label$="prohibido"]')).toHaveLength(0);
-  });
-
-  it('not the dealer: "No disponible: 2."', () => {
-    bar([0, 1, 3]);
-    expect(screen.getByText('No disponible: 2.')).toBeTruthy();
-    expect(screen.queryByText(/Prohibido pedir/)).toBeNull();
-    expect(screen.getByRole('button', { name: '2, prohibido' })).toBeTruthy();
   });
 
   it('clicking a legal number sends its move id', () => {
@@ -74,13 +43,7 @@ describe('no bid bar without a legal bid (VC-1319)', () => {
     'renders nothing for %j with a non-empty hand',
     (legalMoves) => {
       const { container } = render(
-        <BidBar
-          legalMoves={legalMoves}
-          handSize={3}
-          isDealer={false}
-          disabled={false}
-          onBid={noop}
-        />,
+        <BidBar legalMoves={legalMoves} handSize={3} disabled={false} onBid={noop} />,
       );
       expect(container.innerHTML).toBe('');
     },

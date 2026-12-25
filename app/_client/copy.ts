@@ -77,9 +77,6 @@ export const COPY = {
 
   // Bid bar (FR-1320)
   bidPrompt: 'Tu pedido',
-  bidForbidden: (n: string): string =>
-    `Prohibido pedir ${n}: las apuestas no pueden sumar las bazas de la mano.`,
-  bidUnavailable: (n: string): string => `No disponible: ${n}.`,
   bidForbiddenAria: (n: string): string => `${n}, prohibido`,
 
   // Theme (FR-1353)

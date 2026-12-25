@@ -20,9 +20,3 @@
   text-decoration: line-through;
   text-decoration-thickness: 2px;
 }
-
-.note {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
