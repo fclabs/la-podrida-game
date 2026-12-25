@@ -122,6 +122,7 @@ export const COPY = {
   statsEmpty: 'Todavía no hay partidas terminadas.',
   statsHumans: 'Jugadores',
   statsAis: 'Máquina',
+  statsPlayers: 'Jugadores por partida',
   statsTotalGames: 'Partidas',
   statsTotalHands: 'Manos',
   statsWinRate: '% de victorias',

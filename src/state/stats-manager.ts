@@ -80,8 +80,8 @@ export class StatsManager {
     return records.filter((r): r is GameStats => r !== null);
   }
 
-  /** The global report over every record. */
-  async report(): Promise<StatsReport> {
-    return aggregate(await this.readAll());
+  /** The report over the games with `players` players (default: as many as the latest game). */
+  async report(players?: number): Promise<StatsReport> {
+    return aggregate(await this.readAll(), players);
   }
 }

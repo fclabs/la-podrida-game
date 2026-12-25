@@ -3,7 +3,8 @@ import type { GameStats, SeatGameStats } from './game-stats';
 /*
  * Aggregation of per-game records into the global report. Pure: the same records (in any order)
  * give the same report. There are no accounts, so every human seat is pooled into one `human`
- * group and every AI seat into one `ai` group; nobody is told apart by name or strategy.
+ * group and every AI seat into one `ai` group; nobody is told apart by name or strategy. Scores
+ * depend on the table size, so a report only covers games with one number of players.
  */
 
 /** The numbers shown for one group of seats (all humans, or all AIs). */
@@ -25,6 +26,8 @@ export interface GroupStats {
 }
 
 export interface StatsReport {
+  /** Number of players of the games covered; `null` when there are no records at all. */
+  players: number | null;
   totals: { games: number; hands: number };
   human: GroupStats;
   ai: GroupStats;
@@ -73,15 +76,21 @@ function group(games: readonly GameStats[], kind: SeatGameStats['kind']): GroupS
   };
 }
 
-/** Builds the report from every game record. Order of `records` does not matter. */
-export function aggregate(records: readonly GameStats[]): StatsReport {
+/**
+ * Builds the report from the games with `players` players, by default the player count of the most
+ * recent game. Order of `records` does not matter.
+ */
+export function aggregate(records: readonly GameStats[], players?: number): StatsReport {
   // Oldest first, so "the latest game" is the same for any input order.
   const sorted = [...records].sort(
     (a, b) => a.playedAt.localeCompare(b.playedAt) || a.gameId.localeCompare(b.gameId),
   );
+  const count = players ?? sorted.at(-1)?.seats.length ?? null;
+  const games = sorted.filter((g) => g.seats.length === count);
   return {
-    totals: { games: sorted.length, hands: sorted.reduce((n, g) => n + g.handCount, 0) },
-    human: group(sorted, 'human'),
-    ai: group(sorted, 'ai'),
+    players: count,
+    totals: { games: games.length, hands: games.reduce((n, g) => n + g.handCount, 0) },
+    human: group(games, 'human'),
+    ai: group(games, 'ai'),
   };
 }

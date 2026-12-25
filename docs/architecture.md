@@ -305,10 +305,10 @@ Games are **deleted one year (365 days) after they were created**, whether finis
 Global statistics (games won, hands made and missed, tricks off on a miss, and so on) are derived from finished games and shown on `/stats`, reachable from the **Estadísticas** button of the game-over screen.
 
 - **One record per finished game**, `stats/games/{gameId}.json` (`GameStats`, `src/stats/game-stats.ts`): for each seat, its place, total and per-hand counts (hands made/missed, tricks won/bid, tricks off on misses, over/under misses, zero bids, best/worst hand, streaks, made-by-bid-size). It is a pure function of `meta.json` seats and the terminal commit's scoreboard, so computing it twice gives the same bytes.
-- **Idempotent.** The record is written create-only (`StatsManager.record`): a second write for the same game changes nothing and returns `false`. The global report (`src/stats/aggregate.ts`) is computed on read from all records, never kept as running counters, so there is nothing to double count. Humans are told apart by their name (trimmed, lower case); AI seats are grouped by strategy.
+- **Idempotent.** The record is written create-only (`StatsManager.record`): a second write for the same game changes nothing and returns `false`. The global report (`src/stats/aggregate.ts`) is computed on read from all records, never kept as running counters, so there is nothing to double count. All human seats are pooled into one group and all AI seats into another. Average scores change with the table size, so a report covers only games with one number of players (seats): the one asked for, else that of the most recent game. The game-over button asks for the size of the game just played.
 - **When it is written.** `GameService.submitMove` records it right after the terminal commit and `final.json` (best-effort: a failure never fails the move).
 - **Backfill.** `runStatsBackfill` (`app/api/_lib/stats-backfill.ts`) walks `index/created/`, and for each game without a record that is in `game-over` computes and writes it. It covers games played before the feature and any game whose hook failed. It runs at server start and daily just before the cleanup, and by hand with `pnpm backfill-stats`. Games already deleted by retention cannot be recovered; records survive the deletion of their game.
-- `GET /api/stats` (§7) returns the report; it is public and carries player names only.
+- `GET /api/stats` (§7) returns the report; it is public and carries no player names.
 
 ---
 
@@ -322,7 +322,7 @@ Next.js Route Handlers under `app/api`. JSON in, JSON out, validated with Zod. H
 | `GET /api/games/{id}[?since={version}]` | seat token | – | 200 `PlayerUpdate`. Without `since`, `events` is `[]`; with it, the events of every commit after that version. |
 | `POST /api/games/{id}/moves` | seat token | `{ version, moveId, clientRequestId }` | 200 the new `PlayerUpdate`. Resending the same request (same `clientRequestId`) answers 200 with the original body. |
 | `GET /api/presets` | – | – | 200 `{ defaultPresetId, presets: [{ id, name, description, players: { min, max }, deck }] }` |
-| `GET /api/stats` | – | – | 200 `{ totals, players, ais }`: the global statistics report (§6.6). |
+| `GET /api/stats[?players=N]` | – | – | 200 `{ players, totals, human, ai }`: the statistics report of the games with N players (§6.6). |
 | `GET /api/cron/cleanup` | `CRON_SECRET` | – | Internal, for manual runs (the daily run is started by the in-process scheduler). Deletes games older than `RETENTION_DAYS` (§6.5). Authenticated with a constant-time bearer check; answers `{ gamesDeleted, capReached, skippedMarkers }`. How it works: [`development.md`](./development.md) §18. |
 
 `PlayerUpdate = { version, events, view, legalMoves }` (design §7). The full score sheet is part of `view.scoreboard`, so no separate scores endpoint is needed. The seat token is in the 201 body and in no other response.
