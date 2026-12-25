@@ -165,6 +165,8 @@ function markFinished(deps: ClientDeps, id: string): void {
 const RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
 /** FR-919. */
 const NOTICE_MS = 4000;
+/** Pause before the only legal card is played for the human. */
+const AUTO_PLAY_MS = 500;
 
 const MESSAGES: Record<'no-access' | 'invalid' | 'gone' | 'unsupported', string> = {
   'no-access': COPY.noAccess,
@@ -212,6 +214,8 @@ function Game({ id }: { id: string }) {
   const recoveryRef = useRef<{ since: number; message: string } | null>(null);
   const timerRef = useRef<unknown>(null);
   const mountedRef = useRef(true);
+  // The version already auto-played, so a rejected move is not sent again on its own.
+  const autoPlayedRef = useRef<number | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -356,6 +360,21 @@ function Game({ id }: { id: string }) {
     if (v.phase !== 'playing' || !inHand || !follows) setSelected(null);
   }, [selected, adoptedUpdate, settled]);
 
+  // A single legal card is played on its own after a short pause; a click in the meantime wins.
+  const idle = state.request === 'idle';
+  useEffect(() => {
+    if (adoptedUpdate === null || !settled || !idle) return;
+    const [only, ...others] = adoptedUpdate.legalMoves;
+    if (only === undefined || others.length > 0 || only.move.type !== 'play') return;
+    const { version } = adoptedUpdate.view;
+    if (autoPlayedRef.current === version) return;
+    const handle = deps.setTimeout(() => {
+      autoPlayedRef.current = version;
+      act(only.id);
+    }, AUTO_PLAY_MS);
+    return () => deps.clearTimeout(handle as never);
+  }, [deps, adoptedUpdate, settled, idle]);
+
   useEffect(() => {
     const key = `${id}:${attempt}`;
     if (startedRef.current === key) return;
@@ -473,7 +492,6 @@ function Game({ id }: { id: string }) {
             <BidBar
               legalMoves={legalMoves}
               handSize={model.yourHand.length}
-              isDealer={model.dealer === model.you}
               disabled={requestBusy}
               onBid={act}
             />
