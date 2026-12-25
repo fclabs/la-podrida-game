@@ -44,7 +44,7 @@ export function inProcessApi(options: InProcessOptions = {}): InProcessApi {
   });
   const deps: HandlerDeps = {
     getService: () => service,
-    getStats: () => new StatsManager(store).report(),
+    getStats: (players) => new StatsManager(store).report(players),
     getConfig: () => config,
     now: () => 0,
     log: () => undefined,

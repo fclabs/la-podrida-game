@@ -160,6 +160,19 @@ describe('aggregate', () => {
     expect(human.scoreSd).toBe(3);
   });
 
+  it('only covers games with one player count, by default that of the latest game', () => {
+    const duel = game('a'.repeat(26), '2026-01-01T00:00:00.000Z');
+    const trio: GameStats = {
+      ...b,
+      seats: [...b.seats, { ...b.seats[1]!, seat: 2, place: 3, total: 99 }],
+    };
+    const latest = aggregate([duel, trio]);
+    expect(latest).toMatchObject({ players: 3, totals: { games: 1 }, ai: { seats: 2 } });
+    const two = aggregate([duel, trio], 2);
+    expect(two).toMatchObject({ players: 2, totals: { games: 1 }, ai: { bestScore: 31 } });
+    expect(aggregate([duel, trio], 5).totals.games).toBe(0);
+  });
+
   it('does not depend on the order of the records', () => {
     expect(aggregate([b, a])).toEqual(aggregate([a, b]));
   });

@@ -17,7 +17,7 @@ import { CreateGameBodySchema, parseBody, parseSince, SubmitMoveBodySchema } fro
 export interface HandlerDeps {
   getService: () => GameService;
   /** The global statistics report (`GET /api/stats`). */
-  getStats: () => Promise<StatsReport>;
+  getStats: (players?: number) => Promise<StatsReport>;
   getConfig: () => Config;
   /** Milliseconds, for durations. */
   now: () => number;
@@ -28,6 +28,9 @@ export interface HandlerDeps {
 export interface GameRouteContext {
   params: Promise<{ id: string }>;
 }
+
+/** The `players` query of `GET /api/stats`. */
+const PlayersSchema = z.strictObject({ players: z.coerce.number().pipe(z.int().min(1)) });
 
 /** `{ since }` with `since` no greater than `version` (FR-804, after the service call). */
 function sinceAtMost(version: number) {
@@ -109,9 +112,14 @@ export function submitMoveHandler(
   });
 }
 
-/** `GET /api/stats`: 200 with the global `StatsReport`. Public: no seat token, no game data. */
+/**
+ * `GET /api/stats[?players=N]`: 200 with the `StatsReport` of the games with N players (default: as
+ * many as the latest game). Public: no seat token, no game data.
+ */
 export function statsHandler(req: Request, deps: HandlerDeps): Promise<Response> {
   return withRequestLog('GET /api/stats', deps, async () => {
-    return { status: 200, body: await deps.getStats() };
+    const raw = new URL(req.url).searchParams.get('players');
+    const players = raw === null ? undefined : parseBody(PlayersSchema, { players: raw }).players;
+    return { status: 200, body: await deps.getStats(players) };
   });
 }

@@ -114,14 +114,14 @@ function GroupCard({ title, group, part }: { title: string; group: GroupStatsBod
   );
 }
 
-function StatsView() {
+function StatsView({ players }: { players?: number }) {
   const deps = useClientDeps();
   const [stats, setStats] = useState<StatsBody | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    void getStats(deps).then((result) => {
+    void getStats(deps, players).then((result) => {
       if (!alive) return;
       if (result.kind === 'ok') setStats(result.body);
       else setFailed(true);
@@ -129,7 +129,7 @@ function StatsView() {
     return () => {
       alive = false;
     };
-  }, [deps]);
+  }, [deps, players]);
 
   return (
     <main className={`container-narrow ${styles.page}`}>
@@ -151,6 +151,7 @@ function StatsView() {
       {stats !== null && stats.totals.games > 0 && (
         <>
           <dl className={`${styles.card} ${styles.grid}`} data-part="stats-totals">
+            <Stat label={COPY.statsPlayers} value={num(stats.players)} />
             <Stat label={COPY.statsTotalGames} value={num(stats.totals.games)} />
             <Stat label={COPY.statsTotalHands} value={num(stats.totals.hands)} />
           </dl>
@@ -162,10 +163,11 @@ function StatsView() {
   );
 }
 
-export function StatsPage() {
+/** `players`: only games of that size; without it, the size of the latest game. */
+export function StatsPage({ players }: { players?: number }) {
   return (
     <WithClientDeps>
-      <StatsView />
+      <StatsView players={players} />
     </WithClientDeps>
   );
 }

@@ -40,6 +40,7 @@ const json = (body: unknown, status = 200) =>
 describe('stats page', () => {
   it('shows one human group and one AI group, each with a bell curve and the latest game marked', async () => {
     const body: StatsBody = {
+      players: 3,
       totals: { games: 6, hands: 120 },
       human: group({ latestScores: [120] }),
       ai: group({ scoreMean: 150, scoreSd: 30, latestScores: [90, 150] }),
@@ -58,6 +59,7 @@ describe('stats page', () => {
 
   it('asks for more games when the scores have no spread', async () => {
     const body: StatsBody = {
+      players: 3,
       totals: { games: 1, hands: 20 },
       human: group({ scoreSd: 0, seats: 1 }),
       ai: group({ scoreSd: null, scoreMean: null }),
@@ -69,6 +71,7 @@ describe('stats page', () => {
   it('says so when no game has finished', async () => {
     renderStats(() =>
       json({
+        players: 3,
         totals: { games: 0, hands: 0 },
         human: group({ seats: 0 }),
         ai: group({ seats: 0 }),

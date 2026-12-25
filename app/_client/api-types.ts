@@ -60,6 +60,8 @@ export interface GroupStatsBody {
 
 /** `GET /api/stats` 200 body. */
 export interface StatsBody {
+  /** Player count of the games covered; `null` when no game has finished. */
+  players: number | null;
   totals: { games: number; hands: number };
   human: GroupStatsBody;
   ai: GroupStatsBody;

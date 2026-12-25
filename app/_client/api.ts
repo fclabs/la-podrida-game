@@ -162,11 +162,11 @@ export function submitMove(
   });
 }
 
-/** `GET /api/stats`: 200. */
-export function getStats(deps: ApiDeps): Promise<ApiResult<StatsBody>> {
+/** `GET /api/stats[?players=N]`: 200. */
+export function getStats(deps: ApiDeps, players?: number): Promise<ApiResult<StatsBody>> {
   return call(deps, {
     method: 'GET',
-    url: '/api/stats',
+    url: players === undefined ? '/api/stats' : `/api/stats?players=${players}`,
     okStatus: 200,
     errorStatuses: [],
     parse: isStatsBody,
