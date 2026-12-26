@@ -174,6 +174,14 @@ describe('full game through the UI (VC-945-VC-949)', () => {
         });
         continue;
       }
+      // A lone card plays itself: wait for it to leave the screen instead of clicking it.
+      const [lone, ...more] = controls;
+      if (lone && more.length === 0 && / de /.test(lone.getAttribute('aria-label') ?? '')) {
+        await waitFor(() => expect(lone.isConnected && !lone.disabled).toBe(false), {
+          timeout: 5000,
+        });
+        continue;
+      }
       // VC-946: every enabled control is a legal move of the adopted update.
       const adopted = latest();
       if (adopted === null) throw new Error('no adopted update');
