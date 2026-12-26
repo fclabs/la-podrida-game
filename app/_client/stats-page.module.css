@@ -86,7 +86,7 @@
   stroke-width: 1;
 }
 
-.curveMean {
+.curveSigma {
   stroke: var(--muted);
   stroke-dasharray: 3 3;
   stroke-width: 1;

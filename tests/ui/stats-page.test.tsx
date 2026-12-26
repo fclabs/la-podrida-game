@@ -54,6 +54,18 @@ describe('stats page', () => {
     // 120 is one sd above the mean of 100 (sd 20): better than 84% of games.
     expect(human.textContent).toContain(COPY.statsCurveLatest('120', 84));
     expect(human.textContent).toContain('25%');
+    // Sigma marks: μ and ±1σ to ±3σ, each with the score it falls on.
+    const sigmas = [...human.querySelectorAll('[data-part="curve-sigma"]')];
+    expect(sigmas.map((g) => g.textContent)).toEqual([
+      '−3σ40',
+      '−2σ60',
+      '−1σ80',
+      'μ100',
+      '+1σ120',
+      '+2σ140',
+      '+3σ160',
+    ]);
+    expect(human.textContent).toContain(COPY.statsCurveSd('20'));
     expect(screen.getByRole('link', { name: COPY.statsBack }).getAttribute('href')).toBe('/');
   });
 

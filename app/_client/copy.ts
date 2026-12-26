@@ -131,6 +131,7 @@ export const COPY = {
   statsMadeRate: '% de manos cumplidas',
   statsAvgMiss: 'Error promedio al fallar',
   statsCurveTitle: 'Dónde quedó cada uno',
+  statsCurveSd: (sd: string): string => `Desvío estándar (σ): ${sd} puntos`,
   statsCurveNeedMore: 'Hacen falta más partidas para dibujar la curva.',
   statsCurveLatest: (score: string, percentile: number): string =>
     `Última partida: ${score} puntos, mejor que el ${percentile}% de las partidas`,

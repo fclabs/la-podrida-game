@@ -39,8 +39,9 @@ function normalCdf(z: number): number {
 }
 
 const W = 320;
-const H = 140;
-const PAD = { top: 12, bottom: 24, side: 12 };
+const H = 152;
+const PAD = { top: 12, bottom: 36, side: 16 };
+const SIGMAS = [-3, -2, -1, 0, 1, 2, 3];
 
 /**
  * The normal curve fitted to a group's final scores, with the latest game's scores marked on it.
@@ -77,11 +78,27 @@ function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
       >
         <path d={area} className={styles.curveArea} />
         <path d={line} className={styles.curveLine} fill="none" />
-        <line x1={sx(mean)} x2={sx(mean)} y1={sy(1)} y2={sy(0)} className={styles.curveMean} />
         <line x1={PAD.side} x2={W - PAD.side} y1={sy(0)} y2={sy(0)} className={styles.curveAxis} />
-        <text x={sx(mean)} y={H - 6} textAnchor="middle" className={styles.curveTick}>
-          {num(mean)}
-        </text>
+        {SIGMAS.map((k) => {
+          const x = sx(mean + k * sd);
+          return (
+            <g key={k} data-part="curve-sigma">
+              <line
+                x1={x}
+                x2={x}
+                y1={sy(pdf(mean + k * sd))}
+                y2={sy(0)}
+                className={styles.curveSigma}
+              />
+              <text x={x} y={H - 20} textAnchor="middle" className={styles.curveTick}>
+                {k === 0 ? 'μ' : `${k > 0 ? '+' : '−'}${Math.abs(k)}σ`}
+              </text>
+              <text x={x} y={H - 7} textAnchor="middle" className={styles.curveTick}>
+                {num(mean + k * sd)}
+              </text>
+            </g>
+          );
+        })}
         {marks.map((m, i) => (
           <g key={i} data-part="curve-mark">
             <line x1={sx(m)} x2={sx(m)} y1={sy(pdf(m))} y2={sy(0)} className={styles.curveMark} />
@@ -89,6 +106,7 @@ function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
           </g>
         ))}
       </svg>
+      <p className={styles.markNote}>{COPY.statsCurveSd(num(sd))}</p>
       {marks.map((m, i) => (
         <p key={i} className={styles.markNote}>
           {COPY.statsCurveLatest(num(m), Math.round(normalCdf((m - mean) / sd) * 100))}
