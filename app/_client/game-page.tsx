@@ -165,8 +165,6 @@ function markFinished(deps: ClientDeps, id: string): void {
 const RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
 /** FR-919. */
 const NOTICE_MS = 4000;
-/** Pause before the only legal card is played for the human. */
-const AUTO_PLAY_MS = 500;
 
 const MESSAGES: Record<'no-access' | 'invalid' | 'gone' | 'unsupported', string> = {
   'no-access': COPY.noAccess,
@@ -216,6 +214,8 @@ function Game({ id }: { id: string }) {
   const mountedRef = useRef(true);
   // The version already auto-played, so a rejected move is not sent again on its own.
   const autoPlayedRef = useRef<number | null>(null);
+  // The version the server already moved past: a stale effect or button must not send for it again.
+  const spentRef = useRef<number | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -298,10 +298,12 @@ function Game({ id }: { id: string }) {
       return send(body, retry + 1);
     }
     if (result.kind === 'ok') {
+      spentRef.current = body.version;
       busyRef.current = false;
       dispatch({ type: 'move-settled' });
       dispatch({ type: 'adopt', update: result.body, source: 'move' });
     } else if (result.kind === 'conflict') {
+      spentRef.current = body.version;
       busyRef.current = false;
       dispatch({ type: 'move-settled' });
       dispatch({ type: 'adopt', update: result.update, source: 'conflict' });
@@ -320,6 +322,7 @@ function Game({ id }: { id: string }) {
   /** A bid or card click (FR-916): capture once, then send; retries reuse the same body. */
   const act = (moveId: string) => {
     if (busyRef.current || state.adopted === null) return;
+    if (spentRef.current === state.adopted.version) return;
     busyRef.current = true;
     dispatch({ type: 'move-start' });
     const body = captureAction(state.adopted, moveId, deps.newId);
@@ -360,7 +363,7 @@ function Game({ id }: { id: string }) {
     if (v.phase !== 'playing' || !inHand || !follows) setSelected(null);
   }, [selected, adoptedUpdate, settled]);
 
-  // A single legal card is played on its own after a short pause; a click in the meantime wins.
+  // A single legal card is played on its own.
   const idle = state.request === 'idle';
   useEffect(() => {
     if (adoptedUpdate === null || !settled || !idle) return;
@@ -368,12 +371,9 @@ function Game({ id }: { id: string }) {
     if (only === undefined || others.length > 0 || only.move.type !== 'play') return;
     const { version } = adoptedUpdate.view;
     if (autoPlayedRef.current === version) return;
-    const handle = deps.setTimeout(() => {
-      autoPlayedRef.current = version;
-      act(only.id);
-    }, AUTO_PLAY_MS);
-    return () => deps.clearTimeout(handle as never);
-  }, [deps, adoptedUpdate, settled, idle]);
+    autoPlayedRef.current = version;
+    act(only.id);
+  }, [adoptedUpdate, settled, idle]);
 
   useEffect(() => {
     const key = `${id}:${attempt}`;

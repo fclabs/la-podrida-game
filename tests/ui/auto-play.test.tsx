@@ -1,9 +1,9 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePage } from '@/app/_client/game-page';
 import { makeInProcessApi } from './support/in-process-api';
 import { makeUpdate } from './support/fixtures';
-import { armLoad, armMove, flush, moveCalls, play } from './support/moves';
+import { armLoad, armMove, errorBody, flush, moveCalls, play } from './support/moves';
 import { renderWithDeps, resetClientState } from './support/render';
 
 beforeEach(() => {
@@ -28,12 +28,26 @@ async function open(legalMoves: ReturnType<typeof play>[]) {
 }
 
 describe('auto-play of the only legal card', () => {
-  it('plays it after 0.5 s, once', async () => {
+  it('plays it at once, only once', async () => {
     const api = await open([play('2', 'S')]);
-    await advance(499);
-    expect(moveCalls(api)).toHaveLength(0);
-    await advance(1);
     expect(moveCalls(api)).toHaveLength(1);
+    await advance(2000);
+    expect(moveCalls(api)).toHaveLength(1);
+  });
+
+  it('does not send it again after a rejected move', async () => {
+    const api = makeInProcessApi();
+    armLoad(api, makeUpdate({ view: { version: 5, toAct: 0 }, legalMoves: [play('2', 'S')] }));
+    armMove(api, 403, errorBody('x'));
+    api.failNext(
+      {
+        status: 200,
+        body: makeUpdate({ view: { version: 5, toAct: 0 }, legalMoves: [play('2', 'S')] }),
+      },
+      { method: 'GET' },
+    );
+    renderWithDeps(<GamePage id="game-1" />, { api });
+    await flush();
     await advance(2000);
     expect(moveCalls(api)).toHaveLength(1);
   });
@@ -42,13 +56,5 @@ describe('auto-play of the only legal card', () => {
     const api = await open([play('2', 'S'), play('K', 'D')]);
     await advance(2000);
     expect(moveCalls(api)).toHaveLength(0);
-  });
-
-  it('sends one move when the card is clicked before the delay ends', async () => {
-    const api = await open([play('2', 'S')]);
-    const card = screen.getAllByRole('button').find((b) => b.closest('ul') !== null);
-    fireEvent.click(card!);
-    await advance(2000);
-    expect(moveCalls(api)).toHaveLength(1);
   });
 });

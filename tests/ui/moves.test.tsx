@@ -258,8 +258,15 @@ describe('move responses (VC-920, VC-927, VC-928, VC-929)', () => {
   it('VC-927: a 409 adopts its update at once, with a notice', async () => {
     const { api } = await open(playingUpdate(5));
     const tip = makeUpdate({
-      view: { version: 8, yourHand: [{ rank: 'A', suit: 'S' }], toAct: 0 },
-      legalMoves: [play('A', 'S')],
+      view: {
+        version: 8,
+        yourHand: [
+          { rank: 'A', suit: 'S' },
+          { rank: 'K', suit: 'S' },
+        ],
+        toAct: 0,
+      },
+      legalMoves: [play('A', 'S'), play('K', 'S')],
       events: [{ type: 'bid-made', seat: 1, tricks: 1 }] as never,
     });
     armMove(api, 409, { error: { code: 'version_conflict', message: 'x' }, update: tip });
@@ -282,8 +289,14 @@ describe('move responses (VC-920, VC-927, VC-928, VC-929)', () => {
       {
         status: 200,
         body: makeUpdate({
-          view: { version: 9, yourHand: [{ rank: 'A', suit: 'S' }] },
-          legalMoves: [play('A', 'S')],
+          view: {
+            version: 9,
+            yourHand: [
+              { rank: 'A', suit: 'S' },
+              { rank: 'K', suit: 'S' },
+            ],
+          },
+          legalMoves: [play('A', 'S'), play('K', 'S')],
         }),
       },
       { method: 'GET' },
