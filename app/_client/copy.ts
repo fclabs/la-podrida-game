@@ -135,4 +135,11 @@ export const COPY = {
   statsCurveNeedMore: 'Hacen falta más partidas para dibujar la curva.',
   statsCurveLatest: (score: string, percentile: number): string =>
     `Última partida: ${score} puntos, mejor que el ${percentile}% de las partidas`,
+  statsCurveHumanLegend: 'Jugador (última partida)',
+  statsCurveAiLegend: 'Máquina (última partida)',
+  statsCurveAiMeanLegend: (mean: string): string => `Promedio de la máquina: ${mean}`,
+  statsModels: 'Modelos de la máquina',
+  statsModel: 'Modelo',
+  statsModelMean: 'Promedio',
+  statsModelSd: 'Desvío (σ)',
 } as const;

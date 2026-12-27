@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getStats } from './api';
-import type { GroupStatsBody, StatsBody } from './api-types';
+import type { GroupStatsBody, ModelStatsBody, StatsBody } from './api-types';
 import { COPY } from './copy';
 import { useClientDeps, WithClientDeps } from './deps';
 import styles from './stats-page.module.css';
@@ -27,6 +27,12 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+const MARK_CLASS: Record<string, string | undefined> = {
+  human: styles.markHuman,
+  ai: styles.markAi,
+  'ai-mean': styles.markAiMean,
+};
+
 /** Standard normal CDF (Abramowitz–Stegun 7.1.26 erf approximation). */
 function normalCdf(z: number): number {
   const x = Math.abs(z) / Math.SQRT2;
@@ -44,18 +50,24 @@ const PAD = { top: 12, bottom: 36, side: 16 };
 const SIGMAS = [-3, -2, -1, 0, 1, 2, 3];
 
 /**
- * The normal curve fitted to a group's final scores, with the latest game's scores marked on it.
- * Needs a spread (at least two different scores) to draw anything.
+ * One normal curve, fitted to every final score, with the latest game's scores (humans red, AIs
+ * blue) and the AI average (white) marked on it. Needs a spread to draw anything.
  */
-function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
-  const { scoreMean: mean, scoreSd: sd } = group;
+function BellCurve({ stats }: { stats: StatsBody }) {
+  const { scoreMean: mean, scoreSd: sd } = stats.scores;
   if (mean === null || sd === null || sd === 0) {
     return <p className={styles.message}>{COPY.statsCurveNeedMore}</p>;
   }
-  const marks = group.latestScores;
+  const aiMean = stats.ai.scoreMean;
+  // Drawn in this order, so a human dot is never hidden under another one.
+  const marks = [
+    ...(aiMean === null ? [] : [{ score: aiMean, kind: 'ai-mean' }]),
+    ...stats.ai.latestScores.map((score) => ({ score, kind: 'ai' })),
+    ...stats.human.latestScores.map((score) => ({ score, kind: 'human' })),
+  ];
   // Show ±3 sd, widened so that every mark is inside the chart.
-  const lo = Math.min(mean - 3 * sd, ...marks.map((m) => m - sd * 0.25));
-  const hi = Math.max(mean + 3 * sd, ...marks.map((m) => m + sd * 0.25));
+  const lo = Math.min(mean - 3 * sd, ...marks.map((m) => m.score - sd * 0.25));
+  const hi = Math.max(mean + 3 * sd, ...marks.map((m) => m.score + sd * 0.25));
   const pdf = (x: number): number => Math.exp(-0.5 * ((x - mean) / sd) ** 2);
   const sx = (x: number): number => PAD.side + ((x - lo) / (hi - lo)) * (W - 2 * PAD.side);
   const sy = (y: number): number => H - PAD.bottom - y * (H - PAD.bottom - PAD.top);
@@ -69,7 +81,7 @@ function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
     .join(' ');
   const area = `${line} L${sx(hi).toFixed(1)},${sy(0)} L${sx(lo).toFixed(1)},${sy(0)} Z`;
   return (
-    <div data-part={part}>
+    <div data-part="stats-curve">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className={styles.curve}
@@ -100,14 +112,21 @@ function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
           );
         })}
         {marks.map((m, i) => (
-          <g key={i} data-part="curve-mark">
-            <line x1={sx(m)} x2={sx(m)} y1={sy(pdf(m))} y2={sy(0)} className={styles.curveMark} />
-            <circle cx={sx(m)} cy={sy(pdf(m))} r={4.5} className={styles.curveDot} />
+          <g key={i} data-part="curve-mark" data-kind={m.kind} className={MARK_CLASS[m.kind]}>
+            <line x1={sx(m.score)} x2={sx(m.score)} y1={sy(pdf(m.score))} y2={sy(0)} />
+            <circle cx={sx(m.score)} cy={sy(pdf(m.score))} r={4.5} />
           </g>
         ))}
       </svg>
+      <ul className={styles.legend}>
+        <li className={styles.markHuman}>{COPY.statsCurveHumanLegend}</li>
+        <li className={styles.markAi}>{COPY.statsCurveAiLegend}</li>
+        {aiMean !== null && (
+          <li className={styles.markAiMean}>{COPY.statsCurveAiMeanLegend(num(aiMean))}</li>
+        )}
+      </ul>
       <p className={styles.markNote}>{COPY.statsCurveSd(num(sd))}</p>
-      {marks.map((m, i) => (
+      {stats.human.latestScores.map((m, i) => (
         <p key={i} className={styles.markNote}>
           {COPY.statsCurveLatest(num(m), Math.round(normalCdf((m - mean) / sd) * 100))}
         </p>
@@ -116,11 +135,35 @@ function BellCurve({ group, part }: { group: GroupStatsBody; part: string }) {
   );
 }
 
+function ModelTable({ models }: { models: ModelStatsBody[] }) {
+  if (models.length === 0) return null;
+  return (
+    <table className={styles.models} data-part="stats-models">
+      <caption>{COPY.statsModels}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{COPY.statsModel}</th>
+          <th scope="col">{COPY.statsModelMean}</th>
+          <th scope="col">{COPY.statsModelSd}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {models.map((m) => (
+          <tr key={m.strategy}>
+            <th scope="row">{m.strategy}</th>
+            <td>{num(m.scoreMean)}</td>
+            <td>{num(m.scoreSd)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function GroupCard({ title, group, part }: { title: string; group: GroupStatsBody; part: string }) {
   return (
     <article className={styles.card} data-part={part}>
       <h2 className={styles.name}>{title}</h2>
-      <BellCurve group={group} part={`${part}-curve`} />
       <dl className={styles.grid}>
         <Stat label={COPY.statsWinRate} value={pct(group.winRate)} />
         <Stat label={COPY.statsAvgScore} value={num(group.avgScore)} />
@@ -173,6 +216,11 @@ function StatsView({ players }: { players?: number }) {
             <Stat label={COPY.statsTotalGames} value={num(stats.totals.games)} />
             <Stat label={COPY.statsTotalHands} value={num(stats.totals.hands)} />
           </dl>
+          <section className={styles.card}>
+            <h2 className={styles.name}>{COPY.statsCurveTitle}</h2>
+            <BellCurve stats={stats} />
+            <ModelTable models={stats.models} />
+          </section>
           <GroupCard title={COPY.statsHumans} group={stats.human} part="human-stats" />
           <GroupCard title={COPY.statsAis} group={stats.ai} part="ai-stats" />
         </>

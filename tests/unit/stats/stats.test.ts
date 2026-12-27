@@ -173,6 +173,12 @@ describe('aggregate', () => {
     expect(aggregate([duel, trio], 5).totals.games).toBe(0);
   });
 
+  it('fits one curve to every seat and one per AI strategy', () => {
+    const { scores, models } = aggregate([a, b]);
+    expect(scores).toEqual({ scoreMean: 19, scoreSd: 12 });
+    expect(models).toEqual([{ strategy: 'tree-bid-v3', seats: 2, scoreMean: 31, scoreSd: 0 }]);
+  });
+
   it('does not depend on the order of the records', () => {
     expect(aggregate([b, a])).toEqual(aggregate([a, b]));
   });
