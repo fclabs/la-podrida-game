@@ -183,7 +183,7 @@ describe('spec 19 pair, ablations and ESS (VC-1910, VC-1912, VC-1913)', () => {
 
   it.each([
     [['--baseline', 'nope'], 'eval-plays: unknown play policy nope\n'],
-    [['--candidate', 'plan-play-v3'], 'eval-plays: unknown play policy plan-play-v3\n'],
+    [['--candidate', 'plan-play-v9'], 'eval-plays: unknown play policy plan-play-v9\n'],
     [
       ['--ablate', 'both', '--candidate', 'plan-play-v2'],
       'eval-plays: --ablate must be rules or weights and needs --candidate plan-play-v2\n',

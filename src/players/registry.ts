@@ -20,6 +20,7 @@ import type { AIStrategy, Player, PlayPolicy } from './player';
 import { planPlayPolicy } from './policies/plan-play';
 import { createPlanPlayExplorePolicy } from './policies/plan-play-explore';
 import { planPlayV2Policy } from './policies/plan-play-v2';
+import { planPlayV3Policy } from './policies/plan-play-v3';
 import { createSinglePlayPolicy, createSplitPlayPolicy } from './policies/split-play';
 import { toBidPolicy } from './policies/to-bid';
 import { baselineStrategy, baselineToBidStrategy } from './strategies/baseline';
@@ -88,6 +89,7 @@ const PLAY_POLICIES: ReadonlyMap<string, PlayPolicy> = new Map([
   [toBidPolicy.name, toBidPolicy],
   [planPlayPolicy.name, planPlayPolicy],
   [planPlayV2Policy.name, planPlayV2Policy],
+  [planPlayV3Policy.name, planPlayV3Policy],
   [planPlayExplorePolicy.name, planPlayExplorePolicy],
   [splitPlayPolicy.name, splitPlayPolicy],
   [singlePlayPolicy.name, singlePlayPolicy],

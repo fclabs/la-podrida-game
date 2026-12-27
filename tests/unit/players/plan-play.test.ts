@@ -468,6 +468,7 @@ describe('VC-1712 final, VC-1710 with plan-play-v1', () => {
       'to-bid-v1',
       'plan-play-v1',
       'plan-play-v2',
+      'plan-play-v3',
       'plan-play-v1-explore',
       'split-play-v1',
       'single-play-v1',

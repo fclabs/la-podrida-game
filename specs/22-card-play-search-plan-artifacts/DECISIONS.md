@@ -1,0 +1,16 @@
+# Decisions: spec 22
+
+## D-001 (Iteration 1): `plan-play-v3` reuses `plan-play-v2`'s scoring function
+`scoreCandidatesWith` got one optional option, `budget` (default `rolloutBudgetV2`). v3 calls it with
+`weights: false`, `rolloutV2Fast` and `rolloutBudgetV3`. v2 behaviour is unchanged (golden passes).
+
+## D-002 (Iteration 1): v3 validates the decision before calling the shared function
+So that its error messages name `plan-play-v3` without editing v2's messages.
+
+## D-003 (Iteration 1): registry position
+`plan-play-v3` follows `plan-play-v2`, so `split-play-v1` and `single-play-v1` stay last.
+
+## D-004 (Iteration 1): existing tests updated for the new registered name
+The four literal `PLAY_POLICY_NAMES` assertions gained `plan-play-v3`, and the `eval-plays` test that
+used `plan-play-v3` as its unknown-policy example now uses `plan-play-v9`. No golden or determinism
+test changed.

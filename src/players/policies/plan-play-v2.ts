@@ -314,7 +314,11 @@ export function scoreCandidatesWith(
   rng: Rng,
   knowledge: PlayKnowledge,
   rollout: RolloutV2Fn,
-  options: Pick<PlanPlayV2Options, 'weights' | 'onEss'> & { rule?: SeatRule | 'to-bid' } = {},
+  options: Pick<PlanPlayV2Options, 'weights' | 'onEss'> & {
+    rule?: SeatRule | 'to-bid';
+    /** Number of deals for `(legal, remaining)`; default `rolloutBudgetV2` (`plan-play-v3` passes its own). */
+    budget?: (legal: number, remaining: number) => number;
+  } = {},
 ): CandidateScores {
   const me = view.you;
   if (me === null) throw new Error('plan-play-v2: view.you is null');
@@ -332,7 +336,7 @@ export function scoreCandidatesWith(
     bids.push(s.bid ?? 0);
     tricksSoFar.push(s.tricksWon);
   }
-  const k = rolloutBudgetV2(candidates.length, remainingCards);
+  const k = (options.budget ?? rolloutBudgetV2)(candidates.length, remainingCards);
   const tracker = track(view, knowledge);
 
   // M proposals, weighted by the plays already seen, resampled to K (spec 19 §7.2).
