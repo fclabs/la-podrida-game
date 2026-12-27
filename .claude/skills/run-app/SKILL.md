@@ -20,7 +20,7 @@ curl -s http://localhost:3111/api/stats | head -c 400    # {"totals":{"games":40
 ```
 
 `pnpm seed-stats [games]` refuses to run unless `FILE_STORE_DIR` is set explicitly (the default `.data/` may hold real games). The synthetic humans score
-lower than the AIs on purpose, so the two curves look different. Skip the seed to see the empty
+lower than the AIs on purpose, so the two groups land apart on the curve. Skip the seed to see the empty
 state ("Todavía no hay partidas terminadas.").
 
 To get real data instead, play a game in the browser; `/stats` is linked from the game-over screen.
@@ -53,7 +53,8 @@ node $P/shot.mjs
 ```
 
 Then **look at** `$P/stats.png` (Read it). Expect: a totals card, then "Jugadores" and "Máquina" cards,
-each with a bell curve, dots for the latest game's scores, and five numbers. `console errors` must be
+each with five numbers, and between them one card with a single bell curve (dots for the latest
+game's scores and the AI average) and a table of the AI models. `console errors` must be
 `[]`. If `$CHROME` is empty, run `npx playwright install chromium` once.
 
 Selectors worth knowing: `[data-part="human-stats"]`, `[data-part="ai-stats"]`,

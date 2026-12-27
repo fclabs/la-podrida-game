@@ -25,16 +25,52 @@ export interface GroupStats {
   latestScores: number[];
 }
 
+/** Mean and (population) standard deviation of a set of final scores. */
+export interface ScoreFit {
+  scoreMean: number | null;
+  scoreSd: number | null;
+}
+
+/** The final scores of the AI seats that played one strategy. */
+export interface ModelStats extends ScoreFit {
+  strategy: string;
+  seats: number;
+}
+
 export interface StatsReport {
   /** Number of players of the games covered; `null` when there are no records at all. */
   players: number | null;
   totals: { games: number; hands: number };
+  /** Normal fit of the final scores of every seat, human and AI: the curve. */
+  scores: ScoreFit;
   human: GroupStats;
   ai: GroupStats;
+  /** One entry per AI strategy seen in the covered games, by name. */
+  models: ModelStats[];
 }
 
 function ratio(n: number, d: number): number | null {
   return d === 0 ? null : n / d;
+}
+
+function fit(scores: readonly number[]): ScoreFit {
+  if (scores.length === 0) return { scoreMean: null, scoreSd: null };
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const variance = scores.reduce((a, b) => a + (b - mean) ** 2, 0) / scores.length;
+  return { scoreMean: mean, scoreSd: Math.sqrt(variance) };
+}
+
+function models(games: readonly GameStats[]): ModelStats[] {
+  const byStrategy = new Map<string, number[]>();
+  for (const seat of games.flatMap((g) => g.seats)) {
+    if (seat.strategy === null) continue;
+    const scores = byStrategy.get(seat.strategy) ?? [];
+    scores.push(seat.total);
+    byStrategy.set(seat.strategy, scores);
+  }
+  return [...byStrategy.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([strategy, scores]) => ({ strategy, seats: scores.length, ...fit(scores) }));
 }
 
 function group(games: readonly GameStats[], kind: SeatGameStats['kind']): GroupStats {
@@ -55,11 +91,7 @@ function group(games: readonly GameStats[], kind: SeatGameStats['kind']): GroupS
       tricksMissed += seat.tricksMissed;
     }
   }
-  const mean = scores.length === 0 ? null : scores.reduce((a, b) => a + b, 0) / scores.length;
-  const sd =
-    mean === null
-      ? null
-      : Math.sqrt(scores.reduce((a, b) => a + (b - mean) ** 2, 0) / scores.length);
+  const { scoreMean: mean, scoreSd: sd } = fit(scores);
   const latest = games.at(-1);
   return {
     seats: scores.length,
@@ -90,7 +122,9 @@ export function aggregate(records: readonly GameStats[], players?: number): Stat
   return {
     players: count,
     totals: { games: games.length, hands: games.reduce((n, g) => n + g.handCount, 0) },
+    scores: fit(games.flatMap((g) => g.seats.map((s) => s.total))),
     human: group(games, 'human'),
     ai: group(games, 'ai'),
+    models: models(games),
   };
 }

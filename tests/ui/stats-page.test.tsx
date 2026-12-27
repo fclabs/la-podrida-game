@@ -38,24 +38,31 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('stats page', () => {
-  it('shows one human group and one AI group, each with a bell curve and the latest game marked', async () => {
+  it('draws one curve with the latest scores and the AI average, and lists each model', async () => {
     const body: StatsBody = {
       players: 3,
       totals: { games: 6, hands: 120 },
+      scores: { scoreMean: 100, scoreSd: 20 },
       human: group({ latestScores: [120] }),
-      ai: group({ scoreMean: 150, scoreSd: 30, latestScores: [90, 150] }),
+      ai: group({ scoreMean: 130, latestScores: [90, 150] }),
+      models: [
+        { strategy: 'model-a', seats: 6, scoreMean: 125, scoreSd: 12.5 },
+        { strategy: 'model-b', seats: 6, scoreMean: 135, scoreSd: 8 },
+      ],
     };
     renderStats(() => json(body));
-    await waitFor(() => expect(document.querySelector('[data-part="human-stats"]')).toBeTruthy());
-    const human = document.querySelector('[data-part="human-stats"]')!;
-    const ai = document.querySelector('[data-part="ai-stats"]')!;
-    expect(human.querySelectorAll('[data-part="curve-mark"]').length).toBe(1);
-    expect(ai.querySelectorAll('[data-part="curve-mark"]').length).toBe(2);
+    await waitFor(() => expect(document.querySelector('[data-part="stats-curve"]')).toBeTruthy());
+    expect(document.querySelectorAll('svg').length).toBe(1);
+    const curve = document.querySelector('[data-part="stats-curve"]')!;
+    const kinds = [...curve.querySelectorAll('[data-part="curve-mark"]')].map((m) =>
+      m.getAttribute('data-kind'),
+    );
+    expect(kinds).toEqual(['ai-mean', 'ai', 'ai', 'human']);
+    expect(curve.textContent).toContain(COPY.statsCurveAiMeanLegend('130'));
     // 120 is one sd above the mean of 100 (sd 20): better than 84% of games.
-    expect(human.textContent).toContain(COPY.statsCurveLatest('120', 84));
-    expect(human.textContent).toContain('25%');
+    expect(curve.textContent).toContain(COPY.statsCurveLatest('120', 84));
     // Sigma marks: μ and ±1σ to ±3σ, each with the score it falls on.
-    const sigmas = [...human.querySelectorAll('[data-part="curve-sigma"]')];
+    const sigmas = [...curve.querySelectorAll('[data-part="curve-sigma"]')];
     expect(sigmas.map((g) => g.textContent)).toEqual([
       '−3σ40',
       '−2σ60',
@@ -65,7 +72,13 @@ describe('stats page', () => {
       '+2σ140',
       '+3σ160',
     ]);
-    expect(human.textContent).toContain(COPY.statsCurveSd('20'));
+    expect(curve.textContent).toContain(COPY.statsCurveSd('20'));
+    const rows = [...document.querySelectorAll('[data-part="stats-models"] tbody tr')];
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ['model-a', '125', '12,5'],
+      ['model-b', '135', '8'],
+    ]);
+    expect(document.querySelector('[data-part="human-stats"]')!.textContent).toContain('25%');
     expect(screen.getByRole('link', { name: COPY.statsBack }).getAttribute('href')).toBe('/');
   });
 
@@ -73,11 +86,13 @@ describe('stats page', () => {
     const body: StatsBody = {
       players: 3,
       totals: { games: 1, hands: 20 },
-      human: group({ scoreSd: 0, seats: 1 }),
-      ai: group({ scoreSd: null, scoreMean: null }),
+      scores: { scoreMean: 100, scoreSd: 0 },
+      human: group({ seats: 1 }),
+      ai: group(),
+      models: [],
     };
     renderStats(() => json(body));
-    await waitFor(() => expect(screen.getAllByText(COPY.statsCurveNeedMore).length).toBe(2));
+    await waitFor(() => expect(screen.getByText(COPY.statsCurveNeedMore)).toBeTruthy());
   });
 
   it('says so when no game has finished', async () => {
@@ -85,6 +100,8 @@ describe('stats page', () => {
       json({
         players: 3,
         totals: { games: 0, hands: 0 },
+        scores: { scoreMean: null, scoreSd: null },
+        models: [],
         human: group({ seats: 0 }),
         ai: group({ seats: 0 }),
       }),

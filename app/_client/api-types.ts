@@ -58,11 +58,22 @@ export interface GroupStatsBody {
   latestScores: number[];
 }
 
+/** One AI strategy's final scores in `GET /api/stats`. */
+export interface ModelStatsBody {
+  strategy: string;
+  seats: number;
+  scoreMean: number | null;
+  scoreSd: number | null;
+}
+
 /** `GET /api/stats` 200 body. */
 export interface StatsBody {
   /** Player count of the games covered; `null` when no game has finished. */
   players: number | null;
   totals: { games: number; hands: number };
+  /** Fit of every seat's final score: the curve. */
+  scores: { scoreMean: number | null; scoreSd: number | null };
   human: GroupStatsBody;
   ai: GroupStatsBody;
+  models: ModelStatsBody[];
 }
