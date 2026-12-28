@@ -27,3 +27,11 @@ candidate (candidate seat only).
 `--workers 1` plays in the main thread in both modes (tuning and timing run without worker overhead).
 With `W > 1`, a pool of `min(W, tasks)` threads is created per block; one task is one game
 (whole table: one composite; head-to-head: both arms).
+
+## D-008 (Iteration 3): the measured service also records statistics
+The harness wires `StatsManager` as the app's service factory does, so the move that ends a game
+includes the statistics write (one sample per game).
+
+## D-009 (Iteration 3): one temporary store per run, removed afterwards
+All games of a run share one new directory under the OS temp directory (game ids differ); the script
+deletes it when it finishes.

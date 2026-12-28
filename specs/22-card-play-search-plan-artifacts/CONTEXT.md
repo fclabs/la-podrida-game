@@ -1,10 +1,12 @@
 # Context: spec 22 (`plan-play-v3`)
 
-## Current state (after Iteration 2)
+## Current state (after Iteration 3)
 - `plan-play-v3` is registered and playable as `<bid>+plan-play-v3`. It is seated nowhere.
 - Its budget `ROLLOUT_WORK_V3 = 10_000` is provisional until Iteration 4.
 - `pnpm eval-plays` has a head-to-head mode and parallel workers.
-- No move-time harness, golden fixture or `docs/` change yet.
+- `scripts/measure-move-time.ts` measures the human move time (NFR-2202); at `W = 10_000` it gave
+  p95 50.0 ms. `GameService` takes an optional `aiStrategy`; the default seating is unchanged.
+- No golden fixture or `docs/` change yet.
 
 ## File map
 | Path | Content |
@@ -14,6 +16,9 @@
 | `src/players/policies/rollout-v2.ts` | The seat rule for imagined play |
 | `src/players/tracking/` | `track(view, knowledge).sample(rng)` |
 | `src/players/registry.ts` | `PLAY_POLICIES` (`plan-play-v3` follows `plan-play-v2`) |
+| `src/service/game-service.ts` | `DEFAULT_AI_STRATEGY` (the seated composite) and `deps.aiStrategy` |
+| `scripts/measure-move-time.ts` | Move-time harness (6 players, one simulated human, file store) |
+| `tests/unit/service/ai-strategy-override.test.ts` | Default and injected seating per preset |
 | `scripts/eval-plays.ts` | Both evaluation modes, gate lines, worker pool, CLI |
 | `scripts/eval-plays-worker.ts` | Worker entry: one game per message (`runGameTask`) |
 | `tests/unit/scripts/eval-plays.test.ts` | Evaluation tests, incl. VC-2210..2213 |
@@ -35,6 +40,17 @@
   `HEAD_TO_HEAD_GATE`, `HEAD_TO_HEAD_GATE_GAMES`, `MODES`, `runGameTask`, `GameTask`, `WorkerReply`
 - Flags: `--mode whole-table|head-to-head` (default `whole-table`), `--workers W` (default 1)
 
+`game-service.ts`:
+- `GameServiceDeps.aiStrategy?: string`: composite of `argentina-fidepo` AI seats (default
+  `tree-bid-v5-hybrid+plan-play-v1`); other presets seat `random`. The service factory does not set it.
+
+## Move time
+```
+pnpm tsx scripts/measure-move-time.ts [--games 20]
+```
+stdout: `games`, `samples`, `p50 ms`, `p95 ms`, `max ms`, `ROLLOUT_WORK_V3`, `node` (one per line);
+stderr: each game's final scores. The budget is read from the constant in `plan-play-v3.ts`.
+
 ## Head-to-head
 ```
 pnpm eval-plays --mode head-to-head --preset argentina-fidepo --bid tree-bid-v5-hybrid \
@@ -54,11 +70,12 @@ Format in `iterations/02-eval-head-to-head.md`.
 ## Commands (prefix `source ~/.nvm/nvm.sh && nvm use 24 >/dev/null &&`)
 - `pnpm typecheck && pnpm lint && pnpm test`
 - `pnpm vitest run tests/unit/scripts` (about 80 s)
+- `pnpm tsx scripts/measure-move-time.ts` (about 70 s at `W = 10_000`)
 - `pnpm vitest run tests/unit/players` (about 6 minutes)
 - `pnpm test` (about 6 minutes)
 - `pnpm test:sim` (about 10 minutes; baseline before spec 22: 597 s wall; after Iteration 1: 595 s)
 
 ## Known gaps
-- Budget not tuned; NFR-2201/2202 not measured.
+- Budget not tuned; NFR-2201 not measured, NFR-2202 measured only at the provisional budget.
 - A larger budget in Iteration 4 makes the v3 tests slower (VC-2216 plays a whole game; VC-2209 two;
   one `eval-plays` test plays a head-to-head game with v3).
