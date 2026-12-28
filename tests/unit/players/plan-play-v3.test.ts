@@ -204,10 +204,10 @@ describe('VC-2204 unweighted deals', () => {
 
 describe('VC-2205 work budget', () => {
   it('clamps below 32, passes the quotient through, clamps above 2048', () => {
-    expect(ROLLOUT_WORK_V3).toBe(10_000);
-    expect(rolloutBudgetV3(10, 100)).toBe(32); // quotient 10
-    expect(rolloutBudgetV3(4, 25)).toBe(100); // quotient 100
-    expect(rolloutBudgetV3(2, 2)).toBe(2048); // quotient 2500
+    expect(ROLLOUT_WORK_V3).toBe(320_000);
+    expect(rolloutBudgetV3(10, 2_000)).toBe(32); // quotient 16
+    expect(rolloutBudgetV3(4, 800)).toBe(100); // quotient 100
+    expect(rolloutBudgetV3(2, 2)).toBe(2048); // quotient 80000
     for (let l = 1; l <= 17; l += 1) {
       for (let r = 1; r <= 120; r += 1) {
         const q = Math.floor(ROLLOUT_WORK_V3 / (l * r));

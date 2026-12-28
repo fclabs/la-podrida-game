@@ -35,3 +35,16 @@ includes the statistics write (one sample per game).
 ## D-009 (Iteration 3): one temporary store per run, removed afterwards
 All games of a run share one new directory under the OS temp directory (game ids differ); the script
 deletes it when it finishes.
+
+## D-010 (Iteration 4): `ROLLOUT_WORK_V3 = 320_000`, frozen
+All six candidates meet both limits, so BR-2204 takes the largest. At 320,000: tune decision p95
+50.90 / 49.30 / 51.18 / 54.30 ms at 3 / 4 / 5 / 6 players (limit 100), human move p95 249.6 ms
+(limit 500). There is no larger candidate. Points and made-bid figures in the tuning files were not
+used. Evidence: `evaluation/tune-h2h-<W>.txt` and `move-time-<W>.txt`; table in
+`iterations/04-budget.md`.
+
+## D-011 (Iteration 4): how the v3 golden decisions are sampled
+Games are played with `random+plan-play-v1` (cheap) and only the kept decisions are decided by v3.
+At most 7 decisions per game, 29 apart, so the 50 cover both presets and 3..6 players. (The v1 and
+v2 recorders keep every 12th with no cap, and their fixtures all come from one 3-player
+`argentina-fidepo` game; they were left unchanged.)

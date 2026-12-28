@@ -10,8 +10,12 @@ import { toBidPolicy } from './to-bid';
  * loop is `plan-play-v2`'s; only the weighting switch and the budget differ.
  */
 
-/** Rollout work per decision: `K = clamp(floor(ROLLOUT_WORK_V3 / (L x R)), 32, 2048)`. Provisional (spec 22 BR-2204). */
-export const ROLLOUT_WORK_V3 = 10_000;
+/**
+ * Rollout work per decision: `K = clamp(floor(ROLLOUT_WORK_V3 / (L x R)), 32, 2048)`. Frozen
+ * (spec 22 BR-2204): the largest candidate meeting both time limits on the reference machine.
+ * Changing it changes the cards chosen, so after release a new value needs a new policy name.
+ */
+export const ROLLOUT_WORK_V3 = 320_000;
 
 const MIN_SAMPLES = 32;
 const MAX_SAMPLES = 2048;

@@ -1,17 +1,25 @@
 # Context: spec 22 (`plan-play-v3`)
 
-## Current state (after Iteration 3)
+## Current state (after Iteration 4)
 - `plan-play-v3` is registered and playable as `<bid>+plan-play-v3`. It is seated nowhere.
-- Its budget `ROLLOUT_WORK_V3 = 10_000` is provisional until Iteration 4.
+- **Invariant: the budget is frozen at `ROLLOUT_WORK_V3 = 320_000`** (the largest candidate; D-010).
+  Do not change the constant, the policy's choices or the golden fixture. After release a different
+  value is a new policy name.
+- At the frozen value: decision p95 50.9 / 49.3 / 51.2 / 54.3 ms (3..6 players, limit 100); human
+  move p95 249.6 ms (limit 500), max 622.5 ms.
 - `pnpm eval-plays` has a head-to-head mode and parallel workers.
-- `scripts/measure-move-time.ts` measures the human move time (NFR-2202); at `W = 10_000` it gave
-  p95 50.0 ms. `GameService` takes an optional `aiStrategy`; the default seating is unchanged.
-- No golden fixture or `docs/` change yet.
+- `scripts/measure-move-time.ts` measures the human move time (NFR-2202). `GameService` takes an
+  optional `aiStrategy`; the default seating is unchanged.
+- Tuning evidence is in `evaluation/`. No gate run yet; no `docs/` change yet.
 
 ## File map
 | Path | Content |
 |---|---|
-| `src/players/policies/plan-play-v3.ts` | The policy, its budget constant and formula |
+| `src/players/policies/plan-play-v3.ts` | The policy, its frozen budget constant and formula |
+| `tests/unit/players/plan-play-v3-golden.test.ts` | VC-2215: 50 decisions replayed twice |
+| `tests/unit/support/plan-play-v3-golden.ts` | Golden recorder and replay |
+| `tests/fixtures/plan-play-v3-golden.json` | 50 decisions, both presets, 3..6 players |
+| `<artifacts>/evaluation/tune-h2h-<W>.txt`, `move-time-<W>.txt` | Tuning evidence (VC-2217) |
 | `src/players/policies/plan-play-v2.ts` | Shared scoring (`scoreCandidatesWith`, with an optional `budget`) and `rolloutV2Fast` |
 | `src/players/policies/rollout-v2.ts` | The seat rule for imagined play |
 | `src/players/tracking/` | `track(view, knowledge).sample(rng)` |
@@ -50,6 +58,7 @@ pnpm tsx scripts/measure-move-time.ts [--games 20]
 ```
 stdout: `games`, `samples`, `p50 ms`, `p95 ms`, `max ms`, `ROLLOUT_WORK_V3`, `node` (one per line);
 stderr: each game's final scores. The budget is read from the constant in `plan-play-v3.ts`.
+About 200 s for 20 games at the frozen budget.
 
 ## Head-to-head
 ```
@@ -70,12 +79,11 @@ Format in `iterations/02-eval-head-to-head.md`.
 ## Commands (prefix `source ~/.nvm/nvm.sh && nvm use 24 >/dev/null &&`)
 - `pnpm typecheck && pnpm lint && pnpm test`
 - `pnpm vitest run tests/unit/scripts` (about 80 s)
-- `pnpm tsx scripts/measure-move-time.ts` (about 70 s at `W = 10_000`)
+- `pnpm tsx scripts/measure-move-time.ts` (about 200 s)
 - `pnpm vitest run tests/unit/players` (about 6 minutes)
 - `pnpm test` (about 6 minutes)
-- `pnpm test:sim` (about 10 minutes; baseline before spec 22: 597 s wall; after Iteration 1: 595 s)
+- `pnpm test:sim` (about 10 minutes; baseline before spec 22: 597 s wall; at the frozen budget: 595 s)
 
 ## Known gaps
-- Budget not tuned; NFR-2201 not measured, NFR-2202 measured only at the provisional budget.
-- A larger budget in Iteration 4 makes the v3 tests slower (VC-2216 plays a whole game; VC-2209 two;
-  one `eval-plays` test plays a head-to-head game with v3).
+- Gate run not done (Iteration 5). Release-order note and seating test not written.
+- NFR-2201 and NFR-2202 hold only on the reference machine.
