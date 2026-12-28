@@ -49,6 +49,12 @@ export interface GameServiceDeps {
   now?: () => Date;
   /** The source of secret bytes (default: `node:crypto`). */
   randomBytes?: (n: number) => Uint8Array;
+  /**
+   * The strategy of the AI seats of `argentina-fidepo` games (default
+   * `tree-bid-v5-hybrid+plan-play-v1`); other presets always seat `random`. For measurement
+   * harnesses and tests (spec 22 NFR-2202): the app does not set it.
+   */
+  aiStrategy?: string;
 }
 
 /** The input of `createGame` (FR-701). */
@@ -87,6 +93,9 @@ const MAX_MOVE_ID = 32;
 const MAX_CLIENT_REQUEST_ID = 128;
 /** The most `state.load` calls `#missedEvents` keeps in flight at once (FR-716). */
 const MISSED_EVENTS_CONCURRENCY = 8;
+
+/** The seated strategy of `argentina-fidepo` AI seats. */
+const DEFAULT_AI_STRATEGY = 'tree-bid-v5-hybrid+plan-play-v1';
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
 
@@ -170,6 +179,7 @@ export class GameService {
   readonly #defaultPresetId: PresetId;
   readonly #now: () => Date;
   readonly #randomBytes: (n: number) => Uint8Array;
+  readonly #aiStrategy: string;
 
   /** Stores `deps`; does no I/O and does not read the app config (FR-700). */
   constructor(deps: GameServiceDeps) {
@@ -178,10 +188,11 @@ export class GameService {
     this.#defaultPresetId = deps.defaultPresetId ?? DEFAULT_PRESET_ID;
     this.#now = deps.now ?? (() => new Date());
     this.#randomBytes = deps.randomBytes ?? ((n: number) => randomBytes(n));
+    this.#aiStrategy = deps.aiStrategy ?? DEFAULT_AI_STRATEGY;
   }
 
   /**
-   * Creates a game with one human at seat 0 and `aiCount` AIs (`tree-bid-v5-hybrid+plan-play-v1` for argentina-fidepo, else `random`) (FR-701–FR-705): validates
+   * Creates a game with one human at seat 0 and `aiCount` AIs (`deps.aiStrategy`, by default `tree-bid-v5-hybrid+plan-play-v1`, for argentina-fidepo, else `random`) (FR-701–FR-705): validates
    * `req` before any I/O, generates the id, seed and seat token, lets the AIs play until the human
    * must act, and writes meta + commit 0 with `state.create`.
    */
@@ -194,7 +205,7 @@ export class GameService {
 
     const seats: SeatInfo[] = [{ seat: 0, playerId: 'human-0', name: humanName, kind: 'human' }];
     // FR-1557, BR-1510: the bid model is trained on argentina-fidepo only.
-    const strategy = presetId === 'argentina-fidepo' ? 'tree-bid-v5-hybrid+plan-play-v1' : 'random';
+    const strategy = presetId === 'argentina-fidepo' ? this.#aiStrategy : 'random';
     const aiNames = pickAiNames(seed, aiCount, humanName);
     for (let i = 1; i <= aiCount; i++) {
       seats.push({

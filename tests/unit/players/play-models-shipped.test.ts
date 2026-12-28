@@ -50,6 +50,7 @@ describe('VC-2022 / BR-2001: shipped files and names are pinned', () => {
       'to-bid-v1',
       'plan-play-v1',
       'plan-play-v2',
+      'plan-play-v3',
       'plan-play-v1-explore',
       'split-play-v1',
       'single-play-v1',

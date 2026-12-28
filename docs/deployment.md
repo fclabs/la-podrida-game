@@ -114,6 +114,11 @@ Record the JSON lines in `architecture.md` §11 when you have them.
 
 **Rollback limit (card-play model).** `HandStateSchema` is a strict object and every hand records its completed tricks in the optional `HandState.playedTricks`. A build from before that field was introduced cannot parse a stored game that contains it, so rolling back across that release makes every game that completed a trick since the deploy unreadable (the games are not deleted; they load again once a build that knows the field is live). Rolling back to a build that already has `playedTricks` is safe.
 
+**Release order (`plan-play-v3`).** Every AI seat stores the name of its strategy with the game, and a build without `plan-play-v3` cannot play a stored game that names it. The policy therefore ships in two releases:
+
+1. **First release:** the build registers `plan-play-v3` and seats no game with it. Rolling back from it is safe.
+2. **A later release,** only if the policy is to be seated, and deployed only after the first one: it seats `plan-play-v3`. Rolling back from it to the first release is safe, because that build can play the stored games. Do not roll back further while such games are in the volume.
+
 - **Backup:** the volume holds every game, including its secret seed and every hand, as plain files. Back it up (snapshot the volume or copy the folder, preferably while the container is stopped) and restrict access to the volume and to its backups. Restoring is copying the folder back to the volume before starting the container.
 
 ---

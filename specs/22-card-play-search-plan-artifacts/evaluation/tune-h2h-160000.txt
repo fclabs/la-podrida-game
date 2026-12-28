@@ -1,0 +1,31 @@
+# command: pnpm eval-plays --mode head-to-head --preset argentina-fidepo --bid tree-bid-v5-hybrid --baseline plan-play-v1 --candidate plan-play-v3 --games 100 --seed-prefix tune-h2h --workers 1
+# ROLLOUT_WORK_V3: 160000
+# node: v24.24.0; Apple M1 Max, 10 cores
+# uptime before: 22:14  up 10 days,  5:34, 28 users, load averages: 2.11 1.62 1.62
+# uptime after:  22:38  up 10 days,  5:58, 28 users, load averages: 1.70 1.71 1.62
+# wall seconds: 1433
+
+> la-podrida-game@0.0.0 eval-plays /Users/fede/orca/workspaces/la-podrida-game/redfish-2
+> tsx scripts/eval-plays.ts --mode head-to-head --preset argentina-fidepo --bid tree-bid-v5-hybrid --baseline plan-play-v1 --candidate plan-play-v3 --games 100 --seed-prefix tune-h2h --workers 1
+
+preset: argentina-fidepo  players: 3  games: 100  mode: head-to-head  baseline: tree-bid-v5-hybrid+plan-play-v1
+composite                       made-bid   pts/game        made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v5-hybrid+plan-play-v1 51.2 %     287.4           —                         —                         0.53 / 2.47
+tree-bid-v5-hybrid+plan-play-v3 60.0 %     319.1           +8.8 pp [+7.2, +10.4]     +31.7 [+26.2, +37.2]      20.63 / 31.31
+
+preset: argentina-fidepo  players: 4  games: 100  mode: head-to-head  baseline: tree-bid-v5-hybrid+plan-play-v1
+composite                       made-bid   pts/game        made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v5-hybrid+plan-play-v1 61.0 %     213.9           —                         —                         0.52 / 1.92
+tree-bid-v5-hybrid+plan-play-v3 64.8 %     224.5           +3.9 pp [+1.9, +5.8]      +10.6 [+5.6, +15.5]       21.85 / 33.63
+
+preset: argentina-fidepo  players: 5  games: 100  mode: head-to-head  baseline: tree-bid-v5-hybrid+plan-play-v1
+composite                       made-bid   pts/game        made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v5-hybrid+plan-play-v1 66.8 %     164.7           —                         —                         0.53 / 1.68
+tree-bid-v5-hybrid+plan-play-v3 71.4 %     174.0           +4.7 pp [+3.0, +6.3]      +9.3 [+6.0, +12.5]        23.63 / 37.20
+
+preset: argentina-fidepo  players: 6  games: 100  mode: head-to-head  baseline: tree-bid-v5-hybrid+plan-play-v1
+composite                       made-bid   pts/game        made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v5-hybrid+plan-play-v1 74.7 %     139.7           —                         —                         0.55 / 1.37
+tree-bid-v5-hybrid+plan-play-v3 77.4 %     144.4           +2.7 pp [+1.4, +4.1]      +4.7 [+2.5, +7.0]         25.99 / 39.56
+
+gate: not evaluated (partial run) [bid: tree-bid-v5-hybrid]

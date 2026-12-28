@@ -86,11 +86,12 @@ describe('spec 19 registry', () => {
 });
 
 describe('spec 20 registry (VC-2000)', () => {
-  it('PLAY_POLICY_NAMES lists the six policies, split and single last', () => {
+  it('PLAY_POLICY_NAMES lists the seven policies, split and single last', () => {
     expect(PLAY_POLICY_NAMES).toEqual([
       'to-bid-v1',
       'plan-play-v1',
       'plan-play-v2',
+      'plan-play-v3',
       'plan-play-v1-explore',
       'split-play-v1',
       'single-play-v1',

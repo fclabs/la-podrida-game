@@ -94,6 +94,7 @@ describe('VC-1710..1712 registry', () => {
       'to-bid-v1',
       'plan-play-v1',
       'plan-play-v2',
+      'plan-play-v3',
       'plan-play-v1-explore',
       'split-play-v1',
       'single-play-v1',

@@ -1,0 +1,13 @@
+# command: pnpm tsx scripts/measure-move-time.ts
+# ROLLOUT_WORK_V3: 10000
+# node: v24.24.0; Apple M1 Max, 10 cores
+# uptime before: 21:28  up 10 days,  4:48, 28 users, load averages: 1.70 2.18 3.18
+# uptime after:  21:29  up 10 days,  4:50, 28 users, load averages: 1.40 2.00 3.04
+# wall seconds: 68
+games: 20
+samples: 1940
+p50 ms: 32.8
+p95 ms: 51.0
+max ms: 96.3
+ROLLOUT_WORK_V3: 10000
+node: v24.24.0
