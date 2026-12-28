@@ -48,3 +48,12 @@ Games are played with `random+plan-play-v1` (cheap) and only the kept decisions 
 At most 7 decisions per game, 29 apart, so the 50 cover both presets and 3..6 players. (The v1 and
 v2 recorders keep every 12th with no cap, and their fixtures all come from one 3-player
 `argentina-fidepo` game; they were left unchanged.)
+
+## D-012 (Iteration 5): `gate.txt` is the gate command's stdout, with nothing added
+It starts with pnpm's echo of the command, which records the seed prefix that the program output
+does not print (VC-2218). Wall time and load are in `iterations/05-gate.md`.
+
+## D-013 (Iteration 5): the v3 seating rule matches the exact gate line
+`seatingViolationsV3` allows `plan-play-v3` only under
+`gate: met (FR-2213) [bid: tree-bid-v5-hybrid]`; a `met` line of another gate or bid does not count.
+NFR-2201/2202 are not parsed by the test (their evidence is the tuning files).

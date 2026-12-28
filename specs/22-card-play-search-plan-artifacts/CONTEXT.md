@@ -1,6 +1,6 @@
 # Context: spec 22 (`plan-play-v3`)
 
-## Current state (after Iteration 4)
+## Current state (after Iteration 5, end of release 1)
 - `plan-play-v3` is registered and playable as `<bid>+plan-play-v3`. It is seated nowhere.
 - **Invariant: the budget is frozen at `ROLLOUT_WORK_V3 = 320_000`** (the largest candidate; D-010).
   Do not change the constant, the policy's choices or the golden fixture. After release a different
@@ -10,7 +10,11 @@
 - `pnpm eval-plays` has a head-to-head mode and parallel workers.
 - `scripts/measure-move-time.ts` measures the human move time (NFR-2202). `GameService` takes an
   optional `aiStrategy`; the default seating is unchanged.
-- Tuning evidence is in `evaluation/`. No gate run yet; no `docs/` change yet.
+- **Gate run done, once: `gate: met (FR-2213)`** (`evaluation/gate.txt`, prefix `gate-h2h-v3`). Never
+  rerun or edit it. Tuning evidence is in `evaluation/` too.
+- `docs/deployment.md` §5 states the release order. No other `docs/` change yet (Iteration 7).
+- Next: release 1 pull request. Iteration 6 (seating) starts only after the user confirms release 1
+  is merged and deployed (BR-2207).
 
 ## File map
 | Path | Content |
@@ -20,6 +24,9 @@
 | `tests/unit/support/plan-play-v3-golden.ts` | Golden recorder and replay |
 | `tests/fixtures/plan-play-v3-golden.json` | 50 decisions, both presets, 3..6 players |
 | `<artifacts>/evaluation/tune-h2h-<W>.txt`, `move-time-<W>.txt` | Tuning evidence (VC-2217) |
+| `<artifacts>/evaluation/gate.txt` | The gate run, verbatim (VC-2218) |
+| `tests/unit/service/seating-gate-v3.test.ts`, `support/seating-rule-v3.ts` | VC-2219: seating v3 requires `gate: met` |
+| `tests/unit/service/seating-gate.test.ts`, `support/seating-rule.ts` | Spec 20 rule; still pins the play part `plan-play-v1` |
 | `src/players/policies/plan-play-v2.ts` | Shared scoring (`scoreCandidatesWith`, with an optional `budget`) and `rolloutV2Fast` |
 | `src/players/policies/rollout-v2.ts` | The seat rule for imagined play |
 | `src/players/tracking/` | `track(view, knowledge).sample(rng)` |
@@ -85,5 +92,6 @@ Format in `iterations/02-eval-head-to-head.md`.
 - `pnpm test:sim` (about 10 minutes; baseline before spec 22: 597 s wall; at the frozen budget: 595 s)
 
 ## Known gaps
-- Gate run not done (Iteration 5). Release-order note and seating test not written.
+- `plan-play-v3` is not seated (Iteration 6). Seating it must update the `plan-play-v1` pins in
+  `seat-strategy.test.ts` and `seating-gate.test.ts`.
 - NFR-2201 and NFR-2202 hold only on the reference machine.
