@@ -14,3 +14,16 @@ So that its error messages name `plan-play-v3` without editing v2's messages.
 The four literal `PLAY_POLICY_NAMES` assertions gained `plan-play-v3`, and the `eval-plays` test that
 used `plan-play-v3` as its unknown-policy example now uses `plan-play-v9`. No golden or determinism
 test changed.
+
+## D-005 (Iteration 2): the head-to-head baseline row times the same seat
+The baseline row's `decision ms` is the baseline policy at seat `i mod N` in the baseline arm, over
+decisions with at least two legal cards, so both rows of a block are comparable.
+
+## D-006 (Iteration 2): head-to-head prints no regime lines
+Split-play candidates get the FR-2211 columns only. The `ess:` line is kept for a `plan-play-v2`
+candidate (candidate seat only).
+
+## D-007 (Iteration 2): when workers are used
+`--workers 1` plays in the main thread in both modes (tuning and timing run without worker overhead).
+With `W > 1`, a pool of `min(W, tasks)` threads is created per block; one task is one game
+(whole table: one composite; head-to-head: both arms).
