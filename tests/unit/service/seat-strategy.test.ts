@@ -7,16 +7,19 @@ import { chainSeats } from './support/replay-fixtures';
 import { expectedSeated } from './support/seating-rule';
 import { makeService, playToEnd, storeHandmadeGame } from './support/service-fixtures';
 
-// FR-2043 / VC-2018: the outcome dictated by evaluation/gate.txt (not met => plan-play-v1 stays seated).
+// FR-2043 / VC-2018: split-play-v1 or a search policy, as evaluation/gate.txt of spec 20 dictates (not
+// met => search). Spec 22 BR-2206: the seated search policy is `plan-play-v3` (seating-gate-v3.test.ts).
 // Spec 21: the bid part is `tree-bid-v5-hybrid` (per-count models at 3 and 4 players, v3 at 5 and 6).
 const SEATED = expectedSeated(
   readFileSync(
     path.join(process.cwd(), 'specs/20-split-play-model-plan-artifacts/evaluation/gate.txt'),
     'utf8',
   ),
-).replace('tree-bid-v3+', 'tree-bid-v5-hybrid+');
+)
+  .replace('tree-bid-v3+', 'tree-bid-v5-hybrid+')
+  .replace('plan-play-v1', 'plan-play-v3');
 
-describe('VC-1555 createGame seats tree-bid-v5-hybrid+plan-play-v1 only in argentina-fidepo', () => {
+describe('VC-1555 createGame seats tree-bid-v5-hybrid+plan-play-v3 only in argentina-fidepo', () => {
   for (const presetId of PRESET_IDS) {
     it(`${presetId}: every AI seat is ${presetId === 'argentina-fidepo' ? SEATED : 'random'}`, async () => {
       const { service, state } = makeService();
@@ -34,8 +37,8 @@ describe('VC-1555 createGame seats tree-bid-v5-hybrid+plan-play-v1 only in argen
     });
   }
 
-  it('VC-2018: the seated strategy is the one the gate dictates (currently tree-bid-v5-hybrid+plan-play-v1)', () => {
-    expect(SEATED).toBe('tree-bid-v5-hybrid+plan-play-v1');
+  it('VC-2018: the seated strategy is the one the gate dictates (currently tree-bid-v5-hybrid+plan-play-v3)', () => {
+    expect(SEATED).toBe('tree-bid-v5-hybrid+plan-play-v3');
   });
 
   it('VC-2022: createGame never seats plan-play-v1-explore, for any preset or player count (service accepts 2-5 AIs)', async () => {
@@ -56,7 +59,7 @@ describe('VC-1555 createGame seats tree-bid-v5-hybrid+plan-play-v1 only in argen
     }
   });
 
-  it('the default preset (no rulesPreset) seats tree-bid-v5-hybrid+plan-play-v1', async () => {
+  it('the default preset (no rulesPreset) seats tree-bid-v5-hybrid+plan-play-v3', async () => {
     const { service, state } = makeService();
     const { gameId } = await service.createGame({ humanName: 'Ana', aiCount: 3 });
     const meta = await state.loadMeta(gameId);

@@ -11,7 +11,11 @@ import type { PresetId } from '@/src/domain/rules';
 import type { PlayerUpdate } from '@/src/domain/types';
 import type { GameService } from '@/src/service/game-service';
 import { MemoryObjectStore } from '@/src/storage/memory-store';
-import { firstLegalMoveId, makeService } from '../../unit/service/support/service-fixtures';
+import {
+  FAST_AI_STRATEGY,
+  firstLegalMoveId,
+  makeService,
+} from '../../unit/service/support/service-fixtures';
 import { RecordingStore } from '../../unit/state/support/store-wrappers';
 
 /** The origin of every test request. */
@@ -40,7 +44,8 @@ export interface Api {
 }
 
 /**
- * Handler deps for a test: `getService` returns `service` (default: `makeService` over `store`,
+ * Handler deps for a test: `getService` returns `service` (default: `makeService` over `store`
+ * with `FAST_AI_STRATEGY`,
  * itself defaulting to a `RecordingStore` around a fresh `MemoryObjectStore`), `getConfig` a
  * memory-driver config, `now` a fake clock advancing 1 ms per call, `log` a capturing sink.
  */
@@ -48,10 +53,10 @@ export function makeApi(opts: MakeApiOptions = {}): Api {
   const store = opts.store ?? new RecordingStore(new MemoryObjectStore());
   const service =
     opts.service ??
-    makeService(
-      store,
-      opts.defaultPreset === undefined ? {} : { defaultPresetId: opts.defaultPreset },
-    ).service;
+    makeService(store, {
+      aiStrategy: FAST_AI_STRATEGY,
+      ...(opts.defaultPreset === undefined ? {} : { defaultPresetId: opts.defaultPreset }),
+    }).service;
   const config = loadConfig({
     STORAGE_DRIVER: 'memory',
     LOG_LEVEL: opts.logLevel ?? 'info',

@@ -14,6 +14,7 @@ import { MemoryObjectStore } from '@/src/storage/memory-store';
 import { GAME_ID } from '../state/support/fixtures';
 import { GatedStore } from './support/gated-store';
 import {
+  FAST_AI_STRATEGY,
   firstLegalMoveId,
   makeService,
   playToEnd,
@@ -106,7 +107,7 @@ function oneHumanSeats(): SeatInfo[] {
 }
 
 async function playFullGame() {
-  const { service, state } = makeService();
+  const { service, state } = makeService(undefined, { aiStrategy: FAST_AI_STRATEGY });
   const created = await service.createGame({ humanName: 'Ana', aiCount: 3 });
   await remember(state, created.gameId, 0, created.seatToken);
   observe({ label: 'createGame', state, gameId: created.gameId, seat: 0, value: created }, true);
@@ -146,7 +147,7 @@ async function playFullGame() {
 }
 
 async function midGameRejections() {
-  const { service, state } = makeService();
+  const { service, state } = makeService(undefined, { aiStrategy: FAST_AI_STRATEGY });
   const created = await service.createGame({ humanName: 'Bea', aiCount: 4 });
   await remember(state, created.gameId, 0, created.seatToken);
   observe({ label: 'createGame 2', state, gameId: created.gameId, seat: 0, value: created }, true);

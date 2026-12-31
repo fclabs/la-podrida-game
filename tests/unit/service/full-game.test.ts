@@ -10,7 +10,7 @@ import { finalScoresKey } from '@/src/state/keys';
 import type { Commit } from '@/src/state/schemas';
 import { MemoryObjectStore } from '@/src/storage/memory-store';
 import { RecordingStore } from '../state/support/store-wrappers';
-import { makeService, playToEnd, storedEvents } from './support/service-fixtures';
+import { FAST_AI_STRATEGY, makeService, playToEnd, storedEvents } from './support/service-fixtures';
 
 interface PlayedGame {
   state: GameStateManager;
@@ -21,7 +21,7 @@ interface PlayedGame {
 
 /** An argentina-fidepo game with 3 AIs played to game-over; every stored commit 0…tip. */
 async function playedGame(): Promise<PlayedGame> {
-  const { service, state } = makeService();
+  const { service, state } = makeService(undefined, { aiStrategy: FAST_AI_STRATEGY });
   const created = await service.createGame({
     rulesPreset: 'argentina-fidepo',
     humanName: 'Ana',
@@ -78,6 +78,20 @@ describe('VC-714: a full argentina-fidepo game with 3 AIs played through submitM
   });
 });
 
+describe('spec 22: a new default game with plan-play-v3', () => {
+  it('seats plan-play-v3 on every AI seat and plays to game-over', async () => {
+    const { service, state } = makeService();
+    const created = await service.createGame({ humanName: 'Ana', aiCount: 5 });
+    const meta = await state.loadMeta(created.gameId);
+    expect(meta.presetId).toBe('argentina-fidepo');
+    expect(meta.seats.filter((s) => s.kind === 'ai').map((s) => s.strategy)).toEqual(
+      Array(5).fill('tree-bid-v5-hybrid+plan-play-v3'),
+    );
+    const responses = await playToEnd(service, created);
+    expect(responses.at(-1)?.view.phase).toBe('game-over');
+  }, 180_000);
+});
+
 describe('VC-715: final scores are written when the game ends', () => {
   it('readFinalScores returns the terminal commit’s version and ranking', async () => {
     const terminal = game.commits[game.commits.length - 1];
@@ -95,7 +109,7 @@ describe('VC-715: final scores are written when the game ends', () => {
           ? Promise.reject(new Error('final.json put failed'))
           : inner.put(key, body, opts),
     });
-    const { service, state } = makeService(failing);
+    const { service, state } = makeService(failing, { aiStrategy: FAST_AI_STRATEGY });
     const created = await service.createGame({ humanName: 'Ana', aiCount: 3 });
     const responses = await playToEnd(service, created);
     const last = responses[responses.length - 1];

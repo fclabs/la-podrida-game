@@ -22,6 +22,7 @@ import { putJson } from '@/src/storage/object-store';
 import { GAME_ID } from '../state/support/fixtures';
 import type { RecordingStore } from '../state/support/store-wrappers';
 import {
+  FAST_AI_STRATEGY,
   firstLegalMoveId,
   makeService,
   playToEnd,
@@ -45,7 +46,7 @@ function commitPuts(store: RecordingStore) {
 
 /** A created game over a recording memory store, with the call log reset. */
 async function createdGame() {
-  const ctx = makeService();
+  const ctx = makeService<RecordingStore>(undefined, { aiStrategy: FAST_AI_STRATEGY });
   const created = await ctx.service.createGame({ humanName: 'Ana', aiCount: 3 });
   ctx.store.reset();
   return { ...ctx, created };

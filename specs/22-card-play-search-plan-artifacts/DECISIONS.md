@@ -57,3 +57,13 @@ does not print (VC-2218). Wall time and load are in `iterations/05-gate.md`.
 `seatingViolationsV3` allows `plan-play-v3` only under
 `gate: met (FR-2213) [bid: tree-bid-v5-hybrid]`; a `met` line of another gate or bid does not count.
 NFR-2201/2202 are not parsed by the test (their evidence is the tuning files).
+
+## D-014 (Iteration 6): whole-game tests inject the previously seated strategy
+`FAST_AI_STRATEGY = 'tree-bid-v5-hybrid+plan-play-v1'` (test fixtures) rather than longer timeouts:
+those tests keep their earlier behaviour and speed. `makeApi` and `inProcessApi` inject it for all
+their users. One test plays the real default to game over (ledger R-011).
+
+## D-015 (Iteration 6): the spec 20 assertions swap only the search policy
+They still derive the expected name from the spec 20 gate (`expectedSeated`), then replace
+`plan-play-v1` with `plan-play-v3`, so seating `split-play-v1` still needs that gate. The pure rule in
+`support/seating-rule.ts` is unchanged.

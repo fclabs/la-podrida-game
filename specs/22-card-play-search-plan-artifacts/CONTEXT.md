@@ -1,20 +1,20 @@
 # Context: spec 22 (`plan-play-v3`)
 
-## Current state (after Iteration 5, end of release 1)
-- `plan-play-v3` is registered and playable as `<bid>+plan-play-v3`. It is seated nowhere.
-- **Invariant: the budget is frozen at `ROLLOUT_WORK_V3 = 320_000`** (the largest candidate; D-010).
-  Do not change the constant, the policy's choices or the golden fixture. After release a different
-  value is a new policy name.
+## Current state (after Iteration 6, seating)
+- **`plan-play-v3` is seated**: new `argentina-fidepo` games give every AI seat
+  `tree-bid-v5-hybrid+plan-play-v3`. Other presets seat `random`. Stored games keep the strategy
+  names in their meta.
+- **Invariant: the budget is frozen at `ROLLOUT_WORK_V3 = 320_000`** (D-010). Do not change the
+  constant, the policy's choices or the golden fixture. A different value is a new policy name.
 - At the frozen value: decision p95 50.9 / 49.3 / 51.2 / 54.3 ms (3..6 players, limit 100); human
   move p95 249.6 ms (limit 500), max 622.5 ms.
-- `pnpm eval-plays` has a head-to-head mode and parallel workers.
-- `scripts/measure-move-time.ts` measures the human move time (NFR-2202). `GameService` takes an
-  optional `aiStrategy`; the default seating is unchanged.
 - **Gate run done, once: `gate: met (FR-2213)`** (`evaluation/gate.txt`, prefix `gate-h2h-v3`). Never
   rerun or edit it. Tuning evidence is in `evaluation/` too.
-- `docs/deployment.md` §5 states the release order. No other `docs/` change yet (Iteration 7).
-- Next: release 1 pull request. Iteration 6 (seating) starts only after the user confirms release 1
-  is merged and deployed (BR-2207).
+- `pnpm eval-plays` has a head-to-head mode and parallel workers; `scripts/measure-move-time.ts`
+  measures the human move time (NFR-2202).
+- `docs/deployment.md` §5 states the release order. Other docs still name `plan-play-v1` as the
+  seated policy (`src/players/README.md`, `docs/card-play-model.md`, `docs/bid-model.md`,
+  `docs/development.md`, `docs/architecture.md`): Iteration 7.
 
 ## File map
 | Path | Content |
@@ -26,7 +26,9 @@
 | `<artifacts>/evaluation/tune-h2h-<W>.txt`, `move-time-<W>.txt` | Tuning evidence (VC-2217) |
 | `<artifacts>/evaluation/gate.txt` | The gate run, verbatim (VC-2218) |
 | `tests/unit/service/seating-gate-v3.test.ts`, `support/seating-rule-v3.ts` | VC-2219: seating v3 requires `gate: met` |
-| `tests/unit/service/seating-gate.test.ts`, `support/seating-rule.ts` | Spec 20 rule; still pins the play part `plan-play-v1` |
+| `tests/unit/service/seating-gate.test.ts`, `support/seating-rule.ts` | Spec 20 rule (split-play only if its gate is met); the search play part is `plan-play-v3` |
+| `tests/unit/service/full-game.test.ts` | Includes a real default game (5 AIs on v3) played to game over |
+| `tests/unit/service/support/service-fixtures.ts` | `makeService`, `FAST_AI_STRATEGY` for tests that play whole games |
 | `src/players/policies/plan-play-v2.ts` | Shared scoring (`scoreCandidatesWith`, with an optional `budget`) and `rolloutV2Fast` |
 | `src/players/policies/rollout-v2.ts` | The seat rule for imagined play |
 | `src/players/tracking/` | `track(view, knowledge).sample(rng)` |
@@ -57,7 +59,7 @@
 
 `game-service.ts`:
 - `GameServiceDeps.aiStrategy?: string`: composite of `argentina-fidepo` AI seats (default
-  `tree-bid-v5-hybrid+plan-play-v1`); other presets seat `random`. The service factory does not set it.
+  `tree-bid-v5-hybrid+plan-play-v3`); other presets seat `random`. The service factory does not set it.
 
 ## Move time
 ```
@@ -82,6 +84,10 @@ Format in `iterations/02-eval-head-to-head.md`.
   (`eval-plays.test.ts` uses `plan-play-v9`).
 - `compositeStrategies` (sim harness) does not include v3 (cost, NFR-2204).
 - `specs/` is excluded from prettier.
+- A test that plays a whole `argentina-fidepo` game and does not care about the strategy injects
+  `FAST_AI_STRATEGY` (v3 costs seconds per game, over the 5 s default timeout). `makeApi` and
+  `inProcessApi` inject it always, so tests built on them never see the seated strategy; assert
+  seating through `makeService` without an override.
 
 ## Commands (prefix `source ~/.nvm/nvm.sh && nvm use 24 >/dev/null &&`)
 - `pnpm typecheck && pnpm lint && pnpm test`
@@ -92,6 +98,7 @@ Format in `iterations/02-eval-head-to-head.md`.
 - `pnpm test:sim` (about 10 minutes; baseline before spec 22: 597 s wall; at the frozen budget: 595 s)
 
 ## Known gaps
-- `plan-play-v3` is not seated (Iteration 6). Seating it must update the `plan-play-v1` pins in
-  `seat-strategy.test.ts` and `seating-gate.test.ts`.
+- Documentation (Iteration 7) is not written yet beyond `docs/deployment.md` §5.
 - NFR-2201 and NFR-2202 hold only on the reference machine.
+- A local untracked `.vercel/` directory makes `pnpm lint` (prettier) fail in that checkout; it is
+  not ignored by `.gitignore` or `.prettierignore`.
