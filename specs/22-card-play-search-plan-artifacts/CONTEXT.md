@@ -1,20 +1,19 @@
 # Context: spec 22 (`plan-play-v3`)
 
-## Current state (after Iteration 6, seating)
+## Current state (after Iteration 7, documentation: the plan is complete)
 - **`plan-play-v3` is seated**: new `argentina-fidepo` games give every AI seat
   `tree-bid-v5-hybrid+plan-play-v3`. Other presets seat `random`. Stored games keep the strategy
-  names in their meta.
+  names in their meta. Release 1 (registering) is merged and deployed; release 2 (seating and docs)
+  is on branch `fedecasta-ai/seat-plan-play-v3`, not pushed and with no pull request.
 - **Invariant: the budget is frozen at `ROLLOUT_WORK_V3 = 320_000`** (D-010). Do not change the
   constant, the policy's choices or the golden fixture. A different value is a new policy name.
 - At the frozen value: decision p95 50.9 / 49.3 / 51.2 / 54.3 ms (3..6 players, limit 100); human
   move p95 249.6 ms (limit 500), max 622.5 ms.
 - **Gate run done, once: `gate: met (FR-2213)`** (`evaluation/gate.txt`, prefix `gate-h2h-v3`). Never
   rerun or edit it. Tuning evidence is in `evaluation/` too.
-- `pnpm eval-plays` has a head-to-head mode and parallel workers; `scripts/measure-move-time.ts`
-  measures the human move time (NFR-2202).
-- `docs/deployment.md` §5 states the release order. Other docs still name `plan-play-v1` as the
-  seated policy (`src/players/README.md`, `docs/card-play-model.md`, `docs/bid-model.md`,
-  `docs/development.md`, `docs/architecture.md`): Iteration 7.
+- Documentation is written: `docs/card-play-model.md` is the main text; `development.md`,
+  `architecture.md`, `deployment.md`, `bid-model.md`, `design.md`, `implementation.md`, `README.md`
+  and `src/players/README.md` describe the shipped state.
 
 ## File map
 | Path | Content |
@@ -98,7 +97,8 @@ Format in `iterations/02-eval-head-to-head.md`.
 - `pnpm test:sim` (about 10 minutes; baseline before spec 22: 597 s wall; at the frozen budget: 595 s)
 
 ## Known gaps
-- Documentation (Iteration 7) is not written yet beyond `docs/deployment.md` §5.
 - NFR-2201 and NFR-2202 hold only on the reference machine.
+- No bid model has been retrained on `plan-play-v3` play.
+- `pnpm bench-moves` has not been run against a deployment with v3 (it needs an https URL).
 - A local untracked `.vercel/` directory makes `pnpm lint` (prettier) fail in that checkout; it is
   not ignored by `.gitignore` or `.prettierignore`.

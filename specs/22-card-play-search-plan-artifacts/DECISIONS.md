@@ -67,3 +67,8 @@ their users. One test plays the real default to game over (ledger R-011).
 They still derive the expected name from the spec 20 gate (`expectedSeated`), then replace
 `plan-play-v1` with `plan-play-v3`, so seating `split-play-v1` still needs that gate. The pure rule in
 `support/seating-rule.ts` is unchanged.
+
+## D-016 (Iteration 7): documents outside the planned list were corrected too
+`docs/bid-model.md`, `docs/design.md` and `docs/implementation.md` also stated an old seated
+strategy, so they were updated with the listed files. Historical results in them keep the composite
+that was measured, worded as past.

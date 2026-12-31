@@ -4,9 +4,9 @@
 
 ## 1. What the AI does
 
-The first AI strategy, `random`, picks a uniformly random legal move, bids included. It makes its bid in about 15 % of the hands. The default game now seats a better opponent: **`tree-bid-v1`**, a strategy that decides its bid with a small decision tree and plays its cards with a hand-written rule.
+The first AI strategy, `random`, picks a uniformly random legal move, bids included. It makes its bid in about 15 % of the hands. The first learned opponent is **`tree-bid-v1`**, a strategy that decides its bid with a small decision tree and plays its cards with a hand-written rule; §1.1 to §3 describe it, and the later models that the default game seats are in §8 and §10.
 
-New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v5-hybrid+plan-play-v1` (§10; 3 and 4 players use per-count models, 5 and 6 use v3, so v3 is still the bid there): the v3 bid-value model (§8, an offspring of this tree and of the v2 model of §7) with the card-play policy of [`card-play-model.md`](./card-play-model.md). A later bid model, `tree-bid-v4` (§9), is registered but not seated because it did not beat `tree-bid-v3` in the paired evaluation. The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
+New games in the `argentina-fidepo` preset (the default) seat their AI players with `tree-bid-v5-hybrid+plan-play-v3` (§10; 3 and 4 players use per-count models, 5 and 6 use v3, so v3 is still the bid there): the v3 bid-value model (§8, an offspring of this tree and of the v2 model of §7) and its per-count successors, with the card-play policy of [`card-play-model.md`](./card-play-model.md). A later bid model, `tree-bid-v4` (§9), is registered but not seated because it did not beat `tree-bid-v3` in the paired evaluation. The other presets (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the model was trained and measured only on that preset's hand plan and on the 52-card French deck. A game that is already stored keeps the strategy names in its seats, so old games with `random` still load and play. `pnpm simulate` plays `random` on every seat unless you pass `--strategy`.
 
 ### 1.1 How a bid is chosen
 
@@ -40,7 +40,7 @@ The exact definitions live in code, in two places that must agree: `src/players/
 
 `tree-bid-v1` plays its cards as the heuristic strategy does when it plays "to its bid" (§2.1): it tries to win tricks while it has taken fewer than it bid, and to lose them once it has taken as many. Card play is not learned.
 
-Seats in new `argentina-fidepo` games no longer play their cards this way: they use the card-play policy `plan-play-v1`, which counts the cards played and plans by simulation, and keep the `tree-bid-v1` bid. The composite seated today is `tree-bid-v3+plan-play-v1` (it was `tree-bid-v1+plan-play-v1` in the first gate evaluation). The plain `tree-bid-v1` strategy keeps the play rule above and is what stored games with that name use. See [`card-play-model.md`](./card-play-model.md).
+Seats in new `argentina-fidepo` games no longer bid or play this way: the composite seated today is `tree-bid-v5-hybrid+plan-play-v3` (§10), whose card play counts the cards played and plans by simulation. The plain `tree-bid-v1` strategy keeps the play rule above and is what stored games with that name use. See [`card-play-model.md`](./card-play-model.md).
 
 ## 2. Where the model came from
 
@@ -221,7 +221,7 @@ The model file holds the tree (arrays indexed by node, as in scikit-learn: for a
 
 - **Trained on `natural` play.** The data shows the tricks a seat takes when it tries to win every trick. The AI plays to its bid, so the model slightly over-predicts. The calibration offsets only correct rounding and regression to the mean _inside_ the `natural` data; they cannot correct this shift. The head-to-head evaluation (§3.2) is the only real check on it.
 - **One preset, one deck.** Trained and measured only on `argentina-fidepo` with the French 52-card deck. Other presets keep `random`; a Spanish-deck card throws `UnsupportedDeckError`.
-- **Card play is not learned.** Only the bid is learned (a learned card-play policy, `split-play-v1`, was built and not seated; see [`card-play-model.md`](./card-play-model.md) §9). The plain `tree-bid-v1` play rule does not count cards or remember who is void; composites with `plan-play-v1` such as `tree-bid-v3+plan-play-v1` do (see [`card-play-model.md`](./card-play-model.md)).
+- **Card play is not learned.** Only the bid is learned (a learned card-play policy, `split-play-v1`, was built and not seated; see [`card-play-model.md`](./card-play-model.md) §9). The plain `tree-bid-v1` play rule does not count cards or remember who is void; composites with a rollout policy such as `tree-bid-v5-hybrid+plan-play-v3` do (see [`card-play-model.md`](./card-play-model.md)).
 - **One tree.** No exploration, no retraining on the model's own games, no boosted trees or neural networks. Those are later steps. About 80 % of the generated `natural` rows were not used by the first training.
 - **The three-player dataset is below the intended band.** 29.8 % of 3-player bids were made by `baseline-v1`, just under the 30 % target; it is stable across runs and did not stop the work.
 - **Numbers depend on the machine.** All timings come from one 10-core laptop, partly loaded by other work.
@@ -244,7 +244,7 @@ The model file holds the tree (arrays indexed by node, as in scikit-learn: for a
 
 ## 7. The v2 bid-value model (`tree-bid-v2`)
 
-`tree-bid-v2` was the bid model of `argentina-fidepo` before the card-play work; the seated bid is now `tree-bid-v3` (§8), which reuses its model and feature set. `tree-bid-v1` and `tree-bid-v2` stay registered and unchanged, because stored games name the strategy that played them.
+`tree-bid-v2` was the bid model of `argentina-fidepo` before the card-play work; the seated bid is now `tree-bid-v5-hybrid` (§10), built on `tree-bid-v3` (§8), which reuses v2's feature set. `tree-bid-v1` and `tree-bid-v2` stay registered and unchanged, because stored games name the strategy that played them.
 
 ### 7.1 What changed
 
@@ -291,7 +291,7 @@ Retrain on data generated by v2 itself with exploration (another round), tune th
 
 ## 8. The v3 bid-value model (`tree-bid-v3`)
 
-`tree-bid-v3` is the bid of the default AI of `argentina-fidepo`, seated as the composite `tree-bid-v3+plan-play-v1`. It is the same boosted Q model and feature set as `tree-bid-v2` (`src/players/models/bid-q-v3.json`, fixture `tests/fixtures/bid-q-v3-predictions.json`), retrained on data in which every seat plays the way the shipped AI plays. `tree-bid-v1` and `tree-bid-v2` stay registered and unchanged, and stored games keep their strategy names.
+`tree-bid-v3` is part of the default bid of `argentina-fidepo`: `tree-bid-v5-hybrid` (§10) uses it at 5 and 6 players. It is the same boosted Q model and feature set as `tree-bid-v2` (`src/players/models/bid-q-v3.json`, fixture `tests/fixtures/bid-q-v3-predictions.json`), retrained on data in which every seat plays cards with `plan-play-v1`. `tree-bid-v1` and `tree-bid-v2` stay registered and unchanged, and stored games keep their strategy names.
 
 ### 8.1 Why
 
@@ -319,7 +319,7 @@ The data generator accepts composite names in `--strategies` here because the co
 
 ### 8.3 Registration
 
-Add `bid-q-v3.json` and register `createQBidStrategy(parseBidQModel(<the JSON>), 'tree-bid-v3')` in `src/players/registry.ts`; add the pair to the model fixture tests and the new names to the `STRATEGY_NAMES` assertion in `tests/unit/players/registry.test.ts`; seat `tree-bid-v3+plan-play-v1` in `GameService.createGame` (and update `tests/unit/service/seat-strategy.test.ts`).
+Add `bid-q-v3.json` and register `createQBidStrategy(parseBidQModel(<the JSON>), 'tree-bid-v3')` in `src/players/registry.ts`; add the pair to the model fixture tests and the new names to the `STRATEGY_NAMES` assertion in `tests/unit/players/registry.test.ts`; seat it in `GameService.createGame`, at the time as `tree-bid-v3+plan-play-v1`, and update `tests/unit/service/seat-strategy.test.ts`.
 
 ### 8.4 Gate result
 
@@ -327,7 +327,7 @@ Add `bid-q-v3.json` and register `createQBidStrategy(parseBidQModel(<the JSON>),
 
 ## 9. The v4 bid-value model (`tree-bid-v4`): built, evaluated, not seated
 
-`tree-bid-v4` is a two-head successor to `tree-bid-v3`, trained on a second round of self-play data. It was built completely (data, training, export, registration, paired evaluation) and **it did not pass the evaluation that decides seating**: against `tree-bid-v3` with the same card play, no player count showed a points improvement distinguishable from zero. `argentina-fidepo` therefore still seats `tree-bid-v3+plan-play-v1`. `tree-bid-v4` stays registered (as the plain name and as `tree-bid-v4+plan-play-v1`) so that it can be evaluated again or used as a starting point, and its files, tests and pipeline commands are kept. This section records what was tried and why, how to reproduce it, and what was measured.
+`tree-bid-v4` is a two-head successor to `tree-bid-v3`, trained on a second round of self-play data. It was built completely (data, training, export, registration, paired evaluation) and **it did not pass the evaluation that decides seating**: against `tree-bid-v3` with the same card play, no player count showed a points improvement distinguishable from zero. `argentina-fidepo` therefore kept `tree-bid-v3` (at the time seated as `tree-bid-v3+plan-play-v1`). `tree-bid-v4` stays registered (as the plain name and as `tree-bid-v4+plan-play-v1`) so that it can be evaluated again or used as a starting point, and its files, tests and pipeline commands are kept. This section records what was tried and why, how to reproduce it, and what was measured.
 
 ### 9.1 Intent: what was meant to improve
 
@@ -433,7 +433,7 @@ Reading it: of the 0.077 gain over `tree-bid-v3`, about 0.052 appears already in
 
 ### 9.7 Outcome
 
-- **The evaluation that decides seating was not met.** `argentina-fidepo` keeps `tree-bid-v3+plan-play-v1`. This works this way because seating is a code change made only after the paired evaluation shows an improvement (lower end of the interval above 0 at every player count), not because a model scores better offline.
+- **The evaluation that decides seating was not met.** `argentina-fidepo` kept `tree-bid-v3+plan-play-v1` (today's seating is in §10.4). This works this way because seating is a code change made only after the paired evaluation shows an improvement (lower end of the interval above 0 at every player count), not because a model scores better offline.
 - **`tree-bid-v4` is registered, not seated.** It can be named in `pnpm simulate --strategy tree-bid-v4+plan-play-v1`, in `eval-bids-q` and in generator runs. New games and stored games are not affected; `tree-bid-v1`, `tree-bid-v2` and `tree-bid-v3`, their model files and the stored-game strategy names are unchanged.
 - **Not a regression either.** The evaluation found no difference, positive or negative, that the sample can resolve. 2,000 games per count give intervals of about ±0.7 to ±1.7 points; an improvement smaller than that would not be detected.
 
@@ -490,7 +490,8 @@ The hybrid was chosen after seeing that run, so it was confirmed on fresh seeds:
 
 ### 10.4 Outcome and limits
 
-- **Seated.** `GameService.createGame` seats `tree-bid-v5-hybrid+plan-play-v1` in `argentina-fidepo`. Stored games keep their strategy names.
+- **Seated.** `GameService.createGame` seats `tree-bid-v5-hybrid` as the bid of `argentina-fidepo`, today in the composite `tree-bid-v5-hybrid+plan-play-v3`. Stored games keep their strategy names.
+- **Trained on older card play.** The models of the hybrid learned from `plan-play-v1` play (v3 and v5 both), while the cards are now played by `plan-play-v3`, which may make more than the bids assume. The card-play evaluation that seated `plan-play-v3` ran with these bids ([`card-play-model.md`](./card-play-model.md) §4.5); no bid model has been retrained on `plan-play-v3` play.
 - **Gain is small at 4 players** (lower end +0.1) and absent at 5 and 6, where v5 was not better than v3 with this data size. More data and larger trees were not tried (offline, 800 x 63 gained another 0.01 to 0.02).
 - **Bundle size.** The bundled models now total about 13.7 MB, above the 10,000,000-byte total that spec 20 NFR-2002 set; no test enforces it. `tree-bid-v5` keeps the 5p and 6p files bundled although the hybrid does not use them.
-- **Self-play evidence only**, as in §9.8. `tree-bid-v5` is only valid with `plan-play-v1`, the policy its data was played with.
+- **Self-play evidence only**, as in §9.8. `tree-bid-v5` was trained for `plan-play-v1`, the policy its data was played with.
