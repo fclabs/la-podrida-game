@@ -21,6 +21,12 @@ import { RecordingStore } from '../../state/support/store-wrappers';
 /** The fixed clock of every service test. */
 export const FIXED_NOW = new Date('2026-11-23T14:05:00.000Z');
 
+/**
+ * A cheap AI composite (the one seated before spec 22) for tests that play whole `argentina-fidepo`
+ * games and do not care which strategy is seated: `plan-play-v3` takes seconds per game.
+ */
+export const FAST_AI_STRATEGY = 'tree-bid-v5-hybrid+plan-play-v1';
+
 /** The deps a test may override (everything except `state`). */
 export type ServiceOverrides = Partial<Omit<GameServiceDeps, 'state'>>;
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESET_IDS, getPreset } from '@/src/domain/presets';
 import { makeService, type ServiceOverrides } from './support/service-fixtures';
 
-const SEATED = 'tree-bid-v5-hybrid+plan-play-v1';
+const SEATED = 'tree-bid-v5-hybrid+plan-play-v3';
 const INJECTED = 'tree-bid-v5-hybrid+to-bid-v1';
 
 async function aiStrategies(presetId: string, overrides: ServiceOverrides) {
@@ -23,7 +23,7 @@ describe('GameServiceDeps.aiStrategy', () => {
   for (const presetId of PRESET_IDS) {
     const fidepo = presetId === 'argentina-fidepo';
 
-    it(`${presetId}: without it, seating is unchanged`, async () => {
+    it(`${presetId}: without it, the seated strategy`, async () => {
       for (const strategy of await aiStrategies(presetId, {})) {
         expect(strategy).toBe(fidepo ? SEATED : 'random');
       }

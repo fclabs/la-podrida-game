@@ -114,10 +114,12 @@ Record the JSON lines in `architecture.md` §11 when you have them.
 
 **Rollback limit (card-play model).** `HandStateSchema` is a strict object and every hand records its completed tricks in the optional `HandState.playedTricks`. A build from before that field was introduced cannot parse a stored game that contains it, so rolling back across that release makes every game that completed a trick since the deploy unreadable (the games are not deleted; they load again once a build that knows the field is live). Rolling back to a build that already has `playedTricks` is safe.
 
-**Release order (`plan-play-v3`).** Every AI seat stores the name of its strategy with the game, and a build without `plan-play-v3` cannot play a stored game that names it. The policy therefore ships in two releases:
+**Release order (`plan-play-v3`).** Every AI seat stores the name of its strategy with the game, and a build without `plan-play-v3` cannot play a stored game that names it. The policy was therefore shipped in two releases, and a later policy should be too:
 
 1. **First release:** the build registers `plan-play-v3` and seats no game with it. Rolling back from it is safe.
-2. **A later release,** only if the policy is to be seated, and deployed only after the first one: it seats `plan-play-v3`. Rolling back from it to the first release is safe, because that build can play the stored games. Do not roll back further while such games are in the volume.
+2. **Second release,** deployed only after the first one: new `argentina-fidepo` games seat `plan-play-v3`. Rolling back from it to the first release is safe, because that build can play the stored games (new games go back to `plan-play-v1`). Do not roll back further than the first release while games that name `plan-play-v3` are in the volume.
+
+**Server load.** The AI's card search runs on the server's single thread: about 50 ms per card at p95, and about 250 ms at p95 (more than 600 ms at worst) for one human move in a 6-player game, measured on a 10-core Apple M1 Max ([`card-play-model.md`](./card-play-model.md) §4.6). A slower server takes proportionally longer, and concurrent games wait for each other. Check with `pnpm bench-moves` after deploying (§4).
 
 - **Backup:** the volume holds every game, including its secret seed and every hand, as plain files. Back it up (snapshot the volume or copy the folder, preferably while the container is stopped) and restrict access to the volume and to its backups. Restoring is copying the folder back to the volume before starting the container.
 
@@ -130,4 +132,5 @@ Record the JSON lines in `architecture.md` §11 when you have them.
 | Every API call answers 500 | Invalid environment (the log has a `ConfigError` line listing each variable), or `/data` is not writable by the `node` user. |
 | Cleanup route answers 401 | `CRON_SECRET` is unset in the container, or the manual call sends another value. |
 | Page loads but assets or API calls 404 | The proxy path does not match the `NEXT_PUBLIC_BASE_PATH` the image was built with (`/la-podrida` for the published image). |
+| Moves take noticeably long, mostly with many players or several games at once | The AI search is CPU bound and runs one move at a time (§5). Give the container a faster core; more cores do not help a single process. |
 | Games vanish after a restart | `/data` is not a volume, so the data lived in the container's writable layer. |

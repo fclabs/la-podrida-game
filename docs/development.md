@@ -51,6 +51,7 @@ scripts/simulate.ts     Command-line simulator (`pnpm simulate`)
 scripts/generate-data.ts  Self-play data generator (`pnpm generate-data`); modules in scripts/datagen/ (§19)
 scripts/eval-bids.ts    Bid model evaluation (`pnpm eval-bids`, §22); scripts/make-bid-fixtures.ts writes the feature fixture
 scripts/eval-plays.ts   Card-play policy evaluation (`pnpm eval-plays`, §12.9)
+scripts/measure-move-time.ts  Time of a human move with the seated AI (§12.10)
 ml/bid-model/           Python project that trains the bid model offline (§22); the app never runs it
 tools/eslint-rules/     Local ESLint rule that enforces the layer boundaries
 docs/                   Design docs (this guide included); bid-model.md explains the bid AI
@@ -680,10 +681,11 @@ Import from each module directly (`import { runAiLoop } from '@/src/service/ai-l
 | `@/src/players/features/bid-features`, `@/src/players/models/bid-tree-model` | `bidFeatures`, `FEATURES_VERSION`, `parseBidTreeModel`, `walkTree` | The 29 bid features and the model loader. `bid-tree-v1.json` is the committed model. |
 | `@/src/players/strategies/random` | `randomStrategy` | Name `'random'`; one draw `rng.int(0, moves.length − 1)` over all legal moves. Never reads the view. |
 | `@/src/players/policies/to-bid`, `@/src/players/policies/plan-play` | `toBidPolicy` (`to-bid-v1`), `chooseToBidCard`, `cardStrength`; `planPlayPolicy` (`plan-play-v1`), `ROLLOUT_WORK`, `rolloutBudget`, `scoreCandidates` | The card-play policies (`PlayPolicy`): the play-to-the-bid rule and the rollout planner ([`card-play-model.md`](./card-play-model.md)). |
+| `@/src/players/policies/plan-play-v2`, `@/src/players/policies/plan-play-v3`, `@/src/players/policies/rollout-v2` | `planPlayV2Policy`, `createPlanPlayV2Policy`; `planPlayV3Policy`, `ROLLOUT_WORK_V3` (320,000, frozen), `rolloutBudgetV3`, `scoreCandidates`; `chooseRolloutV2Card` | `plan-play-v2` (registered, not seated) and the seated `plan-play-v3`, which shares v2's scoring loop without the weighting; `rollout-v2` is the rule of the imagined seats ([`card-play-model.md`](./card-play-model.md) §3.7). |
 | `@/src/players/policies/plan-play-explore` | `createPlanPlayExplorePolicy`, `EXPLORE_PLAY_PERCENT` (10) | `plan-play-v1-explore`: `plan-play-v1`, except that one decision in ten with at least two legal cards plays a uniform random legal card. Training-data generator only; never seated ([`card-play-model.md`](./card-play-model.md) §9.2). |
 | `@/src/players/policies/split-play`, `@/src/players/models/play-model`, `@/src/players/features/play-features` | `createSplitPlayPolicy`, `createSinglePlayPolicy`; `parsePlayModel`, `predictPlay`, `PlayModelError`; `playFeatures`, `PLAY_FEATURE_NAMES` (29), `PlayInput`, `playInputFromView` | The learned card-play policies `split-play-v1` and `single-play-v1`, their model loader (validates structure like `parseBidQModel`) and the per-card features shared with the Python side (§23, [`card-play-model.md`](./card-play-model.md) §9). Registered, not seated. |
-| `@/src/players/tracking` | `track`, `sampleDeal`, types `Tracker`, `Deal` | Card tracker and consistent-deal sampler used by `plan-play-v1`. |
-| `@/src/players/registry` | `STRATEGY_NAMES`, `PLAY_POLICY_NAMES`, `UnknownStrategyError`, `getStrategy(name)`, `getPlayPolicy(name)`, `createPlayers(seats)` | Strategy lookup by name (`STRATEGY_NAMES` is `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; `PLAY_POLICY_NAMES` is `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`; `undefined` or `''` → `randomStrategy`; `<bid>+<play>` such as `tree-bid-v1+plan-play-v1` → a composite named by that string, cached per name; unknown or malformed → `UnknownStrategyError`, message `Unknown AI strategy "<name>" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1, tree-bid-v1-explore, tree-bid-v2, tree-bid-v2-explore, tree-bid-v3, tree-bid-v3-explore, tree-bid-v4)`), and one `Player` per seat of a game. |
+| `@/src/players/tracking` | `track`, `sampleDeal`, types `Tracker`, `Deal` | Card tracker and consistent-deal sampler used by the rollout policies. |
+| `@/src/players/registry` | `STRATEGY_NAMES`, `PLAY_POLICY_NAMES`, `UnknownStrategyError`, `getStrategy(name)`, `getPlayPolicy(name)`, `createPlayers(seats)` | Strategy lookup by name (`STRATEGY_NAMES` is `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`, `tree-bid-v5`, `tree-bid-v5-hybrid`; `PLAY_POLICY_NAMES` is `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v3`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`; `undefined` or `''` → `randomStrategy`; `<bid>+<play>` such as `tree-bid-v1+plan-play-v1` → a composite named by that string, cached per name; unknown or malformed → `UnknownStrategyError`, message `Unknown AI strategy "<name>" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1, tree-bid-v1-explore, tree-bid-v2, tree-bid-v2-explore, tree-bid-v3, tree-bid-v3-explore, tree-bid-v4, tree-bid-v5, tree-bid-v5-hybrid)`), and one `Player` per seat of a game. |
 | `@/src/service/player-view` | `buildPlayerView(state, seat \| 'spectator')` | The only builder of a `PlayerView`: table view + `scoreboard`, plus `finalRanking` only at game over. |
 | `@/src/service/ai-loop` | `runAiLoop(state, players, options?)`, `AiLoopLimitError`, types `AiLoopOptions`, `AiLoopResult` | Plays turns until a human must act or the game ends. |
 | `scripts/simulate.ts` | – (a script) | `pnpm simulate`: plays a batch of all-AI games and prints a summary (§12.4). |
@@ -824,20 +826,20 @@ simulate: --games must be a positive integer, got "2.5"
 simulate: --seed must not be empty
 simulate: Unknown option '--bogus'
 simulate: Option '--games <value>' argument missing
-simulate: Unknown AI strategy "nope" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1)
+simulate: Unknown AI strategy "nope" (known: random, baseline-v1, baseline-v1-tobid, tree-bid-v1, tree-bid-v1-explore, tree-bid-v2, tree-bid-v2-explore, tree-bid-v3, tree-bid-v3-explore, tree-bid-v4, tree-bid-v5, tree-bid-v5-hybrid)
 ```
 
 A game that throws (for example `AiLoopLimitError`) or stops before game over prints `simulate: game <prefix>-<i> failed: <message>` to stderr, nothing to stdout, and exits 1.
 
 **Clean output.** `pnpm simulate …` also prints pnpm's own lines (the `> la-podrida-game@0.0.0 simulate …` banner, an "Unsupported engine" warning on other Node versions and, on failure, `ELIFECYCLE …`) to stdout; the script itself writes nothing there on error. Use `pnpm --silent simulate …` (or `pnpm exec tsx scripts/simulate.ts …`) when you pipe, diff or check the output.
 
-**Rollout strategies are slower.** `--strategy tree-bid-v1+plan-play-v1` takes about 0.8 s per 3-player game (5 games: about 4 s) against about 0.1 s for `random`; the 5-player, 1,000-game run takes about 5.4 times as long as with `tree-bid-v1` ([`card-play-model.md`](./card-play-model.md) §3.6).
+**Rollout strategies are slower.** `--strategy tree-bid-v1+plan-play-v1` takes about 0.8 s per 3-player game (5 games: about 4 s) against about 0.1 s for `random`; the 5-player, 1,000-game run takes about 5.4 times as long as with `tree-bid-v1` ([`card-play-model.md`](./card-play-model.md) §3.6). The seated `plan-play-v3` is much slower still: one 5-player game of `tree-bid-v5-hybrid+plan-play-v3` takes about 12 s, so the 5.4x limit does not apply to it and the simulation suite plays it in only two games.
 
 **Replaying a simulation-test seed.** The suite's seeds for the `random` cells are `sim-<presetId>-<players>-<i>` with the same seats and `gameId`, so `pnpm simulate --preset gamerules --players 4 --seed sim-gamerules-4 --games 18` plays exactly the games of tests `gamerules 4p seed 0` to `17`.
 
 ### 12.5 Simulation tests: `pnpm test:sim`
 
-`pnpm test:sim` runs `vitest.sim.config.ts`, which collects only `tests/sim/**/*.test.ts`. For every preset and every valid player count (18 combinations: `argentina-fidepo` and `spain-ludoteka` with 3–6 players, `gamerules` and `mexico-bazas` with 3–7) it plays `S` seeded all-AI games through `runAiLoop`, with seeds `sim-<presetId>-<players>-<i>` for `i = 0 … S − 1`, and every game must reach `game-over`. Each combination is played with `random` on every seat and then again with the card-play composites ([`card-play-model.md`](./card-play-model.md)): `random+plan-play-v1` for every preset and `tree-bid-v1+plan-play-v1` for the presets with the French 52-card deck (`argentina-fidepo`, `gamerules`, `mexico-bazas`; `tree-bid-v1` supports no other deck). The composite cells use seeds `sim-<presetId>-<players>-<strategy>-<i>` and test names `<presetId> <players>p <strategy> seed <i>`.
+`pnpm test:sim` runs `vitest.sim.config.ts`, which collects only `tests/sim/**/*.test.ts`. For every preset and every valid player count (18 combinations: `argentina-fidepo` and `spain-ludoteka` with 3–6 players, `gamerules` and `mexico-bazas` with 3–7) it plays `S` seeded all-AI games through `runAiLoop`, with seeds `sim-<presetId>-<players>-<i>` for `i = 0 … S − 1`, and every game must reach `game-over`. Each combination is played with `random` on every seat and then again with the card-play composites ([`card-play-model.md`](./card-play-model.md)): `random+plan-play-v1` for every preset and `tree-bid-v1+plan-play-v1` for the presets with the French 52-card deck (`argentina-fidepo`, `gamerules`, `mexico-bazas`; `tree-bid-v1` supports no other deck), plus one 3-player and one 6-player `spain-ludoteka` game of `random+plan-play-v3`. The composite cells use seeds `sim-<presetId>-<players>-<strategy>-<i>` and test names `<presetId> <players>p <strategy> seed <i>`.
 
 **`SIM_SEEDS`** sets `S`:
 
@@ -919,7 +921,7 @@ Test helpers: a stub view needs `{ … } as unknown as PlayerView`; wrap a stub 
 - **The simulator has no `--help`**; every seat plays `random` unless `--strategy` is given (one strategy for all seats). Bid strategies are compared with `pnpm eval-bids` (§22.2) and card-play policies with `pnpm eval-plays` (§12.9). Its failing-game path (`game <seed> failed`) has no automated test.
 - **Memory.** A simulated game keeps every intermediate state for replay (about a thousand for `argentina-fidepo` with 3 players: 1074). Fine at today's sizes; stream the comparison if games grow much longer.
 - **In `tests/sim/ledger.ts`, failure helpers are function declarations returning `never`**, so TypeScript narrows after them; an arrow function assigned to a `const` does not narrow. Inside callbacks, copy a narrowed `let` into a `const` first.
-- **Not here:** seed generation, seat tokens, `PlayerUpdate` assembly and versions are `GameService`'s job (§15), and persistence is the Game State Manager's (§14). `GameService.createGame` seats `tree-bid-v3+plan-play-v1` for `argentina-fidepo` and `random` for the other presets (§15, `bid-model.md`, `card-play-model.md`).
+- **Not here:** seed generation, seat tokens, `PlayerUpdate` assembly and versions are `GameService`'s job (§15), and persistence is the Game State Manager's (§14). `GameService.createGame` seats `tree-bid-v5-hybrid+plan-play-v3` for `argentina-fidepo` and `random` for the other presets (§15, `bid-model.md`, `card-play-model.md`).
 
 ---
 
@@ -929,9 +931,36 @@ Test helpers: a stub view needs `{ … } as unknown as PlayerView`; wrap a stub 
 ```sh
 pnpm eval-plays [--preset argentina-fidepo|spain-ludoteka] [--players 3..6] [--games <g>] [--seed-prefix <p>]
                 [--bid <strategy>] [--baseline <play policy>] [--candidate <play policy>]
+                [--mode whole-table|head-to-head] [--workers <w>] [--ablate rules|weights]
 ```
 
-Plays the same `g` seeded games with every seat on the baseline composite (`tree-bid-v1+to-bid-v1`, or `random+to-bid-v1` for `spain-ludoteka`) and on the `plan-play-v1` composite, then prints made-bid rate, average points, the paired difference with a 95 % interval and the p50/p95 decision time of the play policy. Defaults: both presets, 3 to 6 players, 1,000 games, prefix `eval-plays` (about 50 minutes). It ends with a `gate:` line (met only when all four `argentina-fidepo` player counts ran and each shows a points improvement and no made-bid loss). `--bid` names the bid strategy of the `argentina-fidepo` composites (default `tree-bid-v1`; the seated one is `tree-bid-v3`), and `--baseline` / `--candidate` name the play policies (defaults `to-bid-v1` and `plan-play-v1`). A candidate `split-play-v1` or `single-play-v1` also prints two per-regime lines (hands with trump, hands without), `--baseline plan-play-v1 --candidate split-play-v1` prints the learned-policy gate line, and any pair that includes `single-play-v1` prints no gate line; for example `pnpm eval-plays --preset argentina-fidepo --players 3 --games 20 --bid tree-bid-v3 --baseline plan-play-v1 --candidate split-play-v1` (about 20 s, `card-play-model.md` §9.5). Invalid arguments print one `eval-plays: ...` line to stderr, nothing to stdout, and exit 1. Reading the output, the cost of the policy and the results are in [`card-play-model.md`](./card-play-model.md) §2.2 and §4. The paired-difference code is shared with `pnpm eval-bids`; the timing column is the only non-deterministic part of the output. The tests are in `tests/unit/scripts/eval-plays.test.ts`.
+| Flag | Default | Meaning |
+|---|---|---|
+| `--preset` | both | one preset; `head-to-head` requires `argentina-fidepo` |
+| `--players` | 3, 4, 5 and 6 | one player count |
+| `--games` | `1000` | games per cell |
+| `--seed-prefix` | `eval-plays` | game `i` uses seed `<prefix>-<i>` |
+| `--bid` | `tree-bid-v1` | bid strategy of the `argentina-fidepo` composites (the seated one is `tree-bid-v5-hybrid`); `spain-ludoteka` always bids `random` |
+| `--baseline`, `--candidate` | `to-bid-v1`, `plan-play-v1` | registered play policies |
+| `--mode` | `whole-table` | `whole-table` puts every seat on one composite, then on the other; `head-to-head` switches one seat only and reports it |
+| `--workers` | `1` | an integer of at least 1: worker threads that share the games |
+| `--ablate` | none | switch off a part of `plan-play-v2` (needs `--candidate plan-play-v2`; not with `head-to-head`) |
+
+Each cell prints made-bid rate, average points, the paired differences with 95 % intervals and the p50/p95 decision time of the play policy, and the run ends with a `gate:` line where the pair has one. The default whole-table run takes about 50 minutes. A head-to-head run with `plan-play-v3` over 1,000 games per count takes about 45 minutes with `--workers 8`. The two modes, the gate rules, examples and the results are in [`card-play-model.md`](./card-play-model.md) §2.2, §2.3 and §4.
+
+In whole-table mode a candidate `split-play-v1` or `single-play-v1` also prints two per-regime lines (hands with trump, hands without), `--baseline plan-play-v1 --candidate split-play-v1` prints the learned-policy gate line, and any pair that includes `single-play-v1` prints no gate line; for example `pnpm eval-plays --preset argentina-fidepo --players 3 --games 20 --bid tree-bid-v3 --baseline plan-play-v1 --candidate split-play-v1` (about 20 s, `card-play-model.md` §9.5).
+
+Invalid arguments print one `eval-plays: ...` line to stderr, nothing to stdout, and exit 1. A failing worker prints one such line, exits 1 and prints no gate line (blocks already printed stay). The paired-difference code is shared with `pnpm eval-bids`; the timing column is the only non-deterministic part of the output, whatever the number of workers. Each worker runs `scripts/eval-plays-worker.ts`. The tests are in `tests/unit/scripts/eval-plays.test.ts`.
+
+### 12.10 Timing a human move: `scripts/measure-move-time.ts`
+
+```sh
+pnpm tsx scripts/measure-move-time.ts [--games <1..1000, default 20>]
+```
+
+It measures what a player waits for: 6-player games through `GameService` over the file store, five AI seats on the seated search, only `submitMove` timed. It sets the AI composite through `GameServiceDeps.aiStrategy` (§15.2). Output, exit codes and how to read it are in [`card-play-model.md`](./card-play-model.md) §2.4.
+
+---
 
 ## 13. Storage
 
@@ -1472,7 +1501,10 @@ interface GameServiceDeps {
   defaultPresetId?: PresetId;               // preset for a createGame without rulesPreset; default 'argentina-fidepo'
   now?: () => Date;                         // clock for createdAt and commit `at`; default () => new Date()
   randomBytes?: (n: number) => Uint8Array;  // source of the id, seed and token bytes; default node:crypto
+  stats?: StatsManager;                     // records finished games; absent means no statistics
+  aiStrategy?: string;                      // AI composite for argentina-fidepo; default 'tree-bid-v5-hybrid+plan-play-v3'
 }
+// The app sets state, stats and defaultPresetId. aiStrategy is for measurements and tests.
 ```
 
 The constructor only stores its arguments: it does no I/O and reads no configuration, so building one per request is cheap. In the app, the store and the default preset come from the validated configuration (§5, §13.3):
@@ -1529,7 +1561,7 @@ createGame(req: { rulesPreset?: string; humanName: string; aiCount: number }): P
 
 With today's presets every `aiCount` from 2 to 5 is valid for every preset; the last check protects future presets.
 
-**Seats.** Seat 0 is `{ playerId: 'human-0', name: <trimmed humanName>, kind: 'human' }`, then seat `i` (1 … `aiCount`) is `{ playerId: 'ai-<i>', name: 'AI <i>', kind: 'ai', strategy }`, where `strategy` is `'tree-bid-v3+plan-play-v1'` when the preset is `argentina-fidepo` and `'random'` for every other preset (`bid-model.md`, `card-play-model.md`). There is always exactly one human, at seat 0.
+**Seats.** Seat 0 is `{ playerId: 'human-0', name: <trimmed humanName>, kind: 'human' }`, then seat `i` (1 … `aiCount`) is `{ playerId: 'ai-<i>', name: 'AI <i>', kind: 'ai', strategy }`, where `strategy` is `'tree-bid-v5-hybrid+plan-play-v3'` (or `deps.aiStrategy`, §15.2) when the preset is `argentina-fidepo` and `'random'` for every other preset (`bid-model.md`, `card-play-model.md`). There is always exactly one human, at seat 0.
 
 **Ids and secrets.** From `randomBytes`, in order:
 
@@ -1796,7 +1828,7 @@ The mock works because `game-service.ts` imports `runAiLoop` from `./ai-loop`, w
 
 ### 15.11 Gotchas and limitations
 
-- **One human per game from `createGame`, and AI seats that are fixed by the preset** (`tree-bid-v3+plan-play-v1` for `argentina-fidepo`, `random` for the others; a stored game keeps the strategy names in its seats). Authentication and the retry check already handle several human seats (tests build such games with `storeHandmadeGame`), so multi-user games ([`architecture.md`](./architecture.md) §12) need no change here.
+- **One human per game from `createGame`, and AI seats that are fixed by the preset** (`tree-bid-v5-hybrid+plan-play-v3` for `argentina-fidepo`, `random` for the others; a stored game keeps the strategy names in its seats). Authentication and the retry check already handle several human seats (tests build such games with `storeHandmadeGame`), so multi-user games ([`architecture.md`](./architecture.md) §12) need no change here.
 - **The API validates first.** The service's input checks (§15.3–§15.6) are a second line of defence: the API checks request shapes with its own strict schemas, reads the token from the `Authorization` header, and rejects any `seed` field (§16.2).
 - **A configured default preset that does not exist is a server error**, not `InvalidRequest`: `getPreset`'s `UnknownPresetError` propagates, because the caller did not choose it. (The configuration schema only allows known presets, §5.) A `rulesPreset` that is present but not a string is `InvalidRequest` without a registry lookup.
 - **Name and id lengths count UTF-16 code units**, so an emoji counts as two characters toward the 40-character `humanName` limit.
@@ -2901,7 +2933,7 @@ The scripts are tested without a network. `tests/unit/scripts/` runs them over t
 
 ## 22. Bid model pipeline
 
-The default game's AI bids with `tree-bid-v3` (a boosted value model; its ancestor `tree-bid-v1` is a decision tree) trained offline (its cards are played by the policy of [`card-play-model.md`](./card-play-model.md)). This section is the developer reference: folders, commands, tests and gates. What the AI does, how it was trained, the results and how to ship a new model are in [`bid-model.md`](./bid-model.md).
+The default game's AI bids with `tree-bid-v5-hybrid` (boosted value models, among them `tree-bid-v3`; their ancestor `tree-bid-v1` is a decision tree) trained offline (its cards are played by the policy of [`card-play-model.md`](./card-play-model.md)). This section is the developer reference: folders, commands, tests and gates. What the AI does, how it was trained, the results and how to ship a new model are in [`bid-model.md`](./bid-model.md).
 
 ### 22.1 Layout
 
@@ -2980,7 +3012,7 @@ Tests that play many games set explicit timeouts, as in §19.10.
 
 ### 22.5 Seat strategy
 
-`GameService.createGame` seats the AI players with `tree-bid-v3+plan-play-v1` (the v3 bid model, `bid-model.md` §8, plus the card-play policy of [`card-play-model.md`](./card-play-model.md)) when the preset id is `argentina-fidepo` and with `random` for every other preset. The model, the feature definitions and the card plays are defined and measured only for the French 52-card deck and that preset's hand plan, so no other preset changes behaviour. The model JSON reaches the browser bundle through the registry import (286 KB).
+`GameService.createGame` seats the AI players with `tree-bid-v5-hybrid+plan-play-v3` (the bid models of `bid-model.md` §10, plus the card-play policy of [`card-play-model.md`](./card-play-model.md)) when the preset id is `argentina-fidepo` and with `random` for every other preset. The model, the feature definitions and the card plays are defined and measured only for the French 52-card deck and that preset's hand plan, so no other preset changes behaviour. The model JSON reaches the browser bundle through the registry import (286 KB).
 
 ### 22.6 Gates
 
@@ -3072,12 +3104,12 @@ A play model file is limited to 1,500,000 bytes (a test, and `play-train` and `p
 
 ### 23.6 What must stay true
 
-- **Released names never change.** The three play-model files are pinned by checksum; a different model is a new file and a new policy name. The two rollout goldens (`tests/fixtures/plan-play-golden.json`, `plan-play-v2-golden.json`) and `STRATEGY_NAMES` are untouched by the play-model work.
+- **Released names never change.** The three play-model files are pinned by checksum; a different model is a new file and a new policy name. The rollout goldens (`tests/fixtures/plan-play-golden.json`, `plan-play-v2-golden.json`, `plan-play-v3-golden.json`) pin the search policies; a play-model change must not move them.
 - **The two feature implementations agree.** `playFeatures` (TypeScript) and `play_features.py` are checked on the same 10,407-row fixture (within 1e-9) and on a larger scratch seed (§23.2). Change one and the other must change with it.
 - **Features use only what the seat can see.** `playFeatures` takes a `PlayInput` with the seat's own hand and the public record of the hand; no field carries another seat's cards or the stock. A test checks that vectors do not change when only hidden cards do.
 - **Float32 comparison** as in §22.3: the loader compares `Math.fround(x[feature]) <= threshold`, and the Python reference does the same.
 - **`--record plays` data are never mixed with `all` or `bids` data**: `play-extract` rejects any other mode.
-- **A learned policy is seated only on evidence.** Seating is a code change in `GameService.createGame`, made only when the paired evaluation of [`card-play-model.md`](./card-play-model.md) §9.5 meets its gate; today it does not, and `argentina-fidepo` seats `tree-bid-v3+plan-play-v1`.
+- **A learned policy is seated only on evidence.** Seating is a code change in `GameService.createGame`, made only when the paired evaluation of [`card-play-model.md`](./card-play-model.md) §9.5 meets its gate; today it does not, and `argentina-fidepo` seats the search policy `plan-play-v3` (`card-play-model.md` §5).
 
 ### 23.7 Gates
 

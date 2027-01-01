@@ -10,6 +10,7 @@ import { aggregate } from '@/src/stats/aggregate';
 import { computeGameStats, type GameStats } from '@/src/stats/game-stats';
 import type { ScoreBoard } from '@/src/domain/types';
 import { makeApi } from '../../api/support/api-fixtures';
+import { FAST_AI_STRATEGY as aiStrategy } from '../service/support/service-fixtures';
 
 function board(): ScoreBoard {
   // Seat 0: bids 1,0,2 and wins 1,2,0  -> made, missed(over by 2), missed(under by 2)
@@ -215,7 +216,7 @@ describe('recording and backfill', () => {
     const store = new MemoryObjectStore();
     const state = new GameStateManager(store);
     const stats = new StatsManager(store);
-    const service = new GameService({ state, stats });
+    const service = new GameService({ state, stats, aiStrategy });
     const id = await playToEnd(service);
 
     expect(await stats.has(id)).toBe(true);
@@ -230,7 +231,7 @@ describe('recording and backfill', () => {
   it('backfills finished games without a record, skips unfinished ones, and is idempotent', async () => {
     const store = new MemoryObjectStore();
     const state = new GameStateManager(store);
-    const withoutStats = new GameService({ state }); // the "past" games: no hook
+    const withoutStats = new GameService({ state, aiStrategy }); // the "past" games: no hook
     const finished = await playToEnd(withoutStats);
     await withoutStats.createGame({ humanName: 'Slow', aiCount: 2 }); // never finished
 
@@ -260,7 +261,7 @@ describe('recording and backfill', () => {
     const store = new MemoryObjectStore();
     const state = new GameStateManager(store);
     const stats = new StatsManager(store);
-    const id = await playToEnd(new GameService({ state, stats }));
+    const id = await playToEnd(new GameService({ state, stats, aiStrategy }));
     const keys = (await store.list(`games/${id}/`)).keys;
     await store.delete(keys);
     expect((await stats.report()).totals.games).toBe(1);

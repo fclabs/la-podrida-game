@@ -37,9 +37,20 @@ Strategies are registered by name in `registry.ts`; `getStrategy(name)` resolves
 | **`tree-bid-v5-hybrid`** | `tree-bid-v5` models at 3 and 4 players, `tree-bid-v3` at 5 and 6     | `to-bid` rule (plain name)                      | Bid half of the default AI                                      |
 | `tree-bid-v4`            | two boosted heads (expected tricks, chance of making the bid)         | `to-bid` rule (plain name)                      | Registered and evaluated, not seated (see the bid model guide)  |
 
-New games in the default preset (`argentina-fidepo`) seat the composite **`tree-bid-v5-hybrid+plan-play-v1`**: `tree-bid-v5-hybrid` bids (per-count models at 3 and 4 players, `tree-bid-v3` at 5 and 6) and the `plan-play-v1` policy plays the cards by Monte-Carlo rollouts over the cards still unseen (see [`docs/card-play-model.md`](../../docs/card-play-model.md)). A name `<bid>+<play>` combines any bid strategy with a play policy (`to-bid-v1` or `plan-play-v1`). The other presets
+New games in the default preset (`argentina-fidepo`) seat the composite **`tree-bid-v5-hybrid+plan-play-v3`**: `tree-bid-v5-hybrid` bids (per-count models at 3 and 4 players, `tree-bid-v3` at 5 and 6) and the `plan-play-v3` policy plays the cards by Monte-Carlo rollouts over the cards still unseen (see [`docs/card-play-model.md`](../../docs/card-play-model.md)). The other presets
 (`spain-ludoteka`, `gamerules`, `mexico-bazas`) keep `random`, because the models were trained and
 measured only on that preset and the 52-card French deck.
+
+A name `<bid>+<play>` combines any bid strategy with a play policy:
+
+| Play policy                       | How it picks a card                                                                                   | Seated                            |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `to-bid-v1`                       | the play-to-the-bid rule                                                                              | no                                |
+| `plan-play-v1`                    | rollouts with a small work budget, imagined seats play `to-bid-v1`                                    | no (seated before `plan-play-v3`) |
+| `plan-play-v2`                    | rollouts with weighted imagined deals                                                                 | no                                |
+| **`plan-play-v3`**                | rollouts with a much larger budget, imagined seats play `rollout-v2`; about 50 ms per decision at p95 | yes                               |
+| `plan-play-v1-explore`            | `plan-play-v1` with 10 % random cards, for training data                                              | never                             |
+| `split-play-v1`, `single-play-v1` | learned per-card value models, no search                                                              | no                                |
 
 ### `random`
 
@@ -87,7 +98,7 @@ rate up by +8 to +12 percentage points depending on the number of players.
 Its weakness: it learned from `natural` play (win every trick) but plays to its bid, so it slightly
 over-predicts.
 
-### `tree-bid-v2` (boosted bid-value model, the default)
+### `tree-bid-v2` (boosted bid-value model, a previous default)
 
 v2 fixes that mismatch and changes the question being asked:
 
@@ -109,15 +120,15 @@ Cards are played with the `to-bid` rule unless a composite names another play po
 
 ## Where things live
 
-| What                                  | Where                                                                                     |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Strategy interface, AI player wrapper | `player.ts`, `ai-player.ts`                                                               |
-| Strategy registry                     | `registry.ts`                                                                             |
-| Strategies                            | `strategies/` (`random`, `baseline`, `tree-bid`, `explore-bid`, `q-bid`, `explore-q-bid`) |
-| Play policies, card tracker           | `policies/` (`to-bid`, `plan-play`), `tracking/`                                          |
-| Feature definitions (TypeScript)      | `features/bid-features.ts`, `features/bid-features-v2.ts`                                 |
-| Model loaders and the shipped models  | `models/` (`bid-tree-v1.json`, `bid-q-v2.json`, `bid-q-v3.json`)                          |
-| Training code (Python, offline only)  | `ml/bid-model/`                                                                           |
+| What                                  | Where                                                                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Strategy interface, AI player wrapper | `player.ts`, `ai-player.ts`                                                                                                       |
+| Strategy registry                     | `registry.ts`                                                                                                                     |
+| Strategies                            | `strategies/` (`random`, `baseline`, `tree-bid`, `explore-bid`, `q-bid`, `q4-bid`, `explore-q-bid`)                               |
+| Play policies, card tracker           | `policies/` (`to-bid`, `plan-play`, `plan-play-v2`, `plan-play-v3`, `rollout-v2`, `plan-play-explore`, `split-play`), `tracking/` |
+| Feature definitions (TypeScript)      | `features/bid-features.ts`, `features/bid-features-v2.ts`                                                                         |
+| Model loaders and the shipped models  | `models/` (`bid-tree-v1`, `bid-q-v2` to `bid-q-v4`, `bid-q-v5-{3,4,5,6}p`, `play-{trump,notrump,single}-v1`)                      |
+| Training code (Python, offline only)  | `ml/bid-model/`                                                                                                                   |
 
 The feature code exists twice, in TypeScript (play time) and Python (training), and shared fixtures in
 `tests/fixtures/` are checked by both so they cannot drift apart.
@@ -129,6 +140,7 @@ pnpm eval-bids --players 5 --games 200        # random vs baseline-v1-tobid vs t
 pnpm eval-bids-q --model src/players/models/bid-q-v2.json --games 2000   # v2 vs v1
 pnpm generate-data run ...                    # simulate games and record decisions (training data)
 pnpm simulate                                 # all-AI games with `random`
+pnpm eval-plays --players 3 --games 20        # card-play policies, paired (see the card-play guide)
 ```
 
 ## Adding a new model version

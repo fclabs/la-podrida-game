@@ -51,7 +51,7 @@ export interface GameServiceDeps {
   randomBytes?: (n: number) => Uint8Array;
   /**
    * The strategy of the AI seats of `argentina-fidepo` games (default
-   * `tree-bid-v5-hybrid+plan-play-v1`); other presets always seat `random`. For measurement
+   * `tree-bid-v5-hybrid+plan-play-v3`); other presets always seat `random`. For measurement
    * harnesses and tests (spec 22 NFR-2202): the app does not set it.
    */
   aiStrategy?: string;
@@ -95,7 +95,7 @@ const MAX_CLIENT_REQUEST_ID = 128;
 const MISSED_EVENTS_CONCURRENCY = 8;
 
 /** The seated strategy of `argentina-fidepo` AI seats. */
-const DEFAULT_AI_STRATEGY = 'tree-bid-v5-hybrid+plan-play-v1';
+const DEFAULT_AI_STRATEGY = 'tree-bid-v5-hybrid+plan-play-v3';
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
 
@@ -192,8 +192,9 @@ export class GameService {
   }
 
   /**
-   * Creates a game with one human at seat 0 and `aiCount` AIs (`deps.aiStrategy`, by default `tree-bid-v5-hybrid+plan-play-v1`, for argentina-fidepo, else `random`) (FR-701–FR-705): validates
-   * `req` before any I/O, generates the id, seed and seat token, lets the AIs play until the human
+   * Creates a game with one human at seat 0 and `aiCount` AIs (`deps.aiStrategy`, by default
+   * `tree-bid-v5-hybrid+plan-play-v3`, for argentina-fidepo, else `random`) (FR-701–FR-705):
+   * validates `req` before any I/O, generates the id, seed and seat token, lets the AIs play until the human
    * must act, and writes meta + commit 0 with `state.create`.
    */
   async createGame(req: CreateGameRequest): Promise<CreateGameResult> {

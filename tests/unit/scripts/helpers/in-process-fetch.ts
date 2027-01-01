@@ -17,7 +17,7 @@ import {
 import { loadConfig } from '@/src/config';
 import { MemoryObjectStore } from '@/src/storage/memory-store';
 import type { ObjectStore } from '@/src/storage/object-store';
-import { makeService } from '../../service/support/service-fixtures';
+import { FAST_AI_STRATEGY, makeService } from '../../service/support/service-fixtures';
 
 export interface InProcessApi {
   /** Same shape as the global `fetch`. */
@@ -36,7 +36,7 @@ export interface InProcessOptions {
 
 export function inProcessApi(options: InProcessOptions = {}): InProcessApi {
   const store = options.store ?? new MemoryObjectStore();
-  const { service } = makeService(store);
+  const { service } = makeService(store, { aiStrategy: FAST_AI_STRATEGY });
   const config = loadConfig({
     STORAGE_DRIVER: 'memory',
     LOG_LEVEL: 'error',

@@ -23,22 +23,22 @@ No environment variables are needed for local development; every setting has a d
 
 ## Commands
 
-| Command               | What it does                                                                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`            | Start the Next.js development server on <http://localhost:3000/>.                                                                                         |
-| `pnpm build`          | Production build (`next build`).                                                                                                                          |
-| `pnpm typecheck`      | Type-check the whole project (`app/`, `src/`, `tests/`, `scripts/`) with TypeScript `strict`.                                                             |
-| `pnpm lint`           | Run ESLint (zero warnings allowed) and check formatting with Prettier. Also enforces the layer rules.                                                     |
-| `pnpm format`         | Rewrite files to the project format with Prettier.                                                                                                        |
-| `pnpm test`           | Run the tests in `tests/unit`, `tests/contract` and `tests/api` with Vitest.                                                                              |
-| `pnpm test:sim`       | Run the long-running simulation tests in `tests/sim` (not part of `pnpm test`).                                                                           |
-| `pnpm simulate`       | Play batches of all-AI games and print average scores and the made-bid rate; `--strategy <name>` picks the AI (see the development guide).                |
-| `pnpm bench-moves`    | Measure move latency (p95) over HTTP on a deployed URL: `--base-url`, `--scenario warm\|cold`.                                                            |
-| `pnpm smoke`          | Play a whole game over HTTP on a deployed URL and call the cleanup route (`--base-url`, needs `CRON_SECRET`).                                             |
-| `pnpm measure:bundle` | After `pnpm build`, print the gzip size of the JavaScript chunks and the total size of the `woff2` fonts (budgets in the development guide, UI chapter).  |
-| `pnpm generate-data`  | Play seeded all-AI games and record every decision to gzip JSONL shards; `run` and `validate` (see the development guide).                                |
-| `pnpm eval-bids`      | Compare the bid strategies `random`, `baseline-v1-tobid` and `tree-bid-v1` on the same seeded games and print made-bid rates (see the bid model guide).   |
-| `pnpm eval-plays`     | Compare the card-play policies `to-bid-v1` and `plan-play-v1` on the same seeded games, with paired intervals and a gate (see the card-play model guide). |
+| Command               | What it does                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`            | Start the Next.js development server on <http://localhost:3000/>.                                                                                               |
+| `pnpm build`          | Production build (`next build`).                                                                                                                                |
+| `pnpm typecheck`      | Type-check the whole project (`app/`, `src/`, `tests/`, `scripts/`) with TypeScript `strict`.                                                                   |
+| `pnpm lint`           | Run ESLint (zero warnings allowed) and check formatting with Prettier. Also enforces the layer rules.                                                           |
+| `pnpm format`         | Rewrite files to the project format with Prettier.                                                                                                              |
+| `pnpm test`           | Run the tests in `tests/unit`, `tests/contract` and `tests/api` with Vitest.                                                                                    |
+| `pnpm test:sim`       | Run the long-running simulation tests in `tests/sim` (not part of `pnpm test`).                                                                                 |
+| `pnpm simulate`       | Play batches of all-AI games and print average scores and the made-bid rate; `--strategy <name>` picks the AI (see the development guide).                      |
+| `pnpm bench-moves`    | Measure move latency (p95) over HTTP on a deployed URL: `--base-url`, `--scenario warm\|cold`.                                                                  |
+| `pnpm smoke`          | Play a whole game over HTTP on a deployed URL and call the cleanup route (`--base-url`, needs `CRON_SECRET`).                                                   |
+| `pnpm measure:bundle` | After `pnpm build`, print the gzip size of the JavaScript chunks and the total size of the `woff2` fonts (budgets in the development guide, UI chapter).        |
+| `pnpm generate-data`  | Play seeded all-AI games and record every decision to gzip JSONL shards; `run` and `validate` (see the development guide).                                      |
+| `pnpm eval-bids`      | Compare the bid strategies `random`, `baseline-v1-tobid` and `tree-bid-v1` on the same seeded games and print made-bid rates (see the bid model guide).         |
+| `pnpm eval-plays`     | Compare two card-play policies on the same seeded games, for the whole table or head-to-head, with paired intervals and a gate (see the card-play model guide). |
 
 Before pushing, run the same checks CI runs:
 
@@ -49,7 +49,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm test:sim && pnpm build
 ## Documentation
 
 - [Development guide](docs/development.md): project layout, architecture import rules, tests, configuration, CI, conventions, and the HTTP API with a worked `curl` session.
-- [AI players](src/players/README.md): overview of the AI strategies (`random`, the heuristics, `tree-bid-v1`, `tree-bid-v2`) and how each one bids and plays.
+- [AI players](src/players/README.md): overview of the AI strategies and card-play policies, which ones are seated, and how they bid and play.
 - [Bid model](docs/bid-model.md): how the AI bids, and how its decision tree is generated, trained, evaluated and replaced.
 - [Card-play model](docs/card-play-model.md): how the AI plays its cards (hand history, card tracking, Monte-Carlo rollouts), how to evaluate it, and its limits.
 - [Game rules](docs/game_rules.md): how La Podrida is played and its regional variants.

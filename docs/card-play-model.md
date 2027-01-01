@@ -6,30 +6,33 @@
 
 Before this work, the AI's cards were chosen by a fixed rule ("play to the bid": win tricks while you have fewer than you bid, lose them once you have as many). The rule looks only at the cards in the AI's hand and on the table. It never counts what has been played, so it cannot tell that the ace it fears is already gone.
 
-The AI now has a second card-play policy, **`plan-play-v1`**. It remembers every trick of the hand, works out which cards the other seats can still hold, and asks: "for each card I could play, how many tricks do I end up with if the rest of the hand plays out?" It answers by playing the rest of the hand out many times on imagined deals that are consistent with everything it has seen, and picks the card whose imagined hands score best.
+Two later card-play policies plan ahead instead. Both remember every trick of the hand, work out which cards the other seats can still hold, and ask: "for each card I could play, how many points do I end up with if the rest of the hand plays out?" They answer by playing the rest of the hand out many times on imagined deals that are consistent with everything the seat has seen, and pick the card whose imagined hands score best:
 
-Three things were added to make that possible, and each is useful on its own:
+- **`plan-play-v1`**, the first of them, works on a small budget (close to 8 imagined deals in most mid-hand decisions) and imagines every seat playing the simple rule above.
+- **`plan-play-v3`**, the one seated today, is the same search with a much larger budget (at least 32 and up to 2,048 deals) and a better rule, `rollout-v2`, for the imagined seats (§3.7). It takes about 50 ms per decision at p95 instead of about 2 ms, and it beats `plan-play-v1` head-to-head at every player count (§4.5).
+
+Three things were added to make planning possible, and each is useful on its own:
 
 - the engine records every completed trick of the hand (`HandState.playedTricks`);
 - AI strategies can receive a `PlayKnowledge` object with the history and the rule helpers they need (`ctx.knowledge`);
 - a **card tracker** and **deal sampler** in `src/players/tracking/` turn the history into "which cards are unseen, who cannot hold which suit" and draw random deals that respect it.
 
-In new `argentina-fidepo` games the AI seats play **`tree-bid-v5-hybrid+plan-play-v1`** (bid model: see `docs/bid-model.md` §10; `tree-bid-v3+plan-play-v1` before spec 21): the bid-value model `tree-bid-v3` from [`bid-model.md`](./bid-model.md) §8 (retrained on data played with `plan-play-v1`), then rollout card play. The other presets keep `random`.
+In new `argentina-fidepo` games the AI seats play **`tree-bid-v5-hybrid+plan-play-v3`**: the bid-value models of [`bid-model.md`](./bid-model.md) §10, then `plan-play-v3` for the cards. The other presets keep `random`.
 
-Two more card-play policies are registered and shipped but not seated: `split-play-v1` and `single-play-v1`, learned per-card value models that choose a card without searching (§9). They did not beat `plan-play-v1` in the paired evaluation, so the default stays `tree-bid-v3+plan-play-v1`.
+The other play policies stay registered and are not seated: `plan-play-v2` (a variant that weighted the imagined deals, which made it worse) and the learned `split-play-v1` and `single-play-v1`, which choose a card without searching and did not beat `plan-play-v1` (§9).
 
 ### 1.1 Strategy names
 
-A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
+A strategy name is either a plain name (`random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`, `tree-bid-v5`, `tree-bid-v5-hybrid`) or a **composite** `<bid>+<play>`: the part before the `+` chooses bids, the part after chooses cards.
 
 | Part | Names | Notes |
 |---|---|---|
 | Bid part | any plain strategy name | A plain strategy used as a bid part also supplies the bid only; its own card play is ignored. |
-| Play part | `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1` | `to-bid-v1` is the old play-to-the-bid rule as a stand-alone policy. `plan-play-v1` is the rollout policy (seated). `plan-play-v2` is a later rollout variant, registered and not seated. `plan-play-v1-explore` plays a random legal card 10 % of the time and `plan-play-v1` otherwise; it exists only to generate training data and is never seated (§9.2). `split-play-v1` and `single-play-v1` are the learned policies of §9, registered and not seated. |
+| Play part | `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v3`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1` | `to-bid-v1` is the old play-to-the-bid rule as a stand-alone policy. `plan-play-v1` is the first rollout policy. `plan-play-v2` is a variant of it, registered and not seated. `plan-play-v3` is the deeper search (seated). `plan-play-v1-explore` plays a random legal card 10 % of the time and `plan-play-v1` otherwise; it exists only to generate training data and is never seated (§9.2). `split-play-v1` and `single-play-v1` are the learned policies of §9, registered and not seated. |
 
-Examples: `tree-bid-v3+plan-play-v1` (the shipped default for `argentina-fidepo`), `tree-bid-v3+split-play-v1` (the learned policy, not seated), `tree-bid-v1+to-bid-v1` (the baseline it is measured against), `random+plan-play-v1` (usable in any preset, since the random bid works with every deck). An unknown part, an empty part or more than one `+` makes the registry throw `UnknownStrategyError` with the full name. Composites are for `pnpm simulate` and `pnpm eval-plays`, and for seats stored in a game; `pnpm generate-data --strategies` still accepts plain names only.
+Examples: `tree-bid-v5-hybrid+plan-play-v3` (the shipped default for `argentina-fidepo`), `tree-bid-v3+split-play-v1` (the learned policy, not seated), `tree-bid-v1+to-bid-v1` (the baseline it is measured against), `random+plan-play-v1` (usable in any preset, since the random bid works with every deck). An unknown part, an empty part or more than one `+` makes the registry throw `UnknownStrategyError` with the full name. Composites are for `pnpm simulate` and `pnpm eval-plays`, and for seats stored in a game; `pnpm generate-data --strategies` still accepts plain names only.
 
-A released strategy name never changes behaviour. A better card player is a new name (`plan-play-v2`), not an edit of `plan-play-v1`.
+A released strategy name never changes behaviour. A better card player is a new name (as `plan-play-v3` is), not an edit of an older policy.
 
 ## 2. Try it
 
@@ -40,6 +43,7 @@ All commands run from the repository root and need only `pnpm install --frozen-l
 ```sh
 pnpm simulate --games 5 --strategy tree-bid-v1+plan-play-v1
 pnpm simulate --games 5 --strategy random+plan-play-v1 --preset spain-ludoteka
+pnpm simulate --games 1 --players 5 --strategy tree-bid-v5-hybrid+plan-play-v3   # the seated composite
 ```
 
 `--strategy` takes a plain or composite name and sets it on every seat. Without it every seat is `random`, as before. The first command prints:
@@ -48,20 +52,24 @@ pnpm simulate --games 5 --strategy random+plan-play-v1 --preset spain-ludoteka
 preset: argentina-fidepo  players: 3  games: 5  hands/game: 35
 average total per seat: 0: 264.2  1: 277.8  2: 293.0
 made-bid rate: 48.8%
-duration: 3.6 s
+duration: 3.7 s
 ```
 
 An unknown name prints one stderr line (`simulate: Unknown AI strategy "nope" (known: ...)`) and exits 1 with nothing on stdout. The other flags are in [`development.md`](./development.md) §12.4.
 
 Rollout play is slower than the other strategies: five 3-player games take about 4 s with `tree-bid-v1+plan-play-v1` against about 0.5 s with `random`. A 1,000-game, 5-player run takes about 5.4 times as long as the same run with `tree-bid-v1` (see §4.3).
 
+`plan-play-v3` is far slower again: one 5-player game with every seat on it takes about 12 s (about 0.3 s with `plan-play-v1`). Keep `--games` small; it is meant for play against a person, not for bulk simulation.
+
 ### 2.2 Measure a play policy: `pnpm eval-plays`
 
 ```sh
 pnpm eval-plays [--preset argentina-fidepo|spain-ludoteka] [--players 3..6] [--games <g>] [--seed-prefix <p>]
+                [--bid <strategy>] [--baseline <play policy>] [--candidate <play policy>]
+                [--mode whole-table|head-to-head] [--workers <w>] [--ablate rules|weights]
 ```
 
-For each (preset, player count) it plays the same `g` seeded games twice, with every seat set to one composite and then the other, and prints a table. Defaults: both presets, 3 to 6 players, 1,000 games, seed prefix `eval-plays`. A quick check:
+The default mode, `whole-table`, is described here; `head-to-head` is in §2.3. For each (preset, player count) it plays the same `g` seeded games twice, with every seat set to one composite and then the other, and prints a table. `--workers <w>` spreads the games over `w` threads (default 1); only the timing column changes. Defaults: both presets, 3 to 6 players, 1,000 games, seed prefix `eval-plays`. A quick check:
 
 ```sh
 pnpm eval-plays --players 3 --games 20 --seed-prefix doc
@@ -79,6 +87,7 @@ random+to-bid-v1          21.5 %     -165.4          —                        
 random+plan-play-v1       23.5 %     -136.8          +2.0 pp [-0.3, +4.3]      +28.6 [+8.9, +48.3]       0.38 / 1.17
 
 gate: not evaluated (partial run)
+FR-1753 (5 players made-bid diff >= +1.5 pp): not evaluated
 ```
 
 How to read it:
@@ -87,9 +96,43 @@ How to read it:
 - **made-bid** is the share of seat-hands in which the seat took exactly the tricks it bid. **pts/seat/game** is the average final score per seat. Points are the objective; made-bid is the easier-to-read companion.
 - **The `diff` columns are paired.** For every seeded game, the metric of the composite minus the metric of the baseline on the same deals; the table shows the mean of those differences and a 95 % interval (mean ± 1.96 × sample standard deviation / √games). The baseline row shows `—`. An interval that includes 0 means "not distinguishable from no change at this many games" (the Spain row above, with 20 games).
 - **decision ms** is the p50 and p95 wall time of one `choose` call of the play policy, single-legal-move calls included, which is why p50 can read `0.00` for the baseline and for Spain. It is the only column that varies between runs.
-- **The gate.** After the last table, `gate:` says `met` when, in every one of the four `argentina-fidepo` player counts, the lower end of the points interval is above 0 and the made-bid difference is not negative. It says `not met (... failing: 3p, ...)` with the failing counts otherwise, and `not evaluated (partial run)` when you did not run all four counts. Spain is reported and never affects the gate. A second line reports whether the 5-player made-bid improvement is at least +1.5 percentage points.
+- **The gate.** After the last table, `gate:` says `met` when, in every one of the four `argentina-fidepo` player counts, the lower end of the points interval is above 0 and the made-bid difference is not negative. It says `not met (... failing: 3p, ...)` with the failing counts otherwise, and `not evaluated (partial run)` when you did not run all four counts. Spain is reported and never affects the gate. For the default pair of policies a second line reports whether the 5-player made-bid improvement is at least +1.5 percentage points.
 - **Output and exit codes.** Each cell's block is printed when it finishes. Invalid flags print one `eval-plays: ...` line to stderr and exit 1 with nothing on stdout. Two runs with the same flags print the same tables except the `decision ms` column; the timing column is last, so `sed -E 's/[0-9]+\.[0-9][0-9] \/ [0-9]+\.[0-9][0-9]$/T/'` masks it for diffing.
 - **Time.** The defaults (8 cells x 1,000 games) take about 50 minutes on a 10-core laptop; one cell of 100 games takes 1 to 4 minutes. Cells run one after another.
+
+### 2.3 Compare two policies head-to-head
+
+```sh
+pnpm eval-plays --mode head-to-head --preset argentina-fidepo --bid tree-bid-v5-hybrid \
+  --baseline plan-play-v1 --candidate plan-play-v3 --players 3 --games 8 --seed-prefix doc --workers 4
+```
+
+```
+preset: argentina-fidepo  players: 3  games: 8  mode: head-to-head  baseline: tree-bid-v5-hybrid+plan-play-v1
+composite                       made-bid   pts/game        made-bid diff (95% CI)    points diff (95% CI)      decision ms p50/p95
+tree-bid-v5-hybrid+plan-play-v1 51.1 %     284.0           —                         —                         0.62 / 2.87
+tree-bid-v5-hybrid+plan-play-v3 58.9 %     314.0           +7.9 pp [+3.2, +12.6]     +30.0 [+12.7, +47.3]      29.49 / 57.74
+
+gate: not evaluated (partial run) [bid: tree-bid-v5-hybrid]
+```
+
+(About 20 s; the timing column varies.) The question here is what one seat gains by switching policy while the rest of the table stays as it was.
+
+- **Method.** Game `i` with `N` players is played twice on the same deals. In the baseline arm every seat uses `<bid>+<baseline>`. In the candidate arm seat `i mod N` uses `<bid>+<candidate>` and the others stay on the baseline. Only that seat is reported, in both arms, so the reported seat rotates over the table from game to game.
+- **Columns.** `made-bid` and `pts/game` are the reported seat's. The differences are candidate minus baseline, paired by game, with 95 % intervals. `decision ms` is that seat's time over decisions with at least two legal cards.
+- **Gate line.** It is printed only for the pair above with the bid `tree-bid-v5-hybrid`. It says `met` when all four player counts ran with at least 1,000 games each and, at every count, the lower end of the points interval is above 0 and the made-bid difference is not negative; `not met` names the failing counts; a smaller run says `not evaluated (partial run)`.
+- **Requirements.** `--preset argentina-fidepo` is mandatory and `--ablate` is rejected. There are no per-regime lines in this mode; a `plan-play-v2` candidate still gets the `ess:` line (mean effective sample size of its weighted deals).
+- **Time.** Use `--workers` for long runs: 1,000 games per count with `plan-play-v3` and `--workers 8` took 45 minutes on a 10-core laptop. Decision times measured with more than one worker include contention between threads; use `--workers 1` when the time is what you measure.
+
+A full gate run is the command above without `--players`, with `--games 1000 --workers 8` and a seed prefix of its own. Replace the 1,000 with 5 (about 30 s) to check that it runs.
+
+### 2.4 Measure the time of a human move
+
+```sh
+pnpm tsx scripts/measure-move-time.ts [--games <1..1000, default 20>]
+```
+
+It plays 6-player `argentina-fidepo` games in process through `GameService` with the file store (in a temporary directory, removed afterwards), with the five AI seats on `tree-bid-v5-hybrid+plan-play-v3` and a simulated human. It times each human move, AI replies and (on the last move) the statistics write included, and prints `games`, `samples`, `p50 ms`, `p95 ms`, `max ms`, the policy's budget and the Node version to stdout; each game's final scores go to stderr. Game `i` is the same on every run. The default run takes a little over 3 minutes on the reference machine. Run it alone on an idle machine. It does not check a limit: compare `p95 ms` with the 500 ms goal yourself ([`architecture.md`](./architecture.md) §1.2). Exit 0 means measured, 1 failed, 2 a bad flag.
 
 ## 3. How it works
 
@@ -145,7 +188,7 @@ The `to-bid-v1` rule is used for the imagined play of every seat because bids ar
 
 ### 3.5 Fallback
 
-`plan-play-v1` falls back to `to-bid-v1` when `knowledge.playedTricks` is `null`, which is the hand of a game stored before `playedTricks` existed. The rest of that hand is played with the old rule; the next hand records and plans normally. A composite called for a playing decision without any `knowledge` throws: `runAiLoop` always supplies it, so that can only be a wiring mistake and failing loudly is preferable to quietly changing the strategy's meaning.
+`plan-play-v1` and `plan-play-v3` fall back to `to-bid-v1` when `knowledge.playedTricks` is `null`, which is the hand of a game stored before `playedTricks` existed. The rest of that hand is played with the old rule; the next hand records and plans normally. A composite called for a playing decision without any `knowledge` throws: `runAiLoop` always supplies it, so that can only be a wiring mistake and failing loudly is preferable to quietly changing the strategy's meaning.
 
 ### 3.6 Why `ROLLOUT_WORK` is 600 and frozen
 
@@ -155,15 +198,29 @@ What this implies:
 
 - **K sits near its floor of 8 for most mid-hand decisions.** The policy is a cheap planner, not a deep one; the evaluation in §4 is of that policy.
 - **More work per decision is not a free upgrade.** Raising `ROLLOUT_WORK` changes the policy's moves and breaks the 6x simulate-cost limit (and the recorded golden decisions, which a test pins at 600). It would be a different, slower policy.
-- **A stronger player is a new strategy.** The right next steps are a cheaper rollout (so the same time buys more samples), a better per-seat model than `to-bid-v1`, or an explicit relaxation of the simulate cost limit. Any of them ships as `plan-play-v2`; `plan-play-v1` and its recorded behaviour stay as they are.
+- **A stronger player is a new strategy.** `plan-play-v3` (§3.7) is one: it takes the larger budget and leaves the 6x simulate-cost limit behind. `plan-play-v1` and its recorded behaviour stay as they are.
+
+### 3.7 `plan-play-v3`: the deeper search
+
+`plan-play-v3` follows the steps of §3.4 with two changes. The rest is the same: the same sampler, the same K unweighted deals for every candidate card, the same scoring, ties and fallback (§3.5), no clock and no `Math.random`.
+
+**The imagined seats play `rollout-v2`.** It is `to-bid-v1` with two changes for a seat that leads while it still needs some, but not all, of the remaining tricks: it leads a "master" outside trumps (a card whose higher cards of the same suit have all been played or are in its own hand), from the suit it holds most cards of; failing that, its strongest non-trump card, keeping trumps back (its weakest trump if it holds nothing else).
+
+**The budget is much larger.** `K = clamp(floor(ROLLOUT_WORK_V3 / (L x R)), 32, 2048)` with `ROLLOUT_WORK_V3 = 320_000`, against 600 and a clamp of 8 to 128 for `plan-play-v1`.
+
+The value was chosen by time, not by strength: it is the largest of 10,000, 20,000, 40,000, 80,000, 160,000 and 320,000 that keeps a decision within 100 ms at p95 at every player count, and a human move within 500 ms at p95 in a 6-player game (§4.6). Larger values were not tried. It is frozen: another value changes which cards are played, so it would be a new policy name.
+
+Why this policy and not the earlier attempts: weighting the imagined deals (`plan-play-v2`) made play worse, and a learned model with no look-ahead (`split-play-v1`, §9) was worse than the search at every player count. More look-ahead on the plain search is what paid off.
 
 ## 4. Results
+
+§4.5 and §4.6 are about the seated policy, `plan-play-v3`. §4.1 to §4.4 measure the older `plan-play-v1`, which is the baseline it was compared with.
 
 The evaluation is self-play: all seats play the same composite, and the two composites are compared on identical seeded deals (1,000 games per cell). It ran with the shipped `ROLLOUT_WORK`, defaults of `pnpm eval-plays`, in 50 minutes.
 
 ### 4.1 `argentina-fidepo` (baseline `tree-bid-v1+to-bid-v1`, new `tree-bid-v1+plan-play-v1`; first gate evaluation, historical)
 
-This is the first gate evaluation, measured with the `tree-bid-v1` bid. The seated composite is now `tree-bid-v3+plan-play-v1`, which passed the same gate with its own evidence (§4.4).
+This is the first gate evaluation, measured with the `tree-bid-v1` bid. The composite with the `tree-bid-v3` bid passed the same gate with its own evidence (§4.4).
 
 | Players | made-bid, baseline → new | made-bid difference | points difference (95 % CI) | decision ms p50 / p95 |
 |---|---|---|---|---|
@@ -187,13 +244,13 @@ Spain is not seated with the new policy (§5); the table shows the policy is not
 
 ### 4.3 Cost
 
-- **Decision time.** p95 stays between 0.79 and 2.23 ms in every cell, p95 in the 6-player cells is 1.13 ms (Argentina) and 0.79 ms (Spain). A move request plays at most `players - 1` AI decisions before a human acts, so this is a few milliseconds.
+- **Decision time.** p95 stays between 0.79 and 2.23 ms in every cell, p95 in the 6-player cells is 1.13 ms (Argentina) and 0.79 ms (Spain). A move request plays a few AI card decisions before the human acts again, so with `plan-play-v1` this is a few milliseconds.
 - **Simulation.** 1,000 five-player games: 59.8 s with `tree-bid-v1`, 320.8 s with `tree-bid-v1+plan-play-v1` (ratio 5.36).
 - **Test time.** `pnpm test:sim` also plays the composites (§6) and takes about 10 minutes on a 10-core laptop; the default `pnpm eval-plays` takes about 50 minutes.
 
 Numbers come from one 10-core laptop running Node 26 and shift with the machine.
 
-### 4.4 The seated composite (`tree-bid-v3+plan-play-v1`)
+### 4.4 `plan-play-v1` with the `tree-bid-v3` bid
 
 `tree-bid-v2+plan-play-v1` failed the gate (3 players worse, 4 players flat; evidence in `specs/17-card-play-model-plan-artifacts/evaluation/eval-plays-argentina-tree-bid-v2.txt`), because the v2 model was trained on data played with the baseline card play. `tree-bid-v3` is the same model retrained on data played with `plan-play-v1` ([`bid-model.md`](./bid-model.md) §8). `pnpm eval-plays --preset argentina-fidepo --bid tree-bid-v3` (1,000 paired games per player count, file `specs/17-card-play-model-plan-artifacts/evaluation/eval-plays-argentina-tree-bid-v3.txt`):
 
@@ -206,18 +263,52 @@ Numbers come from one 10-core laptop running Node 26 and shift with the machine.
 
 The 6-player decision time is p50 0.47 ms, p95 1.14 ms. The gate is met.
 
+### 4.5 `plan-play-v3` against `plan-play-v1`, head-to-head
+
+The evaluation of §2.3 with 1,000 games per player count, both sides bidding with `tree-bid-v5-hybrid`, seed prefix `gate-h2h-v3`, run once. `plan-play-v3` minus `plan-play-v1` for the one seat that switches (95 % intervals):
+
+| Players | made-bid, v1 → v3 | made-bid difference | points per game, v1 → v3 | points difference |
+|---|---|---|---|---|
+| 3 | 51.5 → 57.8 % | +6.4 pp [+5.8, +6.9] | 287.6 → 310.9 | +23.4 [+21.4, +25.3] |
+| 4 | 61.0 → 65.7 % | +4.8 pp [+4.2, +5.3] | 213.6 → 226.3 | +12.8 [+11.2, +14.3] |
+| 5 | 67.8 → 71.8 % | +4.0 pp [+3.5, +4.5] | 166.5 → 174.7 | +8.2 [+7.1, +9.2] |
+| 6 | 73.0 → 75.6 % | +2.6 pp [+2.1, +3.1] | 137.3 → 141.5 | +4.2 [+3.4, +5.0] |
+
+```
+gate: met (FR-2213) [bid: tree-bid-v5-hybrid]
+```
+
+The gate is **met** at every count. As with earlier policies the gain is largest at small tables.
+
+### 4.6 Time cost of `plan-play-v3`
+
+Measured on the reference machine (10-core Apple M1 Max, 64 GB, Node 24), one process and one worker at a time.
+
+| Players | decision p50 / p95 (limit for p95: 100 ms) |
+|---|---|
+| 3 | 26.6 / 50.9 ms |
+| 4 | 27.0 / 49.3 ms |
+| 5 | 28.5 / 51.2 ms |
+| 6 | 30.4 / 54.3 ms |
+
+These are decisions with at least two legal cards, from 100 games per count. A human move in a 6-player game, all AI replies up to the human's next turn included (20 games, 1,940 moves, file store): **p50 78.8 ms, p95 249.6 ms** (limit 500 ms), **maximum 622.5 ms**. The limit is on p95, so a few moves do exceed half a second.
+
 ## 5. Where it is used
 
-`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v5-hybrid+plan-play-v1` (`tree-bid-v3+plan-play-v1` before spec 21). `split-play-v1` and `single-play-v1` are registered and shipped but seated nowhere: the evaluation that decides seating was not met (§9.6), and a test keeps the seated strategy tied to that evidence. `plan-play-v1-explore` is never seated. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid tree supports only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v2` or `random` game still loads and plays exactly as before.
+`GameService.createGame` seats the AI players of **`argentina-fidepo`** with `tree-bid-v5-hybrid+plan-play-v3`. A test fails if `plan-play-v3` is seated without the recorded `gate: met` of §4.5. `split-play-v1` and `single-play-v1` are registered and shipped but seated nowhere: the evaluation that decides seating was not met (§9.6), and a test keeps the seated strategy tied to that evidence. `plan-play-v1-explore` is never seated. `spain-ludoteka`, `gamerules` and `mexico-bazas` keep `random`: the bid models support only the French 52-card deck, and only `argentina-fidepo` was evaluated for seating. A game that is already stored keeps the strategy names in its seats: a stored `tree-bid-v1`, `tree-bid-v5-hybrid+plan-play-v1` or `random` game still loads and plays exactly as before.
+
+For measurements and tests, `GameService` takes an optional `aiStrategy` dependency that replaces the composite of the `argentina-fidepo` AI seats. The app does not set it, and it has no effect on the other presets.
 
 ### 5.1 Release order
 
 `HandStateSchema` is a strict object, so a build that does not know `playedTricks` cannot read a stored game that has it. The change therefore ships in two releases:
 
 1. **First release:** the engine writes `playedTricks`, and nothing is seated differently. If this release is rolled back, games that completed a trick since the deploy become unreadable until a build that knows the field is live again; see [`deployment.md`](./deployment.md) §4.
-2. **A later release:** the seating of `tree-bid-v3+plan-play-v1`. Rolling back from it to the first release is safe (the first release already reads `playedTricks`, and stored games keep their strategy names).
+2. **A later release:** the seating of a rollout policy (at the time, `tree-bid-v3+plan-play-v1`). Rolling back from it to the first release is safe (the first release already reads `playedTricks`, and stored games keep their strategy names).
 
 Do not release both together: rolling back from a build that seats the new strategy to one that predates the field would make stored games unreadable.
+
+The same pattern applies to every new policy name, because a build cannot play a stored game that names a policy it does not know: `plan-play-v3` was registered in one release and seated in the next ([`deployment.md`](./deployment.md) §5).
 
 ## 6. Tests
 
@@ -228,40 +319,54 @@ Do not release both together: rolling back from a build that seats the new strat
 | Composite names, `to-bid-v1`, fallbacks | `tests/unit/players/to-bid-composition.test.ts` |
 | Tracker and sampler (voids, known cards, determinism, relaxed rate) | `tests/unit/players/tracking.test.ts` |
 | `plan-play-v1` (budget, determinism, ties, injected rule, a toy position where the old rule misses its bid and rollouts make it) | `tests/unit/players/plan-play.test.ts` |
+| `plan-play-v3` (reference rollout, budget, ties, fallback, registry, no new stored fields) | `tests/unit/players/plan-play-v3.test.ts` |
+| 50 recorded `plan-play-v3` decisions replayed twice | `tests/unit/players/plan-play-v3-golden.test.ts` and `tests/fixtures/plan-play-v3-golden.json` |
+| Seating `plan-play-v3` requires the recorded gate | `tests/unit/service/seating-gate-v3.test.ts` |
+| Default and injected `aiStrategy` | `tests/unit/service/ai-strategy-override.test.ts` |
 | 50 recorded decisions replayed at the shipped `ROLLOUT_WORK` | `tests/unit/players/plan-play-golden.test.ts` and `tests/fixtures/plan-play-golden.json` |
-| `pnpm eval-plays` interval, arguments, determinism, gate verdict | `tests/unit/scripts/eval-plays.test.ts` |
+| `pnpm eval-plays` interval, arguments, determinism, both modes, workers, gate verdicts | `tests/unit/scripts/eval-plays.test.ts` |
 | Seating per preset; a stored `tree-bid-v1` game still plays | `tests/unit/service/seat-strategy.test.ts` |
-| Whole games with the composites, every preset and player count | `pnpm test:sim` (`random+plan-play-v1` everywhere, `tree-bid-v1+plan-play-v1` for the French-deck presets) |
+| Whole games with the composites, every preset and player count | `pnpm test:sim` (`random+plan-play-v1` everywhere, `tree-bid-v1+plan-play-v1` for the French-deck presets; `random+plan-play-v3` in one 3-player and one 6-player game) |
 
-The golden file changes only when the policy intentionally changes; regenerate it with `recordGolden` in `tests/unit/support/plan-play-golden.ts`, and treat that as a new strategy name, not an edit.
+A golden file changes only when the policy intentionally changes, which after release means a new strategy name, not an edit. The `plan-play-v1` one is regenerated with `recordGolden` in `tests/unit/support/plan-play-golden.ts`; the header of the `plan-play-v3` golden test gives its commands.
+
+Tests that play whole `argentina-fidepo` games without testing the strategy inject a cheaper one (`FAST_AI_STRATEGY` in `tests/unit/service/support/service-fixtures.ts`): with `plan-play-v3` such a game takes seconds, more than the default test timeout.
 
 ## 7. Limitations
 
-- **The opponent model is `to-bid-v1`.** In imagination every other seat plays "win up to the bid, then lose", whatever it actually does. Against seats that play differently (human players, `random`), the estimates are biased. The policy plans well against opponents like itself.
+- **The opponent model is a fixed rule.** In imagination every other seat plays `rollout-v2` (`to-bid-v1` for `plan-play-v1`): "win up to the bid, then lose", whatever it actually does. Against seats that play differently (human players, `random`), the estimates are biased. The policy plans well against opponents like itself.
 - **Only suit and trump voids are inferred.** The tracker uses what each seat did not follow. It does not model bids, high-card inference ("he led the king, so he has the queen"), signals or the style of a particular opponent.
-- **The evaluation is self-play, not play against people.** The improvement is measured with all seats on the same strategy. It says the card play is better in that setting; it does not measure win rate against humans.
-- **A cheap planner.** K is near its floor for most decisions (§3.6). Early in large hands, where the choice is widest, the estimate is noisiest.
+- **The evaluations are AI against AI.** `plan-play-v3` beats `plan-play-v1` at a table of `plan-play-v1` seats. That does not measure its win rate against humans.
+- **The bids were learned from `plan-play-v1` play.** `tree-bid-v5-hybrid` learned what a bid earns when the cards are played by `plan-play-v1`, so it may undervalue what `plan-play-v3` can make. The gate measured the card play with those bids; no bid model has been retrained on `plan-play-v3` play.
+- **Decisions block the server.** A card decision runs synchronously in the Node process (about 50 ms at p95, §4.6). While it runs the process serves nothing else, so concurrent games wait for each other. This is acceptable for a small number of games at once.
+- **Times were measured only on the reference machine.** A slower server thinks proportionally longer; the policy does the same work and plays the same cards, because the budget is work, not time.
+- **Sampled, not exhaustive.** `plan-play-v3` imagines at least 32 and at most 2,048 deals. Early in large hands, where the choice is widest, the estimate is noisiest.
 - **French and Spanish decks only as tested.** Rollout play works with any deck the engine supports; it is seated only for `argentina-fidepo`.
-- **Old games fall back.** For a hand stored before `playedTricks`, `plan-play-v1` plays like `to-bid-v1` until the next hand (§3.5).
+- **Old games fall back.** For a hand stored before `playedTricks`, the rollout policies play like `to-bid-v1` until the next hand (§3.5). Stored games that name `plan-play-v1` keep playing it.
 - **The learned policies have their own limits** (§9.7).
 
 ## 8. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`; play parts: `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`. |
+| `simulate: Unknown AI strategy "x" (known: ...)` | The name is not a plain strategy or a `<bid>+<play>` composite of known parts. Plain names: `random`, `baseline-v1`, `baseline-v1-tobid`, `tree-bid-v1`, `tree-bid-v1-explore`, `tree-bid-v2`, `tree-bid-v2-explore`, `tree-bid-v3`, `tree-bid-v3-explore`, `tree-bid-v4`, `tree-bid-v5`, `tree-bid-v5-hybrid`; play parts: `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v3`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`. |
 | `pnpm generate-data` rejects a composite name | `--strategies` accepts plain names and `<bid strategy>+<play policy>` composites (one `+`, both parts registered). Check the spelling. |
 | `needs PlayKnowledge for a playing decision` | A composite strategy was called outside `runAiLoop` without the fourth `choose` argument. Pass the `PlayKnowledge` or call the loop. |
-| `pnpm simulate` or `pnpm test:sim` got much slower | Rollout play does real work. Use `--games` / `SIM_SEEDS` to shrink the run, and do not raise `ROLLOUT_WORK` (§3.6). |
+| `pnpm simulate` or `pnpm test:sim` got much slower | Rollout play does real work, `plan-play-v3` most of all (§2.1). Use `--games` / `SIM_SEEDS` to shrink the run, and do not change `ROLLOUT_WORK` or `ROLLOUT_WORK_V3` (§3.6, §3.7). |
+| Moves feel slow on a server | `plan-play-v3` does a fixed amount of work per decision, so a slower CPU, or several games moving at once, takes longer (§4.6, §7). Measure with `pnpm bench-moves` against the deployment, or `scripts/measure-move-time.ts` on the machine (§2.4). |
+| A test that plays a whole default game times out | It is playing `plan-play-v3`. Inject a cheaper `aiStrategy`, unless the seated strategy is what it tests (§6). |
+| A test says `plan-play-v3 seated but gate.txt lacks "gate: met"` | The seating no longer matches the recorded evaluation. Seat only what passed (§4.5). |
+| `eval-plays: --mode head-to-head needs --preset argentina-fidepo` or `does not accept --ablate` | Head-to-head has those requirements (§2.3). |
+| `eval-plays` prints no `gate:` line in head-to-head mode | The line exists only for bid `tree-bid-v5-hybrid` with `plan-play-v1` against `plan-play-v3`. |
 | A stored game does not load after a rollback | The build you rolled back to predates `playedTricks`. Deploy a build that knows the field (§5.1; [`deployment.md`](./deployment.md) §4). |
-| The golden test fails after a change in `plan-play.ts` | The policy's behaviour changed. Revert, or ship the change as `plan-play-v2` with a new golden file; never regenerate silently. |
+| A golden test fails after a change under `src/players` | A released policy's behaviour changed. Revert, or ship the change under a new policy name with its own golden file; never regenerate silently. |
 | `eval-plays` says `gate: not evaluated (partial run)` | You limited `--preset` or `--players`. The gate is evaluated only when all four `argentina-fidepo` player counts ran. |
 | Two `eval-plays` runs differ | Only the `decision ms` column should; if the tables differ, the seed prefix or game count differs. |
 | Errors of the training pipeline (`play-extract`, `play-train`, `play-export`, `--record plays`) | See §9.8. |
 
 ## 9. The split card-play model (`split-play-v1`): built, evaluated, not seated
 
-`split-play-v1` is a learned card-play policy. It was built completely (data, training, export, registration, paired evaluation) and **it did not pass the evaluation that decides seating**: it is worse than `plan-play-v1` at every player count. `argentina-fidepo` therefore still seats `tree-bid-v3+plan-play-v1`. The policy stays registered, with its models, tests and pipeline commands, so it can be evaluated again or used as a starting point. This section records what it is, how it was trained, how to reproduce and evaluate it, and what was measured.
+`split-play-v1` is a learned card-play policy. It was built completely (data, training, export, registration, paired evaluation) and **it did not pass the evaluation that decides seating**: it is worse than `plan-play-v1` at every player count. `argentina-fidepo` therefore kept the search (at the time `tree-bid-v3+plan-play-v1`; today `plan-play-v3`, §5). The policy stays registered, with its models, tests and pipeline commands, so it can be evaluated again or used as a starting point. This section records what it is, how it was trained, how to reproduce and evaluate it, and what was measured.
 
 ### 9.1 What it is, and why two models
 
@@ -277,7 +382,7 @@ A third model, trained on both kinds of hands (`play-single-v1.json`), backs the
 | `single-play-v1` | One per-card value model for all hands | no |
 | `plan-play-v1-explore` | `plan-play-v1`, but a random legal card 10 % of the time; training-data generator only | never |
 
-Composites follow §1.1: `tree-bid-v3+split-play-v1` and `tree-bid-v3+single-play-v1`. `STRATEGY_NAMES` did not change, and the play-policy registry (`PLAY_POLICY_NAMES`) lists six names: `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`. The two released rollout policies, the plain strategies and their recorded behaviour are untouched.
+Composites follow §1.1: `tree-bid-v3+split-play-v1` and `tree-bid-v3+single-play-v1`. `STRATEGY_NAMES` did not change, and the play-policy registry (`PLAY_POLICY_NAMES`) lists seven names: `to-bid-v1`, `plan-play-v1`, `plan-play-v2`, `plan-play-v3`, `plan-play-v1-explore`, `split-play-v1`, `single-play-v1`. The released rollout policies, the plain strategies and their recorded behaviour are untouched.
 
 Behaviour of the policy at a decision:
 
@@ -443,7 +548,7 @@ Data, extraction and training together take about 1.3 hours of elapsed time, or 
 
 ### 9.7 Outcome and limits
 
-**Outcome: not seated.** The gate printed `not met` at all four player counts. `argentina-fidepo` keeps `tree-bid-v3+plan-play-v1`; `split-play-v1` and `single-play-v1` are registered and shipped for evaluation. Seating is a code change in `GameService.createGame`, made only when `pnpm eval-plays` prints `gate: met` for the pair and the 6-player decision time is at most 2 ms; a test reads the recorded evaluation output and fails if the seated strategy disagrees with it. Nothing reads the evaluation at runtime.
+**Outcome: not seated.** The gate printed `not met` at all four player counts. `argentina-fidepo` kept `tree-bid-v3+plan-play-v1` (today it seats a newer search, §5); `split-play-v1` and `single-play-v1` are registered and shipped for evaluation. Seating is a code change in `GameService.createGame`, made only when `pnpm eval-plays` prints `gate: met` for the pair and the 6-player decision time is at most 2 ms; a test reads the recorded evaluation output and fails if the seated strategy disagrees with it. Nothing reads the evaluation at runtime.
 
 Why it fell short is not settled, but these limits of the approach are known:
 

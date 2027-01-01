@@ -8,7 +8,7 @@ import { commitKey, finalScoresKey, headKey } from '@/src/state/keys';
 import { MemoryObjectStore } from '@/src/storage/memory-store';
 import { RecordingStore } from '../state/support/store-wrappers';
 import { GatedStore } from './support/gated-store';
-import { firstLegalMoveId, makeService } from './support/service-fixtures';
+import { FAST_AI_STRATEGY, firstLegalMoveId, makeService } from './support/service-fixtures';
 
 /** A game created on `memory` and advanced to `tip` through `submitMove` (head.json exact). */
 async function gameAtTip(memory: MemoryObjectStore, tip: number) {
@@ -54,7 +54,7 @@ describe('VC-729 (submitMove): store calls with head.json exact', () => {
 
   it('every move of a full game = 8 calls, and the final move = 9 (+1 put of final.json)', async () => {
     const store = new RecordingStore(new MemoryObjectStore());
-    const { service } = makeService(store);
+    const { service } = makeService(store, { aiStrategy: FAST_AI_STRATEGY });
     const created: CreateGameResult = await service.createGame({ humanName: 'Ana', aiCount: 3 });
     let update = created.update;
     const counts: number[] = [];
